@@ -57,11 +57,12 @@ the_middle_belt_voice/
 ├── tsconfig.json
 ├── .env.example
 ├── .gitignore
-├── prisma/
-│   ├── schema.prisma
-│   └── migrations/
 ├── backend/
 │   ├── src/
+│   │   ├── database/
+│   │   │   └── migrations/
+│   │   ├── models/
+│   │   └── ...
 │   └── tests/
 ├── src/
 │   ├── app/
@@ -134,7 +135,7 @@ Use the following technologies unless the user explicitly approves a change or t
 
 - PostgreSQL.
 - Sequelize ORM.
-- Version-controlled Prisma migrations.
+- Version-controlled Sequelize migrations managed with Umzug.
 - Explicit database constraints and relationships.
 
 ### Supporting services

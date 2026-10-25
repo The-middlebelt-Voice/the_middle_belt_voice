@@ -1,10 +1,10 @@
 # Database Skill
 
 ## Purpose
-Maintain a reliable PostgreSQL data model and safe Prisma workflows.
+Maintain a reliable PostgreSQL data model and safe Sequelize workflows.
 
 ## Schema design
-Inspect the current Prisma schema and migrations before changes. Model only approved requirements. Use explicit relations, appropriate nullability, unique constraints, indexes, and deletion behavior. Typical domains include staff accounts/roles, articles, categories, magazine editions, guest comments/likes, guest-admin conversations/messages, notifications, subscriptions, media metadata, and audit records.
+Inspect the current Sequelize models and migrations before changes. Model only approved requirements. Use explicit relations, appropriate nullability, unique constraints, indexes, and deletion behavior. Typical domains include staff accounts/roles, articles, categories, magazine editions, guest comments/likes, guest-admin conversations/messages, notifications, subscriptions, media metadata, and audit records.
 
 ## Integrity
 Enforce critical invariants in the database as well as application code: unique slugs, unique email/topic subscriptions, unique guest/article likes where applicable, valid foreign keys, and required ownership relations. Use transactions for multi-record operations. Avoid storing derived counters as the only source of truth unless consistency is handled.

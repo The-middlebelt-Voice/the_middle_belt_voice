@@ -27,6 +27,19 @@ const environmentSchema = z.object({
     .min(1000)
     .max(30000)
     .default(10000),
+  DATABASE_URL: z
+    .string()
+    .trim()
+    .url("Must be a valid PostgreSQL connection URL")
+    .refine(
+      (value) => /^postgres(?:ql)?:\/\//i.test(value),
+      "Must use a postgres:// or postgresql:// URL",
+    )
+    .optional(),
+  DATABASE_SSL: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
@@ -53,6 +66,12 @@ export function parseEnvironment(
   ) {
     throw new Error(
       "Invalid environment configuration - CORS_ORIGINS is required in production",
+    );
+  }
+
+  if (result.data.NODE_ENV === "production" && !result.data.DATABASE_URL) {
+    throw new Error(
+      "Invalid environment configuration - DATABASE_URL is required in production",
     );
   }
 

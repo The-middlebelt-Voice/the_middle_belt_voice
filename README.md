@@ -10,22 +10,25 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 1 - Project Foundation and Infrastructure.**
+**Phase 2 - Database Architecture and Data Modeling.**
 
-The frontend and API foundations are in place:
+Phase 1 established the frontend and API foundations. Phase 2 adds the
+PostgreSQL data layer:
 
 - Next.js App Router, TypeScript, and Tailwind CSS v4 frontend.
 - Express and TypeScript API with validated configuration.
-- Structured request logging with request IDs and secret redaction.
-- Security headers, an explicit CORS allowlist, and request body limits.
-- Consistent JSON not-found and error responses without internal details.
-- Graceful API shutdown on `SIGINT` and `SIGTERM`.
-- `GET /api/health` health endpoint.
-- Frontend lint/type checks and API lint, type checks, and tests.
-- Environment examples and protected local environment files.
+- PostgreSQL connection management with Sequelize.
+- Version-controlled, reversible database migrations managed by Umzug.
+- Models for staff roles, editorial content, magazines, media, guest
+  interactions, conversations, notifications, subscriptions, and audit records.
+- Database constraints, indexes, check constraints, and deletion policies.
+- Migration and database-constraint tests against a disposable test database.
+- Structured request logging, security headers, CORS allowlisting, request body
+  limits, and graceful API shutdown.
 
-Editorial, database, authentication, magazine, reader-interaction, messaging,
-subscription, and administration features belong to later phases.
+Authentication, public editorial APIs, magazine workflows, reader-interaction
+APIs, messaging, subscriptions, and administration interfaces belong to later
+phases.
 
 ## Technology stack
 
@@ -33,16 +36,16 @@ subscription, and administration features belong to later phases.
 | --- | --- |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS v4 |
 | API | Node.js, Express, TypeScript |
-| Database | PostgreSQL and Prisma (introduced in Phase 2) |
+| Database | PostgreSQL, Sequelize, and Umzug migrations |
 | Realtime | Socket.IO (later phase) |
 | Package manager | pnpm 10 |
-| API tests | Vitest and Supertest |
+| API tests | Vitest, Supertest, and PostgreSQL integration tests |
 
 ## Requirements
 
 - Node.js 20.9 or newer (Node.js 20.20 is used locally).
 - pnpm 10.
-- PostgreSQL is not required until Phase 2.
+- PostgreSQL 16 or newer for database development and integration tests.
 
 ## Repository layout
 
@@ -53,11 +56,13 @@ subscription, and administration features belong to later phases.
 ├── backend/              Express TypeScript API
 │   ├── src/
 │   │   ├── config/       Environment validation and structured logger
+│   │   ├── database/     Sequelize connection, migrator, CLI, and migrations
 │   │   ├── middleware/   Request logging, error handling, 404 handling
+│   │   ├── models/       Sequelize models and associations
 │   │   ├── routes/       API routes
 │   │   ├── app.ts        Express app construction
 │   │   └── server.ts     HTTP listener and graceful shutdown
-│   └── tests/            API integration and configuration tests
+│   └── tests/            API, configuration, and database tests
 ├── skills/               Implementation guidance for each feature area
 ├── AGENTS.md             Global engineering instructions
 ├── PHASES.md             Phase roadmap, acceptance criteria, and tracking
@@ -112,9 +117,63 @@ put backend secrets in those variables.
 | `LOG_LEVEL` | No | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, or `silent` |
 | `REQUEST_BODY_LIMIT` | No | `1mb` | Maximum JSON or URL-encoded request body |
 | `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Graceful shutdown timeout |
+| `DATABASE_URL` | In production | None in development | PostgreSQL connection URL |
+| `DATABASE_SSL` | No | `false` | Set to `true` when the database requires TLS |
+| `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
 
 API environment values are validated at startup. Invalid configuration stops the
-process with a safe error message that does not echo secret values.
+process with a safe error message that does not echo secret values. Database URLs
+are never logged.
+
+## Database development
+
+Create separate development and test databases. The test database name must
+contain `test` because the integration test runner refuses to reset a database
+whose name does not include it.
+
+```bash
+createdb middle_belt_voice
+createdb middle_belt_voice_test
+```
+
+Set `DATABASE_URL` in the existing `backend/.env` file. Use `DATABASE_SSL=true`
+only when the database server requires TLS. The test database is supplied
+through `TEST_DATABASE_URL` when running integration tests.
+
+Apply migrations and inspect their status from the `backend/` directory:
+
+```bash
+pnpm db:migrate
+pnpm db:migrate:status
+```
+
+Revert the most recently applied migration when needed:
+
+```bash
+pnpm db:migrate:undo
+```
+
+After building the API, apply migrations from compiled output for deployment:
+
+```bash
+pnpm build
+pnpm db:migrate:deploy
+```
+
+Migrations live in `backend/src/database/migrations/`. Do not edit a migration
+that has already been applied in a shared environment. Never run a reset against
+a production or unknown database.
+
+Run database integration tests against a disposable database:
+
+```bash
+TEST_DATABASE_URL=postgresql://user:password@localhost:5432/middle_belt_voice_test pnpm --dir backend test:db
+```
+
+The integration tests run all migrations down and up, then verify required
+tables, relationships, uniqueness, cascades, check constraints, and transaction
+rollback behavior. They are skipped by the normal API test command when
+`TEST_DATABASE_URL` is not set.
 
 ## Development
 
@@ -163,7 +222,8 @@ a UUID is generated.
 | `pnpm api:dev` | Start the API in watch mode |
 | `pnpm api:build` | Compile the API to `backend/dist` |
 | `pnpm api:start` | Start the compiled API |
-| `pnpm api:test` | Run API tests |
+| `pnpm api:test` | Run API tests without the optional database suite |
+| `pnpm api:test:db` | Run database integration tests using `TEST_DATABASE_URL` |
 | `pnpm api:typecheck` | Type-check the API |
 | `pnpm api:lint` | Lint the API |
 | `pnpm check` | Run all frontend and API validation and builds |
@@ -176,8 +236,13 @@ pnpm dev
 pnpm build
 pnpm start
 pnpm test
+pnpm test:db
 pnpm typecheck
 pnpm lint
+pnpm db:migrate
+pnpm db:migrate:status
+pnpm db:migrate:undo
+pnpm db:migrate:deploy
 ```
 
 Run the full validation suite from the repository root:
@@ -188,7 +253,9 @@ pnpm check
 
 The suite runs frontend type generation and type checking, frontend linting, API
 type checking, API linting, API tests, the production frontend build, and the API
-build. Database and external-provider checks are not part of Phase 1.
+build. Database integration tests require a disposable PostgreSQL database and
+are run separately with `TEST_DATABASE_URL`. External-provider checks are not yet
+part of the validation suite.
 
 ## API conventions
 
@@ -222,9 +289,14 @@ build. Database and external-provider checks are not part of Phase 1.
 - CORS is an explicit allowlist; unapproved browser origins receive no CORS
   grant.
 - The API validates environment values before accepting traffic.
+- Database URLs are validated but never echoed in errors or logs.
+- Guest tokens and subscription tokens are stored as SHA-256 hashes, not raw
+  credentials.
+- Guest interaction records avoid storing raw IP addresses or unnecessary
+  personal data.
+- Test database resets are refused unless the database name contains `test`.
 
 ## Next phase
 
-Phase 2 introduces PostgreSQL, Prisma, and the platform data model. Do not add
-future-phase business features or delete the existing unrelated `backend/`
-project without explicit approval.
+Phase 3 introduces administrative authentication and authorization. Do not add
+future-phase business features without explicit approval.
