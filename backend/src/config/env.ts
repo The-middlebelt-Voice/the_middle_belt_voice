@@ -80,6 +80,22 @@ const environmentSchema = z.object({
     .default(30),
   AUTH_COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  CONTENT_REVALIDATION_URL: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .refine(
+      (value) => /^https?:\/\//i.test(value),
+      "Must use an http or https URL",
+    )
+    .optional(),
+  CONTENT_REVALIDATION_SECRET: z.string().min(32).max(512).optional(),
+  CONTENT_PUBLISH_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(3_600_000)
+    .default(60_000),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
@@ -118,6 +134,24 @@ export function parseEnvironment(
   if (result.data.NODE_ENV === "production" && !result.data.REDIS_URL) {
     throw new Error(
       "Invalid environment configuration - REDIS_URL is required in production for shared rate limiting",
+    );
+  }
+
+  if (
+    Boolean(result.data.CONTENT_REVALIDATION_URL) !==
+    Boolean(result.data.CONTENT_REVALIDATION_SECRET)
+  ) {
+    throw new Error(
+      "Invalid environment configuration - CONTENT_REVALIDATION_URL and CONTENT_REVALIDATION_SECRET must be configured together",
+    );
+  }
+
+  if (
+    result.data.NODE_ENV === "production" &&
+    !result.data.CONTENT_REVALIDATION_URL
+  ) {
+    throw new Error(
+      "Invalid environment configuration - CONTENT_REVALIDATION_URL and CONTENT_REVALIDATION_SECRET are required in production",
     );
   }
 

@@ -1,7 +1,15 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
-import { closeDatabase } from "./database/sequelize.js";
+import { createEnvironmentContentRevalidator } from "./content/revalidation.js";
+import {
+  startPublishingScheduler,
+  type PublishingScheduler,
+} from "./content/publishing-scheduler.js";
+import {
+  closeDatabase,
+  isDatabaseConfigured,
+} from "./database/sequelize.js";
 import {
   connectSharedRateLimitStore,
   type SharedRateLimitStore,
@@ -51,11 +59,30 @@ async function start(): Promise<void> {
     );
   }
 
+  const contentRevalidator = createEnvironmentContentRevalidator();
   const app = createApp({
     rateLimitStoreFactory: sharedRateLimitStore
       ? (namespace) => sharedRateLimitStore.createStore(namespace)
       : undefined,
+    contentRevalidator,
   });
+
+  let publishingScheduler: PublishingScheduler | undefined;
+
+  if (env.CONTENT_PUBLISH_INTERVAL_MS > 0 && isDatabaseConfigured()) {
+    publishingScheduler = startPublishingScheduler({
+      intervalMs: env.CONTENT_PUBLISH_INTERVAL_MS,
+      revalidator: contentRevalidator,
+    });
+    logger.info(
+      { intervalMs: env.CONTENT_PUBLISH_INTERVAL_MS },
+      "Scheduled content publisher enabled",
+    );
+  } else if (env.CONTENT_PUBLISH_INTERVAL_MS > 0) {
+    logger.warn(
+      "Scheduled content publishing is disabled because DATABASE_URL is not configured",
+    );
+  }
 
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "API server listening");
@@ -92,7 +119,10 @@ async function start(): Promise<void> {
       }
 
       const results = await Promise.allSettled([
-        closeDatabase(),
+        (async () => {
+          await publishingScheduler?.stop();
+          await closeDatabase();
+        })(),
         sharedRateLimitStore?.close() ?? Promise.resolve(),
       ]);
       const failures = results.filter(

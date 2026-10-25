@@ -1,0 +1,726 @@
+import { randomUUID } from "node:crypto";
+import type { Express } from "express";
+import type { Sequelize } from "sequelize";
+import request from "supertest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+import type { AdminUser } from "../src/models/admin-user.js";
+
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+const testPassword = "CorrectHorseBattery1";
+const revalidationCalls: string[][] = [];
+
+if (testDatabaseUrl) {
+  const databaseName = new URL(testDatabaseUrl).pathname.replace(/^\//, "");
+
+  if (!databaseName.toLowerCase().includes("test")) {
+    throw new Error(
+      "TEST_DATABASE_URL must point to a database whose name contains 'test'",
+    );
+  }
+}
+
+const describeContent = testDatabaseUrl ? describe : describe.skip;
+
+describeContent("editorial content management", () => {
+  let app: Express;
+  let sequelize: Sequelize;
+  let adminLogin: { agent: ReturnType<typeof request.agent>; csrf: string };
+  let editorLogin: { agent: ReturnType<typeof request.agent>; csrf: string };
+  let moderatorLogin: {
+    agent: ReturnType<typeof request.agent>;
+    csrf: string;
+  };
+  let administrator: AdminUser;
+  let AdminUserModel: typeof AdminUser;
+  let RoleModel: typeof import("../src/models/role.js").Role;
+  let AuditLogModel: typeof import("../src/models/audit-log.js").AuditLog;
+  let ArticleModel: typeof import("../src/models/article.js").Article;
+  let MediaAssetModel: typeof import("../src/models/media-asset.js").MediaAsset;
+  let closeDatabase: () => Promise<void>;
+  let publishDueScheduledArticles: typeof import("../src/content/scheduled-publication.js").publishDueScheduledArticles;
+  let hashPassword: (password: string) => Promise<string>;
+
+  function unique(prefix: string): string {
+    return `${prefix}-${randomUUID().slice(0, 8)}`;
+  }
+
+  async function login(email: string) {
+    const agent = request.agent(app);
+    const response = await agent
+      .post("/api/admin/auth/login")
+      .send({ email, password: testPassword });
+
+    expect(response.status).toBe(200);
+
+    return {
+      agent,
+      csrf: response.body.data.csrfToken as string,
+    };
+  }
+
+  async function createStaff(roleName: string, displayName: string) {
+    const role = await RoleModel.findOne({ where: { name: roleName } });
+
+    if (!role) {
+      throw new Error(`Role ${roleName} was not seeded`);
+    }
+
+    return AdminUserModel.create({
+      email: `${roleName}-${randomUUID()}@example.test`,
+      passwordHash: await hashPassword(testPassword),
+      displayName,
+      roleId: role.id,
+      isActive: true,
+      lastLoginAt: null,
+    });
+  }
+
+  async function createCategory(
+    overrides: {
+      name?: string;
+      slug?: string;
+      sortOrder?: number;
+      description?: string | null;
+    } = {},
+  ) {
+    const suffix = randomUUID().slice(0, 8);
+    const response = await adminLogin.agent
+      .post("/api/admin/categories")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        name: overrides.name ?? `Category ${suffix}`,
+        slug: overrides.slug ?? `category-${suffix}`,
+        description: overrides.description ?? null,
+        ...(overrides.sortOrder === undefined
+          ? {}
+          : { sortOrder: overrides.sortOrder }),
+      });
+
+    expect(response.status).toBe(201);
+    return response.body.data as {
+      id: string;
+      name: string;
+      slug: string;
+      sortOrder: number;
+      isActive: boolean;
+    };
+  }
+
+  async function createArticle(
+    categoryId: string,
+    overrides: Record<string, unknown> = {},
+  ) {
+    const suffix = randomUUID().slice(0, 8);
+    const response = await adminLogin.agent
+      .post("/api/admin/articles")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: `Article ${suffix}`,
+        slug: `article-${suffix}`,
+        excerpt: "A concise summary.",
+        body: "<p>Initial article body.</p>",
+        format: "news",
+        categoryId,
+        tags: ["Middle Belt"],
+        sourceReferences: [],
+        ...overrides,
+      });
+
+    expect(response.status).toBe(201);
+    return response.body.data as {
+      id: string;
+      title: string;
+      slug: string;
+      status: string;
+      body: string;
+      tags: Array<{ id: string; name: string; slug: string }>;
+      publishedAt: string | null;
+      scheduledFor: string | null;
+    };
+  }
+
+  beforeAll(async () => {
+    if (!testDatabaseUrl) {
+      return;
+    }
+
+    process.env.NODE_ENV = "test";
+    process.env.DATABASE_URL = testDatabaseUrl;
+    process.env.DATABASE_SSL = "false";
+    delete process.env.DATABASE_SSL_CA;
+    process.env.CORS_ORIGINS = "http://localhost:3000";
+    process.env.AUTH_COOKIE_SAMESITE = "lax";
+    process.env.CONTENT_PUBLISH_INTERVAL_MS = "0";
+    delete process.env.CONTENT_REVALIDATION_URL;
+    delete process.env.CONTENT_REVALIDATION_SECRET;
+
+    const databaseModule = await import("../src/database/sequelize.js");
+    const migratorModule = await import("../src/database/migrator.js");
+    const appModule = await import("../src/app.js");
+    const authServiceModule = await import(
+      "../src/auth/admin-auth-service.js"
+    );
+    const passwordModule = await import("../src/auth/password.js");
+    const modelsModule = await import("../src/models/index.js");
+    const scheduledModule = await import(
+      "../src/content/scheduled-publication.js"
+    );
+
+    sequelize = databaseModule.getSequelize();
+    closeDatabase = databaseModule.closeDatabase;
+    AdminUserModel = modelsModule.AdminUser;
+    RoleModel = modelsModule.Role;
+    AuditLogModel = modelsModule.AuditLog;
+    ArticleModel = modelsModule.Article;
+    MediaAssetModel = modelsModule.MediaAsset;
+    publishDueScheduledArticles =
+      scheduledModule.publishDueScheduledArticles;
+    hashPassword = passwordModule.hashPassword;
+
+    await sequelize.authenticate();
+
+    const migrator = migratorModule.createMigrator(sequelize);
+    await migrator.down({ to: 0 });
+    await migrator.up();
+
+    administrator = await authServiceModule.createInitialAdministrator({
+      email: "content-admin@example.test",
+      displayName: "Content Administrator",
+      password: testPassword,
+    });
+    const editor = await createStaff("editor", "Content Editor");
+    const moderator = await createStaff("moderator", "Content Moderator");
+
+    app = appModule.createApp({
+      contentRevalidator: async (tags) => {
+        revalidationCalls.push(tags);
+      },
+    });
+
+    expect(administrator.role?.name).toBe("administrator");
+    adminLogin = await login(administrator.email);
+    editorLogin = await login(editor.email);
+    moderatorLogin = await login(moderator.email);
+  }, 60_000);
+
+  beforeEach(() => {
+    revalidationCalls.length = 0;
+  });
+
+  afterAll(async () => {
+    if (!sequelize) {
+      return;
+    }
+
+    const { createMigrator } = await import(
+      "../src/database/migrator.js"
+    );
+    await createMigrator(sequelize).down({ to: 0 });
+    await closeDatabase();
+  }, 60_000);
+
+  it("protects editorial administration and enforces content permissions", async () => {
+    await request(app).get("/api/admin/articles").expect(401);
+    await request(app).get("/api/admin/categories").expect(401);
+
+    const moderatorList = await moderatorLogin.agent.get(
+      "/api/admin/articles",
+    );
+    expect(moderatorList.status).toBe(403);
+    expect(moderatorList.body.error.code).toBe("FORBIDDEN");
+
+    const moderatorCategory = await moderatorLogin.agent
+      .post("/api/admin/categories")
+      .set("X-CSRF-Token", moderatorLogin.csrf)
+      .send({ name: unique("Moderator category") });
+    expect(moderatorCategory.status).toBe(403);
+
+    const missingCsrf = await adminLogin.agent
+      .post("/api/admin/categories")
+      .send({ name: unique("No CSRF category") });
+    expect(missingCsrf.status).toBe(403);
+    expect(missingCsrf.body.error.code).toBe("INVALID_CSRF_TOKEN");
+
+    const editorList = await editorLogin.agent.get("/api/admin/articles");
+    expect(editorList.status).toBe(200);
+
+    const suffix = randomUUID().slice(0, 8);
+    const editorCategory = await editorLogin.agent
+      .post("/api/admin/categories")
+      .set("X-CSRF-Token", editorLogin.csrf)
+      .send({
+        name: `Editorial category ${suffix}`,
+        slug: `editorial-category-${suffix}`,
+      });
+    expect(editorCategory.status).toBe(201);
+  });
+
+  it("creates, validates, updates, and reorders categories", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const name = `Regional News ${suffix}`;
+    const slug = `regional-news-${suffix}`;
+    const created = await createCategory({ name, slug });
+
+    expect(created).toMatchObject({
+      name,
+      slug,
+      isActive: true,
+    });
+
+    const duplicateName = await adminLogin.agent
+      .post("/api/admin/categories")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        name: name.toUpperCase(),
+        slug: `different-slug-${suffix}`,
+      });
+    expect(duplicateName.status).toBe(409);
+    expect(duplicateName.body.error.code).toBe("CATEGORY_NAME_EXISTS");
+
+    const duplicateSlug = await adminLogin.agent
+      .post("/api/admin/categories")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        name: `Another category ${suffix}`,
+        slug,
+      });
+    expect(duplicateSlug.status).toBe(409);
+    expect(duplicateSlug.body.error.code).toBe("CATEGORY_SLUG_EXISTS");
+
+    const updated = await adminLogin.agent
+      .patch(`/api/admin/categories/${created.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        description: "Reporting from across the Middle Belt.",
+        sortOrder: 50,
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      description: "Reporting from across the Middle Belt.",
+      sortOrder: 50,
+    });
+
+    const second = await createCategory({ sortOrder: 100 });
+    const reordered = await adminLogin.agent
+      .patch("/api/admin/categories/reorder")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        items: [
+          { id: created.id, sortOrder: 200 },
+          { id: second.id, sortOrder: 10 },
+        ],
+      });
+    expect(reordered.status).toBe(200);
+
+    const list = await adminLogin.agent.get("/api/admin/categories");
+    const firstIndex = list.body.data.findIndex(
+      (category: { id: string }) => category.id === second.id,
+    );
+    const secondIndex = list.body.data.findIndex(
+      (category: { id: string }) => category.id === created.id,
+    );
+    expect(firstIndex).toBeLessThan(secondIndex);
+    expect(revalidationCalls.some((tags) => tags.includes("categories"))).toBe(
+      true,
+    );
+  });
+
+  it("sanitizes article HTML and keeps editorial notes private", async () => {
+    const category = await createCategory();
+    const suffix = randomUUID().slice(0, 8);
+    const slug = `unsafe-article-${suffix}`;
+    const created = await createArticle(category.id, {
+      title: `Unsafe article ${suffix}`,
+      slug,
+      body: [
+        "<h2>Heading</h2>",
+        "<script>alert(1)</script>",
+        '<p onclick="evil()">Safe text <a href="javascript:alert(1)">link</a></p>',
+        '<img src="javascript:evil()" onerror="evil()">',
+      ].join(""),
+      tags: ["Middle Belt", "middle belt", "Economy"],
+      editorialNotes: "Internal editorial note.",
+      sourceReferences: [
+        {
+          title: "Public source",
+          url: "https://example.com/report",
+          publisher: "Example Publisher",
+        },
+      ],
+    });
+
+    expect(created.status).toBe("draft");
+    expect(created.body).not.toContain("<script");
+    expect(created.body).not.toContain("onclick");
+    expect(created.body).not.toContain("javascript:");
+    expect(created.body).toContain("<h2>Heading</h2>");
+    expect(created.tags.map((tag) => tag.name)).toEqual([
+      "Economy",
+      "Middle Belt",
+    ]);
+    expect(
+      JSON.stringify(created).includes("Internal editorial note."),
+    ).toBe(true);
+
+    const publicDraft = await request(app).get(
+      `/api/articles/${slug}`,
+    );
+    expect(publicDraft.status).toBe(404);
+
+    const duplicate = await adminLogin.agent
+      .post("/api/admin/articles")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: `Duplicate slug ${suffix}`,
+        slug,
+        body: "<p>Duplicate.</p>",
+        format: "news",
+        categoryId: category.id,
+      });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("ARTICLE_SLUG_EXISTS");
+
+    const scriptOnly = await adminLogin.agent
+      .post("/api/admin/articles")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: `Script only ${suffix}`,
+        slug: `script-only-${suffix}`,
+        body: "<script>alert(1)</script>",
+        format: "news",
+        categoryId: category.id,
+      });
+    expect(scriptOnly.status).toBe(400);
+    expect(scriptOnly.body.error.code).toBe("INVALID_ARTICLE_BODY");
+  });
+
+  it("publishes only public-ready articles and audits publication", async () => {
+    const category = await createCategory();
+    const article = await createArticle(category.id, {
+      editorialNotes: "Never expose this note.",
+      sourceReferences: [
+        {
+          title: "Verified source",
+          url: "https://example.com/source",
+          publisher: null,
+        },
+      ],
+      seoTitle: "A search title",
+      seoDescription: "A search description.",
+      canonicalUrl: "https://example.com/canonical",
+    });
+
+    const published = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(published.status).toBe(200);
+    expect(published.body.data.status).toBe("published");
+    expect(published.body.data.publishedAt).toBeTruthy();
+
+    expect(
+      revalidationCalls.some(
+        (tags) =>
+          tags.includes("articles") &&
+          tags.includes(`article:${article.id}`) &&
+          tags.includes(`category:${category.id}`),
+      ),
+    ).toBe(true);
+
+    const publicArticle = await request(app).get(
+      `/api/articles/${article.slug}`,
+    );
+    expect(publicArticle.status).toBe(200);
+    expect(publicArticle.body.data).toMatchObject({
+      id: article.id,
+      slug: article.slug,
+      seoTitle: "A search title",
+      canonicalUrl: "https://example.com/canonical",
+    });
+    expect(publicArticle.body.data.sourceReferences).toEqual([
+      {
+        title: "Verified source",
+        url: "https://example.com/source",
+        publisher: null,
+      },
+    ]);
+    expect(publicArticle.body.data).not.toHaveProperty("editorialNotes");
+    expect(publicArticle.body.data).not.toHaveProperty("status");
+    expect(publicArticle.body.data).not.toHaveProperty("scheduledFor");
+    expect(publicArticle.body.data).not.toHaveProperty("author");
+    expect(JSON.stringify(publicArticle.body)).not.toContain(
+      "Never expose this note.",
+    );
+
+    const publicList = await request(app).get("/api/articles");
+    expect(
+      publicList.body.data.some(
+        (item: { id: string }) => item.id === article.id,
+      ),
+    ).toBe(true);
+
+    const publicCategories = await request(app).get("/api/categories");
+    const publicCategory = publicCategories.body.data.find(
+      (item: { id: string }) => item.id === category.id,
+    );
+    expect(publicCategory.articleCount).toBeGreaterThanOrEqual(1);
+
+    const audit = await AuditLogModel.findOne({
+      where: {
+        entityId: article.id,
+        action: "article.published",
+      },
+    });
+    expect(audit).not.toBeNull();
+    expect(audit?.actorId).toBe(administrator.id);
+
+    const unpublished = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/unpublish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(unpublished.status).toBe(200);
+    expect(unpublished.body.data.status).toBe("draft");
+
+    await request(app).get(`/api/articles/${article.slug}`).expect(404);
+  });
+
+  it("updates published articles and invalidates old slugs", async () => {
+    const category = await createCategory();
+    const article = await createArticle(category.id);
+    await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .expect(200);
+
+    const newSlug = `updated-${randomUUID().slice(0, 8)}`;
+    const updated = await adminLogin.agent
+      .patch(`/api/admin/articles/${article.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: "Updated title",
+        slug: newSlug,
+        body: "<p>Updated body.</p><script>alert(1)</script>",
+        tags: ["Updated", "Middle Belt"],
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.slug).toBe(newSlug);
+    expect(updated.body.data.body).not.toContain("<script");
+
+    await request(app).get(`/api/articles/${article.slug}`).expect(404);
+
+    const publicArticle = await request(app).get(
+      `/api/articles/${newSlug}`,
+    );
+    expect(publicArticle.status).toBe(200);
+    expect(publicArticle.body.data.tags.map(
+      (tag: { name: string }) => tag.name,
+    )).toEqual(["Middle Belt", "Updated"]);
+  });
+
+  it("schedules publication and publishes due articles from the scheduler", async () => {
+    const category = await createCategory();
+    const article = await createArticle(category.id);
+
+    const invalidSchedule = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/schedule`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({ scheduledFor: new Date(Date.now() - 60_000).toISOString() });
+    expect(invalidSchedule.status).toBe(400);
+    expect(invalidSchedule.body.error.code).toBe("INVALID_SCHEDULE_TIME");
+
+    const scheduledFor = new Date(Date.now() + 1_500);
+    const scheduled = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/schedule`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({ scheduledFor: scheduledFor.toISOString() });
+    expect(scheduled.status).toBe(200);
+    expect(scheduled.body.data.status).toBe("scheduled");
+
+    await request(app).get(`/api/articles/${article.slug}`).expect(404);
+
+    await new Promise((resolve) => setTimeout(resolve, 1_600));
+
+    const scheduledRevalidation: string[][] = [];
+    const result = await publishDueScheduledArticles({
+      revalidator: async (tags) => {
+        scheduledRevalidation.push(tags);
+      },
+    });
+
+    expect(result.publishedArticleIds).toContain(article.id);
+    expect(result.skippedArticleIds).toEqual([]);
+    expect(
+      scheduledRevalidation.some((tags) =>
+        tags.includes(`article:${article.id}`),
+      ),
+    ).toBe(true);
+
+    const stored = await ArticleModel.findByPk(article.id);
+    expect(stored?.status).toBe("published");
+    expect(stored?.scheduledFor).toBeNull();
+    expect(stored?.publishedAt?.getTime()).toBeGreaterThanOrEqual(
+      scheduledFor.getTime(),
+    );
+
+    const publicArticle = await request(app).get(
+      `/api/articles/${article.slug}`,
+    );
+    expect(publicArticle.status).toBe(200);
+
+    const audit = await AuditLogModel.findOne({
+      where: {
+        entityId: article.id,
+        action: "article.published",
+      },
+    });
+    expect(audit?.actorId).toBeNull();
+    expect(audit?.metadata).toMatchObject({ source: "scheduler" });
+  });
+
+  it("blocks category archiving while articles still reference it", async () => {
+    const category = await createCategory();
+    const article = await createArticle(category.id);
+
+    const blocked = await adminLogin.agent
+      .post(`/api/admin/categories/${category.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe("CATEGORY_IN_USE");
+
+    const archivedArticle = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(archivedArticle.status).toBe(200);
+    expect(archivedArticle.body.data.status).toBe("archived");
+
+    const editArchived = await adminLogin.agent
+      .patch(`/api/admin/articles/${article.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({ title: "Cannot edit" });
+    expect(editArchived.status).toBe(409);
+    expect(editArchived.body.error.code).toBe("ARTICLE_ARCHIVED");
+
+    const archivedCategory = await adminLogin.agent
+      .post(`/api/admin/categories/${category.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(archivedCategory.status).toBe(200);
+    expect(archivedCategory.body.data.isActive).toBe(false);
+
+    const publicCategories = await request(app).get("/api/categories");
+    expect(
+      publicCategories.body.data.some(
+        (item: { id: string }) => item.id === category.id,
+      ),
+    ).toBe(false);
+
+    const publicCategory = await request(app).get(
+      `/api/categories/${category.slug}`,
+    );
+    expect(publicCategory.status).toBe(404);
+
+    const restored = await adminLogin.agent
+      .post(`/api/admin/categories/${category.id}/restore`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(restored.status).toBe(200);
+    expect(restored.body.data.isActive).toBe(true);
+  });
+
+  it("requires public image media before a featured article can publish", async () => {
+    const category = await createCategory();
+    const media = await MediaAssetModel.create({
+      storageProvider: "test",
+      objectKey: `private/${randomUUID()}.jpg`,
+      originalName: "featured.jpg",
+      mimeType: "image/jpeg",
+      byteSize: "1024",
+      kind: "image",
+      visibility: "private",
+      width: 1200,
+      height: 800,
+      uploadedById: null,
+    });
+    const article = await createArticle(category.id, {
+      featuredMediaId: media.id,
+    });
+
+    const blocked = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe("ARTICLE_NOT_READY");
+
+    await media.update({ visibility: "public" });
+
+    const published = await adminLogin.agent
+      .post(`/api/admin/articles/${article.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(published.status).toBe(200);
+    expect(published.body.data.featuredMedia).toMatchObject({
+      id: media.id,
+      kind: "image",
+    });
+
+    const publicArticle = await request(app).get(
+      `/api/articles/${article.slug}`,
+    );
+    expect(publicArticle.status).toBe(200);
+    expect(publicArticle.body.data.featuredMedia).toMatchObject({
+      id: media.id,
+      mimeType: "image/jpeg",
+    });
+    expect(JSON.stringify(publicArticle.body)).not.toContain(media.objectKey);
+    expect(publicArticle.body.data.featuredMedia).not.toHaveProperty(
+      "visibility",
+    );
+  });
+
+  it("keeps draft, review, scheduled, and archived content out of public APIs", async () => {
+    const category = await createCategory();
+    const draft = await createArticle(category.id);
+    const review = await createArticle(category.id);
+
+    const reviewResponse = await adminLogin.agent
+      .post(`/api/admin/articles/${review.id}/submit-review`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(reviewResponse.status).toBe(200);
+    expect(reviewResponse.body.data.status).toBe("review");
+
+    const scheduled = await createArticle(category.id);
+    const scheduledResponse = await adminLogin.agent
+      .post(`/api/admin/articles/${scheduled.id}/schedule`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        scheduledFor: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+    expect(scheduledResponse.status).toBe(200);
+
+    const archived = await createArticle(category.id);
+    const archivedResponse = await adminLogin.agent
+      .post(`/api/admin/articles/${archived.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(archivedResponse.status).toBe(200);
+
+    for (const article of [draft, review, scheduled, archived]) {
+      await request(app).get(`/api/articles/${article.slug}`).expect(404);
+    }
+
+    const publicList = await request(app).get("/api/articles");
+    const publicIds = new Set(
+      publicList.body.data.map((item: { id: string }) => item.id),
+    );
+    for (const article of [draft, review, scheduled, archived]) {
+      expect(publicIds.has(article.id)).toBe(false);
+    }
+
+    const categoryCount = await ArticleModel.count({
+      where: { categoryId: category.id, status: "published" },
+    });
+    expect(categoryCount).toBe(0);
+  });
+});

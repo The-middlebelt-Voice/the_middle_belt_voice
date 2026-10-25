@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "test": "REDIS_URL= NODE_ENV=test vitest run",
     "test:watch": "REDIS_URL= NODE_ENV=test vitest",
-    "test:db": "REDIS_URL= NODE_ENV=test vitest run tests/database.test.ts tests/auth.test.ts",
+    "test:db": "REDIS_URL= NODE_ENV=test vitest run tests/database.test.ts tests/auth.test.ts tests/content.test.ts",
     "test:redis": "REDIS_URL= NODE_ENV=test vitest run tests/rate-limit-redis.test.ts",
     "db:migrate": "tsx src/database/cli.ts up",
     "db:migrate:deploy": "node dist/database/cli.js up",
@@ -26,7 +26,9 @@
     "admin:create:deploy": "node dist/auth/create-admin-cli.js",
     "admin:reset-link:deploy": "node dist/auth/create-reset-link-cli.js",
     "auth:cleanup": "tsx src/auth/cleanup-auth-cli.ts",
-    "auth:cleanup:deploy": "node dist/auth/cleanup-auth-cli.js"
+    "auth:cleanup:deploy": "node dist/auth/cleanup-auth-cli.js",
+    "content:publish-due": "tsx src/content/publish-due-cli.ts",
+    "content:publish-due:deploy": "node dist/content/publish-due-cli.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -41,6 +43,7 @@
     "pino-http": "^11.0.0",
     "rate-limit-redis": "^6.0.1",
     "redis": "^6.3.0",
+    "sanitize-html": "^2.18.1",
     "sequelize": "6.37.8",
     "umzug": "3.8.3",
     "zod": "^4.6.7"
@@ -52,6 +55,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.5",
     "@types/pg": "8.23.1",
+    "@types/sanitize-html": "^2.16.2",
     "@types/supertest": "^7.2.1",
     "eslint": "^9.39.5",
     "supertest": "^7.3.1",

@@ -10,11 +10,32 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 4 - Public Website Layout and Navigation.**
+**Phase 5 - Categories and Editorial Content Management.**
 
 Phases 1 and 2 established the frontend/API foundation and the PostgreSQL data
 layer. Phase 3 added protected administrative access. Phase 4 adds the public
-website shell and its essential information pages:
+website shell and its essential information pages. Phase 5 adds the full
+editorial content management workflow:
+
+- Category creation, editing, reordering, archiving, and restoring.
+- Article creation and editing with title, slug, excerpt, HTML body, byline,
+  tags, featured media reference, SEO metadata, canonical URL, editorial notes,
+  and source references.
+- Full article lifecycle: draft → review → scheduled → published → archived.
+- Scheduled publication: articles can be scheduled for a future date and the
+  in-process scheduler publishes them automatically; an external CLI is also
+  available.
+- Public APIs that expose only published content and active categories; drafts,
+  review, scheduled, and archived articles are never returned publicly.
+- HTML body sanitization (script and event-attribute stripping) on every write
+  and read.
+- Duplicate slug prevention for both articles and categories.
+- Audit records for all editorial actions including scheduler-triggered
+  publication.
+- On-demand Next.js cache revalidation after publication changes through a
+  secured `/api/revalidate` route.
+- Frontend admin content management at `/admin/content/articles` and
+  `/admin/content/categories`.
 
 - A public `(public)` route group with a shared responsive site frame.
 - Header and desktop navigation, an accessible mobile-menu dialog, footer, and
@@ -357,6 +378,18 @@ deployment platform's scheduler or a trusted cron job. Use
 Running it more often than daily is unnecessary for the default eight-hour
 session lifetime.
 
+Publish any scheduled articles that are due immediately from the command line
+(useful for deployment platforms that provide external schedulers):
+
+```bash
+pnpm --dir backend content:publish-due
+```
+
+Use `pnpm --dir backend content:publish-due:deploy` after building for a
+compiled runtime. In most deployments, the in-process scheduler handles
+publication automatically according to `CONTENT_PUBLISH_INTERVAL_MS`. Set that
+variable to `0` if you prefer the external CLI via a cron job.
+
 Check the API health endpoint:
 
 ```bash
@@ -419,6 +452,8 @@ pnpm admin:create
 pnpm admin:reset-link <administrator-email>
 pnpm auth:cleanup
 pnpm auth:cleanup:deploy
+pnpm content:publish-due
+pnpm content:publish-due:deploy
 ```
 
 Run the full validation suite from the repository root:
@@ -499,5 +534,6 @@ are not yet part of the default validation suite.
 
 ## Next phase
 
-Phase 5 introduces category and editorial-content management. Do not add
-future-phase business features without explicit approval.
+Phase 6 introduces the article reading experience and content discovery for
+public readers. Do not add future-phase business features without explicit
+approval.

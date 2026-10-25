@@ -44,12 +44,14 @@ describe("environment validation", () => {
     ).toThrow(/CORS_ORIGINS is required/);
   });
 
-  it("accepts production configuration with CORS origins, a database, and Redis", () => {
+  it("accepts production configuration with all required services", () => {
     const environment = parseEnvironment({
       NODE_ENV: "production",
       CORS_ORIGINS: "https://www.example.com",
       DATABASE_URL: "postgresql://app:placeholder@localhost:5432/app",
       REDIS_URL: "rediss://:placeholder@localhost:6379",
+      CONTENT_REVALIDATION_URL: "https://www.example.com/api/revalidate",
+      CONTENT_REVALIDATION_SECRET: "x".repeat(32),
     });
 
     expect(environment.NODE_ENV).toBe("production");
@@ -57,6 +59,38 @@ describe("environment validation", () => {
     expect(environment.REDIS_URL).toBe(
       "rediss://:placeholder@localhost:6379",
     );
+    expect(environment.CONTENT_REVALIDATION_URL).toBe(
+      "https://www.example.com/api/revalidate",
+    );
+  });
+
+  it("requires public cache revalidation in production", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://www.example.com",
+        DATABASE_URL: "postgresql://app:placeholder@localhost:5432/app",
+        REDIS_URL: "redis://localhost:6379",
+      }),
+    ).toThrow(/CONTENT_REVALIDATION_URL and CONTENT_REVALIDATION_SECRET/);
+  });
+
+  it("requires revalidation URL and secret to be configured together", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "development",
+        CONTENT_REVALIDATION_URL: "https://www.example.com/api/revalidate",
+      }),
+    ).toThrow(/must be configured together/);
+  });
+
+  it("parses the scheduled publishing interval", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      CONTENT_PUBLISH_INTERVAL_MS: "0",
+    });
+
+    expect(environment.CONTENT_PUBLISH_INTERVAL_MS).toBe(0);
   });
 
   it("requires a database URL in production", () => {

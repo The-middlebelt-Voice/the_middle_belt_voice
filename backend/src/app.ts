@@ -4,21 +4,29 @@ import express from "express";
 import helmet from "helmet";
 import { env, resolveCorsOrigins } from "./config/env.js";
 import {
+  createEnvironmentContentRevalidator,
+  type ContentRevalidator,
+} from "./content/revalidation.js";
+import {
   errorHandler,
   notFoundHandler,
 } from "./middleware/error-handler.js";
 import { httpLogger } from "./middleware/http-logger.js";
 import type { RateLimitStoreFactory } from "./middleware/rate-limit.js";
 import { createLazyAdminRouter } from "./routes/admin-lazy.js";
+import { createLazyPublicContentRouter } from "./routes/content-lazy.js";
 import { healthRouter } from "./routes/health.js";
 
 export interface AppOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
+  contentRevalidator?: ContentRevalidator;
 }
 
 export function createApp(options: AppOptions = {}) {
   const app = express();
   const allowedOrigins = resolveCorsOrigins(env);
+  const contentRevalidator =
+    options.contentRevalidator ?? createEnvironmentContentRevalidator();
 
   app.disable("x-powered-by");
 
@@ -66,9 +74,13 @@ export function createApp(options: AppOptions = {}) {
   app.use(cookieParser());
 
   app.use(env.API_PREFIX, healthRouter);
+  app.use(env.API_PREFIX, createLazyPublicContentRouter());
   app.use(
     `${env.API_PREFIX}/admin`,
-    createLazyAdminRouter(options),
+    createLazyAdminRouter({
+      ...options,
+      revalidator: contentRevalidator,
+    }),
   );
 
   app.use(notFoundHandler);
