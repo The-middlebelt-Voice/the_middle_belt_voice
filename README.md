@@ -21,7 +21,8 @@ layer. Phase 3 adds protected administrative access:
 - Administrator sign-in, sign-out, session expiry, and session revocation.
 - Argon2id password hashing and opaque, hashed database-backed sessions.
 - HttpOnly session cookies, per-session CSRF protection, and role permissions.
-- Rate-limited login and password recovery endpoints with generic responses.
+- Rate-limited login, password recovery, and password reset endpoints with
+  generic responses and optional shared Redis-backed counters.
 - Single-use, expiring, hashed password reset tokens and a trusted reset-link CLI.
 - Administrator-only audit-log access and audit records for sensitive actions.
 - An idempotent maintenance CLI for removing expired/revoked sessions and
@@ -53,6 +54,8 @@ trusted reset-link CLI in the meantime.
 - Node.js 20.9 or newer (Node.js 20.20 is used locally).
 - pnpm 10.
 - PostgreSQL 16 or newer for database development and integration tests.
+- Redis 7 or newer for shared rate limiting; optional for local single-process
+  development and tests.
 
 ## Repository layout
 
@@ -136,11 +139,13 @@ put backend secrets in those variables.
 | `AUTH_RESET_TOKEN_TTL_MINUTES` | No | `30` | Password reset token lifetime in minutes |
 | `AUTH_COOKIE_SAMESITE` | No | `lax` | `lax`, `strict`, or `none`; `none` requires HTTPS |
 | `TRUST_PROXY_HOPS` | No | `0` | Trusted reverse-proxy hops for client IP detection |
+| `REDIS_URL` | In production | None in development | Shared Redis rate-limit URL; use `rediss://` when TLS is required |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
+| `TEST_REDIS_URL` | No | None | Disposable Redis URL for rate-limit integration tests |
 
 API environment values are validated at startup. Invalid configuration stops the
-process with a safe error message that does not echo secret values. Database URLs
-are never logged.
+process with a safe error message that does not echo secret values. Database and
+Redis URLs are never logged.
 
 ## Database development
 
@@ -210,6 +215,26 @@ rollback behavior, login/logout, session expiry and revocation, CSRF rejection,
 role boundaries, password reset single use, token hashing, rate limits, and
 expired/revoked authentication-record cleanup. They are skipped by the normal API
 test command when `TEST_DATABASE_URL` is not set.
+
+## Shared rate limiting
+
+Login, recovery, and reset endpoints use per-process memory counters when
+`REDIS_URL` is unset outside production. Set `REDIS_URL` to a shared Redis
+instance to keep counters consistent across API processes and restarts. The API
+requires `REDIS_URL` in production and refuses to start if the Redis connection
+cannot be established. If Redis becomes unavailable while running, protected
+requests fail closed rather than bypassing the limits.
+
+Run the Redis integration tests against a disposable Redis instance:
+
+```bash
+TEST_REDIS_URL=redis://localhost:6379 pnpm --dir backend test:redis
+```
+
+The tests verify shared counters across separate Redis clients, fail-closed
+behavior after the connection closes, and safe startup failure. They are skipped
+by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
+scripts set `REDIS_URL=` so a real configured Redis is never contacted.
 
 ## Development
 
@@ -301,6 +326,7 @@ a UUID is generated.
 | `pnpm api:start` | Start the compiled API |
 | `pnpm api:test` | Run API tests without the optional database suite |
 | `pnpm api:test:db` | Run database integration tests using `TEST_DATABASE_URL` |
+| `pnpm api:test:redis` | Run Redis integration tests using `TEST_REDIS_URL` |
 | `pnpm api:typecheck` | Type-check the API |
 | `pnpm api:lint` | Lint the API |
 | `pnpm check` | Run all frontend and API validation and builds |
@@ -314,6 +340,7 @@ pnpm build
 pnpm start
 pnpm test
 pnpm test:db
+pnpm test:redis
 pnpm typecheck
 pnpm lint
 pnpm db:migrate
@@ -335,8 +362,9 @@ pnpm check
 The suite runs frontend type generation and type checking, frontend linting, API
 type checking, API linting, API tests, the production frontend build, and the API
 build. Database integration tests require a disposable PostgreSQL database and
-are run separately with `TEST_DATABASE_URL`. External-provider checks are not yet
-part of the validation suite.
+are run separately with `TEST_DATABASE_URL`. Redis rate-limit integration tests
+require `TEST_REDIS_URL` and are also run separately. External-provider checks
+are not yet part of the default validation suite.
 
 ## API conventions
 
@@ -387,11 +415,11 @@ part of the validation suite.
   only so the browser client can return the double-submit token. Cookies become
   `Secure` in production.
 - Login, password recovery, and password reset endpoints are rate-limited.
-  The default store is in-process: counters are per API process and reset when
-  that process restarts. Before running multiple API instances, configure a
-  shared `express-rate-limit` store and verify the limits across instances.
-  These limits reduce online abuse but are not a substitute for account lockout
-  monitoring, network-level controls, or a reverse-proxy/WAF rate limit.
+  With `REDIS_URL` set, counters are shared across API instances and restarts;
+  production startup requires Redis. Without it in development or tests, the
+  store is in-process. Redis store errors fail closed. These limits reduce
+  online abuse but are not a substitute for account lockout monitoring,
+  network-level controls, or a reverse-proxy/WAF rate limit.
 - Password resets are single-use, expire, and revoke every active session. The
   raw reset token is only placed in a client-side URL fragment, avoiding server
   access logs.

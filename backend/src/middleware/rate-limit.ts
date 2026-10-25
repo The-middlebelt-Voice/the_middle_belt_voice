@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 
 function sendRateLimitError(request: Request, response: Response): void {
   response.setHeader("Cache-Control", "no-store");
@@ -12,33 +12,45 @@ function sendRateLimitError(request: Request, response: Response): void {
   });
 }
 
+export type RateLimitStoreFactory = (namespace: string) => Store;
+
 const sharedOptions = {
   standardHeaders: "draft-8" as const,
   legacyHeaders: false,
+  passOnStoreError: false,
   handler: sendRateLimitError,
 };
 
-export function createLoginRateLimiter() {
+export function createLoginRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
   return rateLimit({
     ...sharedOptions,
     windowMs: 15 * 60_000,
     limit: 10,
     skipSuccessfulRequests: true,
+    store: storeFactory?.("login"),
   });
 }
 
-export function createPasswordRecoveryRateLimiter() {
+export function createPasswordRecoveryRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
   return rateLimit({
     ...sharedOptions,
     windowMs: 60 * 60_000,
     limit: 5,
+    store: storeFactory?.("password-recovery"),
   });
 }
 
-export function createPasswordResetRateLimiter() {
+export function createPasswordResetRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
   return rateLimit({
     ...sharedOptions,
     windowMs: 60 * 60_000,
     limit: 10,
+    store: storeFactory?.("password-reset"),
   });
 }

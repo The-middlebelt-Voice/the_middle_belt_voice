@@ -51,6 +51,21 @@ const environmentSchema = z.object({
       "Must be a PEM-encoded certificate",
     )
     .optional(),
+  REDIS_URL: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === ""
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .url("Must be a valid Redis connection URL")
+      .refine(
+        (value) => /^rediss?:\/\//i.test(value),
+        "Must use a redis:// or rediss:// URL",
+      )
+      .optional(),
+  ),
   AUTH_SESSION_TTL_MINUTES: z.coerce
     .number()
     .int()
@@ -97,6 +112,12 @@ export function parseEnvironment(
   if (result.data.NODE_ENV === "production" && !result.data.DATABASE_URL) {
     throw new Error(
       "Invalid environment configuration - DATABASE_URL is required in production",
+    );
+  }
+
+  if (result.data.NODE_ENV === "production" && !result.data.REDIS_URL) {
+    throw new Error(
+      "Invalid environment configuration - REDIS_URL is required in production for shared rate limiting",
     );
   }
 

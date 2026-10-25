@@ -33,6 +33,7 @@ import {
   createLoginRateLimiter,
   createPasswordRecoveryRateLimiter,
   createPasswordResetRateLimiter,
+  type RateLimitStoreFactory,
 } from "../middleware/rate-limit.js";
 
 const loginSchema = z.object({
@@ -52,11 +53,23 @@ const resetPasswordSchema = z.object({
 const genericRecoveryMessage =
   "If an administrative account exists, a password recovery request has been recorded.";
 
-export function createAdminAuthRouter(): Router {
+export interface AdminAuthRouterOptions {
+  rateLimitStoreFactory?: RateLimitStoreFactory;
+}
+
+export function createAdminAuthRouter(
+  options: AdminAuthRouterOptions = {},
+): Router {
   const router = Router();
-  const loginLimiter = createLoginRateLimiter();
-  const recoveryLimiter = createPasswordRecoveryRateLimiter();
-  const resetLimiter = createPasswordResetRateLimiter();
+  const loginLimiter = createLoginRateLimiter(
+    options.rateLimitStoreFactory,
+  );
+  const recoveryLimiter = createPasswordRecoveryRateLimiter(
+    options.rateLimitStoreFactory,
+  );
+  const resetLimiter = createPasswordResetRateLimiter(
+    options.rateLimitStoreFactory,
+  );
 
   router.use((_request, response, next) => {
     response.setHeader("Cache-Control", "no-store");

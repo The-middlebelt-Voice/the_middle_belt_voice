@@ -8,10 +8,15 @@ import {
   notFoundHandler,
 } from "./middleware/error-handler.js";
 import { httpLogger } from "./middleware/http-logger.js";
+import type { RateLimitStoreFactory } from "./middleware/rate-limit.js";
 import { createLazyAdminRouter } from "./routes/admin-lazy.js";
 import { healthRouter } from "./routes/health.js";
 
-export function createApp() {
+export interface AppOptions {
+  rateLimitStoreFactory?: RateLimitStoreFactory;
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
   const allowedOrigins = resolveCorsOrigins(env);
 
@@ -61,7 +66,10 @@ export function createApp() {
   app.use(cookieParser());
 
   app.use(env.API_PREFIX, healthRouter);
-  app.use(`${env.API_PREFIX}/admin`, createLazyAdminRouter());
+  app.use(
+    `${env.API_PREFIX}/admin`,
+    createLazyAdminRouter(options),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

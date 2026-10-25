@@ -1,8 +1,11 @@
 import { Router } from "express";
 import { isDatabaseConfigured } from "../database/sequelize.js";
 import { ApiError } from "../errors/api-error.js";
+import type { AdminRouterOptions } from "./admin.js";
 
-export function createLazyAdminRouter(): Router {
+export function createLazyAdminRouter(
+  options: AdminRouterOptions = {},
+): Router {
   const router = Router();
   let loadedRouter: Router | undefined;
   let loadingRouter: Promise<Router> | undefined;
@@ -26,7 +29,7 @@ export function createLazyAdminRouter(): Router {
     }
 
     loadingRouter ??= import("./admin.js").then((module) =>
-      module.createAdminRouter(),
+      module.createAdminRouter(options),
     );
 
     loadingRouter
