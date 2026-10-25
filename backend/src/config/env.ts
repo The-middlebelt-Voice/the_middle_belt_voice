@@ -40,6 +40,46 @@ const environmentSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  DATABASE_SSL_CA: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\\n/g, "\n"))
+    .refine(
+      (value) =>
+        value.startsWith("-----BEGIN CERTIFICATE-----") &&
+        value.endsWith("-----END CERTIFICATE-----"),
+      "Must be a PEM-encoded certificate",
+    )
+    .optional(),
+  REDIS_URL: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === ""
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .url("Must be a valid Redis connection URL")
+      .refine(
+        (value) => /^rediss?:\/\//i.test(value),
+        "Must use a redis:// or rediss:// URL",
+      )
+      .optional(),
+  ),
+  AUTH_SESSION_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(15)
+    .max(10080)
+    .default(480),
+  AUTH_RESET_TOKEN_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(120)
+    .default(30),
+  AUTH_COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
@@ -72,6 +112,12 @@ export function parseEnvironment(
   if (result.data.NODE_ENV === "production" && !result.data.DATABASE_URL) {
     throw new Error(
       "Invalid environment configuration - DATABASE_URL is required in production",
+    );
+  }
+
+  if (result.data.NODE_ENV === "production" && !result.data.REDIS_URL) {
+    throw new Error(
+      "Invalid environment configuration - REDIS_URL is required in production for shared rate limiting",
     );
   }
 

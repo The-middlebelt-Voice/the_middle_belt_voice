@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { logger } from "../config/logger.js";
+import { ApiError } from "../errors/api-error.js";
 
 type SafeErrorResponse = {
   status: number;
@@ -99,6 +100,18 @@ export const errorHandler: ErrorRequestHandler = (
   }
 
   const requestId = request.id;
+
+  if (error instanceof ApiError) {
+    response.status(error.status).json({
+      error: {
+        code: error.code,
+        message: error.message,
+        requestId,
+      },
+    });
+    return;
+  }
+
   const safeError = toSafeErrorResponse(error);
 
   if (safeError) {

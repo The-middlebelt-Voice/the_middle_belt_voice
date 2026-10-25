@@ -6,6 +6,7 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { Role } from "./role.js";
 
 export class AdminUser extends Model<
   InferAttributes<AdminUser>,
@@ -20,6 +21,7 @@ export class AdminUser extends Model<
   declare lastLoginAt: CreationOptional<Date | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
+  declare role?: Role;
 }
 
 AdminUser.init(

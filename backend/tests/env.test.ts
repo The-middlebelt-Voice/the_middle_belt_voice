@@ -14,6 +14,12 @@ describe("environment validation", () => {
     expect(environment.SHUTDOWN_TIMEOUT_MS).toBe(10000);
     expect(environment.DATABASE_URL).toBeUndefined();
     expect(environment.DATABASE_SSL).toBe(false);
+    expect(environment.DATABASE_SSL_CA).toBeUndefined();
+    expect(environment.REDIS_URL).toBeUndefined();
+    expect(environment.AUTH_SESSION_TTL_MINUTES).toBe(480);
+    expect(environment.AUTH_RESET_TOKEN_TTL_MINUTES).toBe(30);
+    expect(environment.AUTH_COOKIE_SAMESITE).toBe("lax");
+    expect(environment.TRUST_PROXY_HOPS).toBe(0);
   });
 
   it("rejects an invalid port without echoing the value", () => {
@@ -38,15 +44,19 @@ describe("environment validation", () => {
     ).toThrow(/CORS_ORIGINS is required/);
   });
 
-  it("accepts production configuration with CORS origins and a database", () => {
+  it("accepts production configuration with CORS origins, a database, and Redis", () => {
     const environment = parseEnvironment({
       NODE_ENV: "production",
       CORS_ORIGINS: "https://www.example.com",
       DATABASE_URL: "postgresql://app:placeholder@localhost:5432/app",
+      REDIS_URL: "rediss://:placeholder@localhost:6379",
     });
 
     expect(environment.NODE_ENV).toBe("production");
     expect(environment.DATABASE_SSL).toBe(false);
+    expect(environment.REDIS_URL).toBe(
+      "rediss://:placeholder@localhost:6379",
+    );
   });
 
   it("requires a database URL in production", () => {
@@ -54,8 +64,59 @@ describe("environment validation", () => {
       parseEnvironment({
         NODE_ENV: "production",
         CORS_ORIGINS: "https://www.example.com",
+        REDIS_URL: "redis://localhost:6379",
       }),
     ).toThrow(/DATABASE_URL is required/);
+  });
+
+  it("requires a Redis URL in production", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://www.example.com",
+        DATABASE_URL: "postgresql://app:placeholder@localhost:5432/app",
+      }),
+    ).toThrow(/REDIS_URL is required/);
+  });
+
+  it("treats an empty Redis URL as unset outside production", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      REDIS_URL: "",
+    });
+
+    expect(environment.REDIS_URL).toBeUndefined();
+  });
+
+  it("rejects non-Redis URLs without echoing them", () => {
+    let message = "";
+
+    try {
+      parseEnvironment({
+        NODE_ENV: "development",
+        REDIS_URL: "https://user:super-secret@example.com",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain("REDIS_URL");
+    expect(message).not.toContain("super-secret");
+  });
+
+  it("validates authentication settings", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      AUTH_SESSION_TTL_MINUTES: "60",
+      AUTH_RESET_TOKEN_TTL_MINUTES: "15",
+      AUTH_COOKIE_SAMESITE: "strict",
+      TRUST_PROXY_HOPS: "2",
+    });
+
+    expect(environment.AUTH_SESSION_TTL_MINUTES).toBe(60);
+    expect(environment.AUTH_RESET_TOKEN_TTL_MINUTES).toBe(15);
+    expect(environment.AUTH_COOKIE_SAMESITE).toBe("strict");
+    expect(environment.TRUST_PROXY_HOPS).toBe(2);
   });
 
   it("parses the database SSL setting", () => {
@@ -65,6 +126,35 @@ describe("environment validation", () => {
     });
 
     expect(environment.DATABASE_SSL).toBe(true);
+  });
+
+  it("normalizes an escaped database SSL certificate", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      DATABASE_SSL: "true",
+      DATABASE_SSL_CA:
+        "-----BEGIN CERTIFICATE-----\\nMIIBtest\\n-----END CERTIFICATE-----",
+    });
+
+    expect(environment.DATABASE_SSL_CA).toBe(
+      "-----BEGIN CERTIFICATE-----\nMIIBtest\n-----END CERTIFICATE-----",
+    );
+  });
+
+  it("rejects an invalid database SSL certificate without echoing it", () => {
+    let message = "";
+
+    try {
+      parseEnvironment({
+        NODE_ENV: "test",
+        DATABASE_SSL_CA: "super-secret-invalid-certificate",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain("DATABASE_SSL_CA");
+    expect(message).not.toContain("super-secret-invalid-certificate");
   });
 
   it("rejects non-PostgreSQL database URLs without echoing them", () => {

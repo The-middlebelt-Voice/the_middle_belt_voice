@@ -9,7 +9,7 @@ The Middle Belt Voice is a public-interest political news and digital-magazine p
 ## Stack and boundaries
 - Frontend: Next.js App Router, TypeScript, Tailwind CSS v4.
 - Backend: Node.js, Express, TypeScript.
-- Database: PostgreSQL with Prisma unless the existing repository has a deliberate alternative.
+- Database: PostgreSQL with Sequelize unless the existing repository has a deliberate alternative.
 - Realtime: Socket.IO.
 - Tests: unit, integration, and end-to-end tests as appropriate.
 - One Git repository can still deploy frontend and backend as separate services.

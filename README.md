@@ -10,25 +10,33 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 2 - Database Architecture and Data Modeling.**
+**Phase 3 - Administrative Authentication and Authorization.**
 
-Phase 1 established the frontend and API foundations. Phase 2 adds the
-PostgreSQL data layer:
+Phases 1 and 2 established the frontend/API foundation and the PostgreSQL data
+layer. Phase 3 adds protected administrative access:
 
 - Next.js App Router, TypeScript, and Tailwind CSS v4 frontend.
 - Express and TypeScript API with validated configuration.
-- PostgreSQL connection management with Sequelize.
-- Version-controlled, reversible database migrations managed by Umzug.
-- Models for staff roles, editorial content, magazines, media, guest
-  interactions, conversations, notifications, subscriptions, and audit records.
-- Database constraints, indexes, check constraints, and deletion policies.
-- Migration and database-constraint tests against a disposable test database.
+- PostgreSQL connection management with Sequelize and reversible migrations.
+- Administrator sign-in, sign-out, session expiry, and session revocation.
+- Argon2id password hashing and opaque, hashed database-backed sessions.
+- HttpOnly session cookies, per-session CSRF protection, and role permissions.
+- Rate-limited login, password recovery, and password reset endpoints with
+  generic responses and optional shared Redis-backed counters.
+- Single-use, expiring, hashed password reset tokens and a trusted reset-link CLI.
+- Administrator-only audit-log access and audit records for sensitive actions.
+- An idempotent maintenance CLI for removing expired/revoked sessions and
+  expired/used reset tokens.
+- Protected administrative pages at `/admin`.
+- Database constraints, indexes, and integration tests against a disposable
+  test database.
 - Structured request logging, security headers, CORS allowlisting, request body
   limits, and graceful API shutdown.
 
-Authentication, public editorial APIs, magazine workflows, reader-interaction
-APIs, messaging, subscriptions, and administration interfaces belong to later
-phases.
+Public editorial APIs, magazine workflows, reader-interaction APIs, messaging,
+subscriptions, and full administration dashboards belong to later phases. Email
+delivery for password recovery is pending the email-subscription phase; use the
+trusted reset-link CLI in the meantime.
 
 ## Technology stack
 
@@ -46,23 +54,30 @@ phases.
 - Node.js 20.9 or newer (Node.js 20.20 is used locally).
 - pnpm 10.
 - PostgreSQL 16 or newer for database development and integration tests.
+- Redis 7 or newer for shared rate limiting; optional for local single-process
+  development and tests.
 
 ## Repository layout
 
 ```text
 .
 ├── app/                  Next.js App Router pages, layout, and styles
+│   └── admin/            Administrative authentication pages
+├── lib/                  Frontend API helpers
 ├── public/               Public static assets
 ├── backend/              Express TypeScript API
 │   ├── src/
+│   │   ├── auth/         Password, session, token, audit, and CLI modules
 │   │   ├── config/       Environment validation and structured logger
 │   │   ├── database/     Sequelize connection, migrator, CLI, and migrations
-│   │   ├── middleware/   Request logging, error handling, 404 handling
+│   │   ├── errors/       Safe API error types
+│   │   ├── middleware/   Auth, CSRF, rate limits, logging, and errors
 │   │   ├── models/       Sequelize models and associations
 │   │   ├── routes/       API routes
+│   │   ├── types/        Express request type augmentation
 │   │   ├── app.ts        Express app construction
 │   │   └── server.ts     HTTP listener and graceful shutdown
-│   └── tests/            API, configuration, and database tests
+│   └── tests/            API, auth, configuration, and database tests
 ├── skills/               Implementation guidance for each feature area
 ├── AGENTS.md             Global engineering instructions
 ├── PHASES.md             Phase roadmap, acceptance criteria, and tracking
@@ -119,11 +134,18 @@ put backend secrets in those variables.
 | `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Graceful shutdown timeout |
 | `DATABASE_URL` | In production | None in development | PostgreSQL connection URL |
 | `DATABASE_SSL` | No | `false` | Set to `true` when the database requires TLS |
+| `DATABASE_SSL_CA` | No | None | PEM certificate for a private database certificate authority |
+| `AUTH_SESSION_TTL_MINUTES` | No | `480` | Absolute administrative session lifetime in minutes |
+| `AUTH_RESET_TOKEN_TTL_MINUTES` | No | `30` | Password reset token lifetime in minutes |
+| `AUTH_COOKIE_SAMESITE` | No | `lax` | `lax`, `strict`, or `none`; `none` requires HTTPS |
+| `TRUST_PROXY_HOPS` | No | `0` | Trusted reverse-proxy hops for client IP detection |
+| `REDIS_URL` | In production | None in development | Shared Redis rate-limit URL; use `rediss://` when TLS is required |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
+| `TEST_REDIS_URL` | No | None | Disposable Redis URL for rate-limit integration tests |
 
 API environment values are validated at startup. Invalid configuration stops the
-process with a safe error message that does not echo secret values. Database URLs
-are never logged.
+process with a safe error message that does not echo secret values. Database and
+Redis URLs are never logged.
 
 ## Database development
 
@@ -137,8 +159,10 @@ createdb middle_belt_voice_test
 ```
 
 Set `DATABASE_URL` in the existing `backend/.env` file. Use `DATABASE_SSL=true`
-only when the database server requires TLS. The test database is supplied
-through `TEST_DATABASE_URL` when running integration tests.
+only when the database server requires TLS. If the server uses a private
+certificate authority, also set `DATABASE_SSL_CA` to its PEM certificate. The
+test database is supplied through `TEST_DATABASE_URL` when running integration
+tests.
 
 Apply migrations and inspect their status from the `backend/` directory:
 
@@ -147,7 +171,7 @@ pnpm db:migrate
 pnpm db:migrate:status
 ```
 
-Revert the most recently applied migration when needed:
+Revert the most recently applied migration when needed in local development:
 
 ```bash
 pnpm db:migrate:undo
@@ -164,6 +188,21 @@ Migrations live in `backend/src/database/migrations/`. Do not edit a migration
 that has already been applied in a shared environment. Never run a reset against
 a production or unknown database.
 
+### Applying to a shared database
+
+Before applying migrations to staging, production, or any database whose safety
+is uncertain:
+
+1. Confirm the target environment and obtain explicit approval.
+2. Take a managed snapshot or `pg_dump` backup and record its location.
+3. Run `pnpm db:migrate:status` and review every pending migration.
+4. Apply with `pnpm db:migrate` (or `pnpm db:migrate:deploy` after a build).
+5. Re-run `pnpm db:migrate:status` and verify the expected tables and indexes.
+6. Create the initial administrator only after the migration succeeds.
+
+Do not use `db:migrate:undo`, reset commands, or destructive SQL against a shared
+database. If a deployed migration is wrong, prefer a new forward-fix migration.
+
 Run database integration tests against a disposable database:
 
 ```bash
@@ -171,9 +210,31 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/middle_belt_voice_te
 ```
 
 The integration tests run all migrations down and up, then verify required
-tables, relationships, uniqueness, cascades, check constraints, and transaction
-rollback behavior. They are skipped by the normal API test command when
-`TEST_DATABASE_URL` is not set.
+tables, relationships, uniqueness, cascades, check constraints, transaction
+rollback behavior, login/logout, session expiry and revocation, CSRF rejection,
+role boundaries, password reset single use, token hashing, rate limits, and
+expired/revoked authentication-record cleanup. They are skipped by the normal API
+test command when `TEST_DATABASE_URL` is not set.
+
+## Shared rate limiting
+
+Login, recovery, and reset endpoints use per-process memory counters when
+`REDIS_URL` is unset outside production. Set `REDIS_URL` to a shared Redis
+instance to keep counters consistent across API processes and restarts. The API
+requires `REDIS_URL` in production and refuses to start if the Redis connection
+cannot be established. If Redis becomes unavailable while running, protected
+requests fail closed rather than bypassing the limits.
+
+Run the Redis integration tests against a disposable Redis instance:
+
+```bash
+TEST_REDIS_URL=redis://localhost:6379 pnpm --dir backend test:redis
+```
+
+The tests verify shared counters across separate Redis clients, fail-closed
+behavior after the connection closes, and safe startup failure. They are skipped
+by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
+scripts set `REDIS_URL=` so a real configured Redis is never contacted.
 
 ## Development
 
@@ -186,6 +247,47 @@ pnpm dev
 # Terminal 2 - Express API at http://localhost:4000
 pnpm api:dev
 ```
+
+Create the initial administrator after migrations. The command masks password
+input in an interactive terminal:
+
+```bash
+pnpm --dir backend admin:create
+```
+
+For controlled automation, provide a JSON object with `email`, `displayName`,
+and `password` on standard input instead. Never put the password in shell
+arguments or committed files:
+
+```bash
+pnpm --dir backend admin:create < /secure/path/administrator.json
+```
+
+Open `http://localhost:3000/admin/login` to sign in. Password recovery email
+delivery is not configured until the email phase. Generate a one-time reset link
+from a trusted terminal instead:
+
+```bash
+pnpm --dir backend admin:reset-link admin@example.com
+```
+
+The generated link points at the frontend origin from `CORS_ORIGINS`. The reset
+token is carried in the URL fragment, which browsers do not send to servers, and
+the reset page removes it from the address bar immediately.
+
+Remove expired or revoked administrator sessions and expired or used password
+reset tokens with the maintenance CLI:
+
+```bash
+pnpm --dir backend auth:cleanup
+```
+
+The command is idempotent, runs in a transaction, and prints only deletion
+counts. The API does not start a scheduler, so invoke the command from the
+deployment platform's scheduler or a trusted cron job. Use
+`pnpm --dir backend auth:cleanup:deploy` after building for a compiled runtime.
+Running it more often than daily is unnecessary for the default eight-hour
+session lifetime.
 
 Check the API health endpoint:
 
@@ -224,6 +326,7 @@ a UUID is generated.
 | `pnpm api:start` | Start the compiled API |
 | `pnpm api:test` | Run API tests without the optional database suite |
 | `pnpm api:test:db` | Run database integration tests using `TEST_DATABASE_URL` |
+| `pnpm api:test:redis` | Run Redis integration tests using `TEST_REDIS_URL` |
 | `pnpm api:typecheck` | Type-check the API |
 | `pnpm api:lint` | Lint the API |
 | `pnpm check` | Run all frontend and API validation and builds |
@@ -237,12 +340,17 @@ pnpm build
 pnpm start
 pnpm test
 pnpm test:db
+pnpm test:redis
 pnpm typecheck
 pnpm lint
 pnpm db:migrate
 pnpm db:migrate:status
 pnpm db:migrate:undo
 pnpm db:migrate:deploy
+pnpm admin:create
+pnpm admin:reset-link <administrator-email>
+pnpm auth:cleanup
+pnpm auth:cleanup:deploy
 ```
 
 Run the full validation suite from the repository root:
@@ -254,8 +362,9 @@ pnpm check
 The suite runs frontend type generation and type checking, frontend linting, API
 type checking, API linting, API tests, the production frontend build, and the API
 build. Database integration tests require a disposable PostgreSQL database and
-are run separately with `TEST_DATABASE_URL`. External-provider checks are not yet
-part of the validation suite.
+are run separately with `TEST_DATABASE_URL`. Redis rate-limit integration tests
+require `TEST_REDIS_URL` and are also run separately. External-provider checks
+are not yet part of the default validation suite.
 
 ## API conventions
 
@@ -277,6 +386,13 @@ part of the validation suite.
 - Oversized request bodies return `413 PAYLOAD_TOO_LARGE`.
 - CORS only reflects approved origins from `CORS_ORIGINS`.
 - `helmet` security headers and `X-Content-Type-Options: nosniff` are enabled.
+- Administrative authentication endpoints live under `/api/admin/auth`:
+  `POST /login`, `POST /logout`, `POST /logout-all`, `GET /me`,
+  `POST /password/forgot`, and `POST /password/reset`.
+- `GET /api/admin/audit-logs` is restricted to the `audit:read` permission.
+- Credential and recovery mutations require JSON, state-changing authenticated
+  requests require a matching `X-CSRF-Token` header and CSRF cookie, and auth
+  responses use `Cache-Control: no-store`.
 
 ## Security notes
 
@@ -290,13 +406,31 @@ part of the validation suite.
   grant.
 - The API validates environment values before accepting traffic.
 - Database URLs are validated but never echoed in errors or logs.
-- Guest tokens and subscription tokens are stored as SHA-256 hashes, not raw
+- Guest tokens, subscription tokens, administrative session tokens, CSRF
+  tokens, and password reset tokens are stored as SHA-256 hashes, not raw
   credentials.
+- Administrative passwords use Argon2id. Login and recovery responses do not
+  disclose whether an email belongs to an account.
+- Session cookies are HttpOnly and SameSite-protected; CSRF cookies are readable
+  only so the browser client can return the double-submit token. Cookies become
+  `Secure` in production.
+- Login, password recovery, and password reset endpoints are rate-limited.
+  With `REDIS_URL` set, counters are shared across API instances and restarts;
+  production startup requires Redis. Without it in development or tests, the
+  store is in-process. Redis store errors fail closed. These limits reduce
+  online abuse but are not a substitute for account lockout monitoring,
+  network-level controls, or a reverse-proxy/WAF rate limit.
+- Password resets are single-use, expire, and revoke every active session. The
+  raw reset token is only placed in a client-side URL fragment, avoiding server
+  access logs.
+- Sensitive administrative actions are recorded in `audit_logs`; audit-log
+  access requires the `audit:read` permission.
 - Guest interaction records avoid storing raw IP addresses or unnecessary
   personal data.
 - Test database resets are refused unless the database name contains `test`.
 
 ## Next phase
 
-Phase 3 introduces administrative authentication and authorization. Do not add
-future-phase business features without explicit approval.
+Phase 4 introduces the public website layout, navigation, and essential
+informational pages. Do not add future-phase business features without explicit
+approval.

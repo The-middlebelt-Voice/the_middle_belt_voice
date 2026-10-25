@@ -1,0 +1,201 @@
+import { Router } from "express";
+import { z } from "zod";
+import {
+  loginAdmin,
+  requestPasswordReset,
+  resetPassword,
+  revokeAllSessions,
+  revokeSession,
+  rotateCsrfToken,
+  serializeAdminUser,
+} from "../auth/admin-auth-service.js";
+import {
+  CSRF_COOKIE_NAME,
+  clearAuthCookies,
+  setCsrfCookie,
+  setSessionCookie,
+} from "../auth/cookies.js";
+import { getPermissionsForRole } from "../auth/permissions.js";
+import { tokenHashMatches } from "../auth/tokens.js";
+import {
+  emailSchema,
+  loginPasswordSchema,
+  parseInput,
+  passwordSchema,
+} from "../auth/validation.js";
+import {
+  getAuthContext,
+  requireAuth,
+  requireCsrf,
+  requireJsonBody,
+} from "../middleware/auth.js";
+import {
+  createLoginRateLimiter,
+  createPasswordRecoveryRateLimiter,
+  createPasswordResetRateLimiter,
+  type RateLimitStoreFactory,
+} from "../middleware/rate-limit.js";
+
+const loginSchema = z.object({
+  email: emailSchema,
+  password: loginPasswordSchema,
+});
+
+const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(256),
+  password: passwordSchema,
+});
+
+const genericRecoveryMessage =
+  "If an administrative account exists, a password recovery request has been recorded.";
+
+export interface AdminAuthRouterOptions {
+  rateLimitStoreFactory?: RateLimitStoreFactory;
+}
+
+export function createAdminAuthRouter(
+  options: AdminAuthRouterOptions = {},
+): Router {
+  const router = Router();
+  const loginLimiter = createLoginRateLimiter(
+    options.rateLimitStoreFactory,
+  );
+  const recoveryLimiter = createPasswordRecoveryRateLimiter(
+    options.rateLimitStoreFactory,
+  );
+  const resetLimiter = createPasswordResetRateLimiter(
+    options.rateLimitStoreFactory,
+  );
+
+  router.use((_request, response, next) => {
+    response.setHeader("Cache-Control", "no-store");
+    next();
+  });
+
+  router.post(
+    "/login",
+    loginLimiter,
+    requireJsonBody,
+    async (request, response) => {
+      const input = parseInput(loginSchema, request.body);
+      const result = await loginAdmin(
+        input.email,
+        input.password,
+        String(String(request.id)),
+      );
+      const maxAge = Math.max(
+        0,
+        result.expiresAt.getTime() - Date.now(),
+      );
+
+      setSessionCookie(response, result.rawSessionToken, maxAge);
+      setCsrfCookie(response, result.rawCsrfToken, maxAge);
+
+      response.status(200).json({
+        data: {
+          user: serializeAdminUser(result.user),
+          permissions: getPermissionsForRole(result.user.role?.name ?? ""),
+          csrfToken: result.rawCsrfToken,
+        },
+      });
+    },
+  );
+
+  router.post(
+    "/logout",
+    requireAuth,
+    requireCsrf,
+    async (request, response) => {
+      const auth = getAuthContext(request);
+
+      await revokeSession(auth.session, auth.user.id, String(request.id));
+      clearAuthCookies(response);
+      response.status(204).end();
+    },
+  );
+
+  router.post(
+    "/logout-all",
+    requireAuth,
+    requireCsrf,
+    async (request, response) => {
+      const auth = getAuthContext(request);
+
+      await revokeAllSessions(auth.user.id, auth.user.id, String(request.id));
+      clearAuthCookies(response);
+      response.status(204).end();
+    },
+  );
+
+  router.get("/me", requireAuth, async (request, response) => {
+    const auth = getAuthContext(request);
+    const existingCsrfToken = request.cookies?.[CSRF_COOKIE_NAME] as
+      | unknown
+      | undefined;
+    let csrfToken =
+      typeof existingCsrfToken === "string"
+        ? existingCsrfToken
+        : undefined;
+
+    if (
+      !csrfToken ||
+      !tokenHashMatches(csrfToken, auth.session.csrfTokenHash)
+    ) {
+      csrfToken = await rotateCsrfToken(auth.session);
+      const maxAge = Math.max(
+        0,
+        auth.session.expiresAt.getTime() - Date.now(),
+      );
+      setCsrfCookie(response, csrfToken, maxAge);
+    }
+
+    response.status(200).json({
+      data: {
+        user: serializeAdminUser(auth.user),
+        permissions: auth.permissions,
+        csrfToken,
+      },
+    });
+  });
+
+  router.post(
+    "/password/forgot",
+    recoveryLimiter,
+    requireJsonBody,
+    async (request, response) => {
+      const input = parseInput(forgotPasswordSchema, request.body);
+
+      await requestPasswordReset(input.email, String(request.id));
+
+      response.status(202).json({
+        data: {
+          message: genericRecoveryMessage,
+        },
+      });
+    },
+  );
+
+  router.post(
+    "/password/reset",
+    resetLimiter,
+    requireJsonBody,
+    async (request, response) => {
+      const input = parseInput(resetPasswordSchema, request.body);
+
+      await resetPassword(input.token, input.password, String(request.id));
+
+      response.status(200).json({
+        data: {
+          message:
+            "Password reset successfully. Sign in with your new password.",
+        },
+      });
+    },
+  );
+
+  return router;
+}
