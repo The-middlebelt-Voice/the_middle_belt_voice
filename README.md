@@ -24,6 +24,8 @@ layer. Phase 3 adds protected administrative access:
 - Rate-limited login and password recovery endpoints with generic responses.
 - Single-use, expiring, hashed password reset tokens and a trusted reset-link CLI.
 - Administrator-only audit-log access and audit records for sensitive actions.
+- An idempotent maintenance CLI for removing expired/revoked sessions and
+  expired/used reset tokens.
 - Protected administrative pages at `/admin`.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
@@ -164,7 +166,7 @@ pnpm db:migrate
 pnpm db:migrate:status
 ```
 
-Revert the most recently applied migration when needed:
+Revert the most recently applied migration when needed in local development:
 
 ```bash
 pnpm db:migrate:undo
@@ -181,6 +183,21 @@ Migrations live in `backend/src/database/migrations/`. Do not edit a migration
 that has already been applied in a shared environment. Never run a reset against
 a production or unknown database.
 
+### Applying to a shared database
+
+Before applying migrations to staging, production, or any database whose safety
+is uncertain:
+
+1. Confirm the target environment and obtain explicit approval.
+2. Take a managed snapshot or `pg_dump` backup and record its location.
+3. Run `pnpm db:migrate:status` and review every pending migration.
+4. Apply with `pnpm db:migrate` (or `pnpm db:migrate:deploy` after a build).
+5. Re-run `pnpm db:migrate:status` and verify the expected tables and indexes.
+6. Create the initial administrator only after the migration succeeds.
+
+Do not use `db:migrate:undo`, reset commands, or destructive SQL against a shared
+database. If a deployed migration is wrong, prefer a new forward-fix migration.
+
 Run database integration tests against a disposable database:
 
 ```bash
@@ -190,8 +207,9 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/middle_belt_voice_te
 The integration tests run all migrations down and up, then verify required
 tables, relationships, uniqueness, cascades, check constraints, transaction
 rollback behavior, login/logout, session expiry and revocation, CSRF rejection,
-role boundaries, password reset single use, token hashing, and rate limits. They
-are skipped by the normal API test command when `TEST_DATABASE_URL` is not set.
+role boundaries, password reset single use, token hashing, rate limits, and
+expired/revoked authentication-record cleanup. They are skipped by the normal API
+test command when `TEST_DATABASE_URL` is not set.
 
 ## Development
 
@@ -231,6 +249,20 @@ pnpm --dir backend admin:reset-link admin@example.com
 The generated link points at the frontend origin from `CORS_ORIGINS`. The reset
 token is carried in the URL fragment, which browsers do not send to servers, and
 the reset page removes it from the address bar immediately.
+
+Remove expired or revoked administrator sessions and expired or used password
+reset tokens with the maintenance CLI:
+
+```bash
+pnpm --dir backend auth:cleanup
+```
+
+The command is idempotent, runs in a transaction, and prints only deletion
+counts. The API does not start a scheduler, so invoke the command from the
+deployment platform's scheduler or a trusted cron job. Use
+`pnpm --dir backend auth:cleanup:deploy` after building for a compiled runtime.
+Running it more often than daily is unnecessary for the default eight-hour
+session lifetime.
 
 Check the API health endpoint:
 
@@ -290,6 +322,8 @@ pnpm db:migrate:undo
 pnpm db:migrate:deploy
 pnpm admin:create
 pnpm admin:reset-link <administrator-email>
+pnpm auth:cleanup
+pnpm auth:cleanup:deploy
 ```
 
 Run the full validation suite from the repository root:
@@ -352,9 +386,12 @@ part of the validation suite.
 - Session cookies are HttpOnly and SameSite-protected; CSRF cookies are readable
   only so the browser client can return the double-submit token. Cookies become
   `Secure` in production.
-- Login, password recovery, and password reset endpoints are rate-limited with
-  an in-process store. Use a shared rate-limit store before horizontally scaling
-  the API.
+- Login, password recovery, and password reset endpoints are rate-limited.
+  The default store is in-process: counters are per API process and reset when
+  that process restarts. Before running multiple API instances, configure a
+  shared `express-rate-limit` store and verify the limits across instances.
+  These limits reduce online abuse but are not a substitute for account lockout
+  monitoring, network-level controls, or a reverse-proxy/WAF rate limit.
 - Password resets are single-use, expire, and revoke every active session. The
   raw reset token is only placed in a client-side URL fragment, avoiding server
   access logs.

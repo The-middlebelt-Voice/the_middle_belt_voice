@@ -50,7 +50,7 @@ const resetPasswordSchema = z.object({
 });
 
 const genericRecoveryMessage =
-  "If an administrative account exists, password recovery has been initiated.";
+  "If an administrative account exists, a password recovery request has been recorded.";
 
 export function createAdminAuthRouter(): Router {
   const router = Router();

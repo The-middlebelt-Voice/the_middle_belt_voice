@@ -23,7 +23,9 @@
     "admin:create": "tsx src/auth/create-admin-cli.ts",
     "admin:reset-link": "tsx src/auth/create-reset-link-cli.ts",
     "admin:create:deploy": "node dist/auth/create-admin-cli.js",
-    "admin:reset-link:deploy": "node dist/auth/create-reset-link-cli.js"
+    "admin:reset-link:deploy": "node dist/auth/create-reset-link-cli.js",
+    "auth:cleanup": "tsx src/auth/cleanup-auth-cli.ts",
+    "auth:cleanup:deploy": "node dist/auth/cleanup-auth-cli.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

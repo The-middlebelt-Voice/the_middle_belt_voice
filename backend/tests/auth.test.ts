@@ -42,6 +42,10 @@ describeAuthentication("administrative authentication", () => {
   let AdminSessionModel: typeof AdminSession;
   let AdminPasswordResetTokenModel: typeof import("../src/models/admin-password-reset-token.js").AdminPasswordResetToken;
   let RoleModel: typeof import("../src/models/role.js").Role;
+  let cleanupExpiredAuthRecords: (now?: Date) => Promise<{
+    deletedSessions: number;
+    deletedPasswordResetTokens: number;
+  }>;
   let closeDatabase: () => Promise<void>;
 
   async function getRoleId(roleName: string): Promise<string> {
@@ -133,6 +137,7 @@ describeAuthentication("administrative authentication", () => {
     );
     const passwordModule = await import("../src/auth/password.js");
     const tokenModule = await import("../src/auth/tokens.js");
+    const cleanupModule = await import("../src/auth/cleanup-service.js");
     const modelsModule = await import("../src/models/index.js");
 
     createApp = appModule.createApp;
@@ -141,6 +146,7 @@ describeAuthentication("administrative authentication", () => {
     requestPasswordReset = authServiceModule.requestPasswordReset;
     hashPassword = passwordModule.hashPassword;
     hashToken = tokenModule.hashToken;
+    cleanupExpiredAuthRecords = cleanupModule.cleanupExpiredAuthRecords;
     closeDatabase = databaseModule.closeDatabase;
     AdminUserModel = modelsModule.AdminUser;
     AdminSessionModel = modelsModule.AdminSession;
@@ -444,6 +450,81 @@ describeAuthentication("administrative authentication", () => {
         password: replacementPassword,
       })
       .expect(400);
+  });
+
+  it("cleans expired and revoked auth records without deleting active ones", async () => {
+    const now = new Date();
+    await cleanupExpiredAuthRecords(now);
+
+    const staff = await createStaff("editor");
+    const activeSession = await AdminSessionModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`active-session-${randomUUID()}`),
+      csrfTokenHash: hashToken(`active-csrf-${randomUUID()}`),
+      expiresAt: new Date(now.getTime() + 60_000),
+      revokedAt: null,
+    });
+    const expiredSession = await AdminSessionModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`expired-session-${randomUUID()}`),
+      csrfTokenHash: hashToken(`expired-csrf-${randomUUID()}`),
+      expiresAt: now,
+      revokedAt: null,
+    });
+    const revokedSession = await AdminSessionModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`revoked-session-${randomUUID()}`),
+      csrfTokenHash: hashToken(`revoked-csrf-${randomUUID()}`),
+      expiresAt: new Date(now.getTime() + 60_000),
+      revokedAt: now,
+    });
+    const activeResetToken = await AdminPasswordResetTokenModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`active-reset-${randomUUID()}`),
+      expiresAt: new Date(now.getTime() + 60_000),
+      usedAt: null,
+    });
+    const expiredResetToken = await AdminPasswordResetTokenModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`expired-reset-${randomUUID()}`),
+      expiresAt: now,
+      usedAt: null,
+    });
+    const usedResetToken = await AdminPasswordResetTokenModel.create({
+      adminUserId: staff.user.id,
+      tokenHash: hashToken(`used-reset-${randomUUID()}`),
+      expiresAt: new Date(now.getTime() + 60_000),
+      usedAt: now,
+    });
+
+    await expect(cleanupExpiredAuthRecords(now)).resolves.toEqual({
+      deletedSessions: 2,
+      deletedPasswordResetTokens: 2,
+    });
+
+    await expect(
+      AdminSessionModel.findByPk(activeSession.id),
+    ).resolves.not.toBeNull();
+    await expect(
+      AdminSessionModel.findByPk(expiredSession.id),
+    ).resolves.toBeNull();
+    await expect(
+      AdminSessionModel.findByPk(revokedSession.id),
+    ).resolves.toBeNull();
+    await expect(
+      AdminPasswordResetTokenModel.findByPk(activeResetToken.id),
+    ).resolves.not.toBeNull();
+    await expect(
+      AdminPasswordResetTokenModel.findByPk(expiredResetToken.id),
+    ).resolves.toBeNull();
+    await expect(
+      AdminPasswordResetTokenModel.findByPk(usedResetToken.id),
+    ).resolves.toBeNull();
+
+    await expect(cleanupExpiredAuthRecords(now)).resolves.toEqual({
+      deletedSessions: 0,
+      deletedPasswordResetTokens: 0,
+    });
   });
 
   it("rate-limits repeated failed logins", async () => {
