@@ -140,6 +140,8 @@ describeDatabase("database migrations and constraints", () => {
       expect.arrayContaining([
         "roles",
         "admin_users",
+        "admin_sessions",
+        "admin_password_reset_tokens",
         "media_assets",
         "categories",
         "tags",

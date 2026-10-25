@@ -15,16 +15,23 @@
     "lint": "eslint .",
     "test": "NODE_ENV=test vitest run",
     "test:watch": "NODE_ENV=test vitest",
-    "test:db": "NODE_ENV=test vitest run tests/database.test.ts",
+    "test:db": "NODE_ENV=test vitest run tests/database.test.ts tests/auth.test.ts",
     "db:migrate": "tsx src/database/cli.ts up",
     "db:migrate:deploy": "node dist/database/cli.js up",
     "db:migrate:undo": "tsx src/database/cli.ts down",
-    "db:migrate:status": "tsx src/database/cli.ts status"
+    "db:migrate:status": "tsx src/database/cli.ts status",
+    "admin:create": "tsx src/auth/create-admin-cli.ts",
+    "admin:reset-link": "tsx src/auth/create-reset-link-cli.ts",
+    "admin:create:deploy": "node dist/auth/create-admin-cli.js",
+    "admin:reset-link:deploy": "node dist/auth/create-reset-link-cli.js"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
     "helmet": "^8.3.0",
     "pg": "8.23.1",
     "pino": "^10.4.0",
@@ -35,6 +42,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.5",

@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -7,6 +8,7 @@ import {
   notFoundHandler,
 } from "./middleware/error-handler.js";
 import { httpLogger } from "./middleware/http-logger.js";
+import { createLazyAdminRouter } from "./routes/admin-lazy.js";
 import { healthRouter } from "./routes/health.js";
 
 export function createApp() {
@@ -14,6 +16,10 @@ export function createApp() {
   const allowedOrigins = resolveCorsOrigins(env);
 
   app.disable("x-powered-by");
+
+  if (env.TRUST_PROXY_HOPS > 0) {
+    app.set("trust proxy", env.TRUST_PROXY_HOPS);
+  }
 
   app.use(httpLogger);
   app.use(helmet());
@@ -29,7 +35,12 @@ export function createApp() {
       },
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+      allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Request-Id",
+        "X-CSRF-Token",
+      ],
       exposedHeaders: ["X-Request-Id"],
       maxAge: 600,
     }),
@@ -47,8 +58,10 @@ export function createApp() {
       limit: env.REQUEST_BODY_LIMIT,
     }),
   );
+  app.use(cookieParser());
 
   app.use(env.API_PREFIX, healthRouter);
+  app.use(`${env.API_PREFIX}/admin`, createLazyAdminRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

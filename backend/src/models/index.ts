@@ -1,3 +1,5 @@
+import { AdminPasswordResetToken } from "./admin-password-reset-token.js";
+import { AdminSession } from "./admin-session.js";
 import { AdminUser } from "./admin-user.js";
 import { Article } from "./article.js";
 import { ArticleTag } from "./article-tag.js";
@@ -80,6 +82,24 @@ Notification.belongsTo(AdminUser, {
 
 AdminUser.hasMany(AuditLog, { foreignKey: "actorId", as: "auditLogs" });
 AuditLog.belongsTo(AdminUser, { foreignKey: "actorId", as: "actor" });
+
+AdminUser.hasMany(AdminSession, {
+  foreignKey: "adminUserId",
+  as: "sessions",
+});
+AdminSession.belongsTo(AdminUser, {
+  foreignKey: "adminUserId",
+  as: "adminUser",
+});
+
+AdminUser.hasMany(AdminPasswordResetToken, {
+  foreignKey: "adminUserId",
+  as: "passwordResetTokens",
+});
+AdminPasswordResetToken.belongsTo(AdminUser, {
+  foreignKey: "adminUserId",
+  as: "adminUser",
+});
 
 MediaAsset.hasMany(Article, {
   foreignKey: "featuredMediaId",
@@ -168,6 +188,8 @@ SubscriptionToken.belongsTo(EmailSubscription, {
 });
 
 export {
+  AdminPasswordResetToken,
+  AdminSession,
   AdminUser,
   Article,
   ArticleTag,
@@ -190,6 +212,8 @@ export {
 };
 
 export const models = {
+  AdminPasswordResetToken,
+  AdminSession,
   AdminUser,
   Article,
   ArticleTag,

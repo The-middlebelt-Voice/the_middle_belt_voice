@@ -51,6 +51,20 @@ const environmentSchema = z.object({
       "Must be a PEM-encoded certificate",
     )
     .optional(),
+  AUTH_SESSION_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(15)
+    .max(10080)
+    .default(480),
+  AUTH_RESET_TOKEN_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(120)
+    .default(30),
+  AUTH_COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;

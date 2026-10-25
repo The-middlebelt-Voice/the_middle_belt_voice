@@ -15,6 +15,10 @@ describe("environment validation", () => {
     expect(environment.DATABASE_URL).toBeUndefined();
     expect(environment.DATABASE_SSL).toBe(false);
     expect(environment.DATABASE_SSL_CA).toBeUndefined();
+    expect(environment.AUTH_SESSION_TTL_MINUTES).toBe(480);
+    expect(environment.AUTH_RESET_TOKEN_TTL_MINUTES).toBe(30);
+    expect(environment.AUTH_COOKIE_SAMESITE).toBe("lax");
+    expect(environment.TRUST_PROXY_HOPS).toBe(0);
   });
 
   it("rejects an invalid port without echoing the value", () => {
@@ -57,6 +61,21 @@ describe("environment validation", () => {
         CORS_ORIGINS: "https://www.example.com",
       }),
     ).toThrow(/DATABASE_URL is required/);
+  });
+
+  it("validates authentication settings", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      AUTH_SESSION_TTL_MINUTES: "60",
+      AUTH_RESET_TOKEN_TTL_MINUTES: "15",
+      AUTH_COOKIE_SAMESITE: "strict",
+      TRUST_PROXY_HOPS: "2",
+    });
+
+    expect(environment.AUTH_SESSION_TTL_MINUTES).toBe(60);
+    expect(environment.AUTH_RESET_TOKEN_TTL_MINUTES).toBe(15);
+    expect(environment.AUTH_COOKIE_SAMESITE).toBe("strict");
+    expect(environment.TRUST_PROXY_HOPS).toBe(2);
   });
 
   it("parses the database SSL setting", () => {

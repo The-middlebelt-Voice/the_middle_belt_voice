@@ -6,6 +6,7 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
 
 export class AuditLog extends Model<
   InferAttributes<AuditLog>,
@@ -19,6 +20,7 @@ export class AuditLog extends Model<
   declare metadata: CreationOptional<Record<string, unknown>>;
   declare requestId: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
+  declare actor?: AdminUser | null;
 }
 
 AuditLog.init(
