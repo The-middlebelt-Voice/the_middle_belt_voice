@@ -12,12 +12,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "api:dev": "pnpm --dir server dev",
-    "api:build": "pnpm --dir server build",
-    "api:start": "pnpm --dir server start",
-    "api:test": "pnpm --dir server test",
-    "api:typecheck": "pnpm --dir server typecheck",
-    "api:lint": "pnpm --dir server lint",
+    "api:dev": "pnpm --dir backend dev",
+    "api:build": "pnpm --dir backend build",
+    "api:start": "pnpm --dir backend start",
+    "api:test": "pnpm --dir backend test",
+    "api:typecheck": "pnpm --dir backend typecheck",
+    "api:lint": "pnpm --dir backend lint",
     "check": "pnpm typecheck && pnpm lint && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
   },
   "dependencies": {

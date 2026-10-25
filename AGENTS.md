@@ -60,7 +60,7 @@ the_middle_belt_voice/
 ├── prisma/
 │   ├── schema.prisma
 │   └── migrations/
-├── server/
+├── backend/
 │   ├── src/
 │   └── tests/
 ├── src/
@@ -99,7 +99,7 @@ the_middle_belt_voice/
 This is an architectural guide, not permission to recreate or reorganize the repository blindly.
 
 - `src/` contains the Next.js frontend.
-- `server/` contains the Express backend.
+- `backend/` contains the Express backend.
 - `Sequelize/` contains the Sequelize schema and database migrations.
 - `skills/` contains specialized implementation instructions.
 - `phases.md` tracks implementation progress.

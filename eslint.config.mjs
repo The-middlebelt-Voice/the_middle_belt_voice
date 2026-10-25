@@ -13,8 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // The API has its own lint configuration.
-    "server/**",
-    // Pre-existing unrelated project retained for reference.
     "backend/**",
   ]),
 ]);

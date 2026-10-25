@@ -50,7 +50,7 @@ subscription, and administration features belong to later phases.
 .
 ├── app/                  Next.js App Router pages, layout, and styles
 ├── public/               Public static assets
-├── server/               Express TypeScript API
+├── backend/              Express TypeScript API
 │   ├── src/
 │   │   ├── config/       Environment validation and structured logger
 │   │   ├── middleware/   Request logging, error handling, 404 handling
@@ -64,10 +64,8 @@ subscription, and administration features belong to later phases.
 └── .env.example          Safe frontend environment placeholders
 ```
 
-> **Repository note:** the pre-existing `backend/` directory contains an
-> unrelated "BBT Cash" JavaScript/Sequelize project. It is intentionally left
-> untouched and is not used by The Middle Belt Voice. The application API lives
-> in `server/`.
+Frontend work lives in the repository root. All backend work lives under
+`backend/`.
 
 ## Installation
 
@@ -75,18 +73,23 @@ Install frontend and API dependencies separately:
 
 ```bash
 pnpm install
-pnpm --dir server install
+pnpm --dir backend install
 ```
 
 ## Environment configuration
 
-Create local environment files from the safe examples. Do not overwrite an
-existing environment file, and never commit real credentials.
+Create local environment files from the safe examples only if they do not
+already exist. Do not overwrite an existing environment file, and never commit
+real credentials.
 
 ```bash
 cp .env.example .env
-cp server/.env.example server/.env
+# Only run this if backend/.env does not already exist:
+cp backend/.env.example backend/.env
 ```
+
+If a local `backend/.env` already exists, review it in place instead of
+overwriting it. Local environment files are excluded from Git.
 
 ### Frontend variables
 
@@ -158,7 +161,7 @@ a UUID is generated.
 | `pnpm lint` | Lint the Next.js application |
 | `pnpm typecheck` | Generate Next.js types and run TypeScript checks |
 | `pnpm api:dev` | Start the API in watch mode |
-| `pnpm api:build` | Compile the API to `server/dist` |
+| `pnpm api:build` | Compile the API to `backend/dist` |
 | `pnpm api:start` | Start the compiled API |
 | `pnpm api:test` | Run API tests |
 | `pnpm api:typecheck` | Type-check the API |
@@ -168,7 +171,7 @@ a UUID is generated.
 ### API
 
 ```bash
-cd server
+cd backend
 pnpm dev
 pnpm build
 pnpm start
