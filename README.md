@@ -10,12 +10,9 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 5 - Categories and Editorial Content Management.**
+**Phase 6 — Article Reading Experience and Discovery.**
 
-Phases 1 and 2 established the frontend/API foundation and the PostgreSQL data
-layer. Phase 3 added protected administrative access. Phase 4 adds the public
-website shell and its essential information pages. Phase 5 adds the full
-editorial content management workflow:
+Phases 1–5 established the full backend and editorial management foundation. Phase 6 delivers the public reading experience:
 
 - Category creation, editing, reordering, archiving, and restoring.
 - Article creation and editing with title, slug, excerpt, HTML body, byline,
@@ -293,16 +290,20 @@ Public routes live under `app/(public)/` and share the site frame in
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Publication homepage and section discovery |
-| `/news` | Published news and reporting index |
-| `/categories` | Public topic/category index |
+| `/` | Publication homepage with latest articles feed |
+| `/news` | Published news and reporting index with pagination |
+| `/news/[slug]` | Individual article reading page |
+| `/categories` | Public topic/category index with article counts |
+| `/categories/[slug]` | Category landing with article listing |
 | `/magazines` | Digital magazine edition index |
 | `/about` | Publication purpose, coverage, and editorial approach |
 | `/contact` | Approved public contact channel and messaging status |
 
-The shared design tokens are defined in `app/globals.css`. Public components
-belong in `components/`, while site configuration, metadata, navigation, and
-contact helpers live in `lib/`.
+The shared design tokens are defined in `app/globals.css`. Article body
+typography uses the `.prose-article` CSS class. Public components belong in
+`components/`, while site configuration, metadata, navigation, and
+contact helpers live in `lib/`. Public API helpers for articles and categories
+live in `lib/api.ts`.
 
 The homepage and index pages deliberately use honest empty states because no
 editorial content has been published yet. Do not add invented headlines, dates,
@@ -534,6 +535,5 @@ are not yet part of the default validation suite.
 
 ## Next phase
 
-Phase 6 introduces the article reading experience and content discovery for
-public readers. Do not add future-phase business features without explicit
-approval.
+Phase 7 introduces digital magazine management and the reader experience.
+Do not add future-phase business features without explicit approval.

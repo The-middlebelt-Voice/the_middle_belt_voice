@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -15,7 +16,18 @@ export function PublicFrame({ children }: PublicFrameProps) {
       >
         Skip to main content
       </a>
-      <SiteHeader />
+      {/*
+        Wrap in Suspense so usePathname() in SiteHeader does not block
+        prerendering of dynamic routes like /news/[slug] and
+        /categories/[slug].
+      */}
+      <Suspense
+        fallback={
+          <div className="h-[81px] border-b border-line bg-white/95" />
+        }
+      >
+        <SiteHeader />
+      </Suspense>
       <main
         id="main-content"
         tabIndex={-1}

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArticleCard } from "@/components/article-card";
 import { SectionHeading } from "@/components/section-heading";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { coverageAreas, siteConfig } from "@/lib/site";
+import { fetchPublishedArticles } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: { absolute: siteConfig.name },
@@ -48,7 +50,15 @@ const destinations = [
   },
 ] as const;
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Fetch the latest articles; degrade gracefully if the API is unavailable
+  const articles = await fetchPublishedArticles().catch(() => []);
+
+  // Show the three most recent on the homepage
+  const latestArticles = articles.slice(0, 3);
+  const featuredArticle = latestArticles[0] ?? null;
+  const remainingArticles = latestArticles.slice(1);
+
   return (
     <>
       <section className="border-b border-line bg-white">
@@ -72,10 +82,6 @@ export default function HomePage() {
                 About the publication
               </ButtonLink>
             </div>
-            <p className="mt-7 max-w-xl text-sm leading-relaxed text-slate-muted">
-              The first published stories and magazine editions will appear
-              here as the newsroom opens.
-            </p>
           </div>
 
           <aside className="rounded-2xl bg-midnight p-7 text-white shadow-card sm:p-9">
@@ -103,6 +109,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Latest stories */}
       <section
         aria-labelledby="latest-stories-heading"
         className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8"
@@ -111,32 +118,53 @@ export default function HomePage() {
           headingId="latest-stories-heading"
           eyebrow="Newsroom"
           title="Latest stories"
-          description="Published reporting, analysis, and commentary will be collected here in reverse chronological order."
           action={
             <ButtonLink href="/news" variant="ghost">
-              View news
+              View all news
             </ButtonLink>
           }
         />
-        <EmptyState
-          className="mt-8"
-          eyebrow="No published stories"
-          title="The newsroom is preparing its first stories."
-          description="There are no published articles to show yet. When reporting is ready for publication, it will appear here and in the news section."
-          action={
-            <ButtonLink href="/about" variant="secondary">
-              Learn about the publication
-            </ButtonLink>
-          }
-        />
+
+        {latestArticles.length === 0 ? (
+          <EmptyState
+            className="mt-8"
+            eyebrow="No published stories"
+            title="The newsroom is preparing its first stories."
+            description="When reporting is ready for publication it will appear here and in the news section."
+            action={
+              <ButtonLink href="/about" variant="secondary">
+                Learn about the publication
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <div className="mt-8">
+            {/* Featured article */}
+            {featuredArticle ? (
+              <div className="mb-6">
+                <ArticleCard article={featuredArticle} featured />
+              </div>
+            ) : null}
+
+            {/* Remaining two articles */}
+            {remainingArticles.length > 0 ? (
+              <div className="grid gap-5 sm:grid-cols-2">
+                {remainingArticles.map((article) => (
+                  <ArticleCard key={article.id} article={article} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )}
       </section>
 
+      {/* Section discovery */}
       <section className="border-y border-line bg-white">
         <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
           <SectionHeading
             eyebrow="Explore"
             title="Find your way around the publication"
-            description="These sections are ready for the stories, topics, and editions that will be published."
+            description="Explore sections, topics, and digital editions."
           />
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {destinations.map((destination, index) => (
@@ -169,6 +197,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Magazine spotlight */}
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
         <div className="grid gap-8 rounded-2xl bg-midnight p-7 text-white sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="max-w-2xl">
