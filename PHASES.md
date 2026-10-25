@@ -182,7 +182,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 1 | Project Foundation and Infrastructure | COMPLETED | Frontend and API foundations, health endpoint, validation, tests, lint, type checks, and builds verified locally. |
 | 2 | Database Architecture and Data Modeling | COMPLETED | PostgreSQL/Sequelize schema, migrations, constraints, and integration tests verified. |
 | 3 | Administrative Authentication and Authorization | COMPLETED | Argon2id staff authentication, database sessions, CSRF, RBAC, recovery, rate limits, and audit access verified. |
-| 4 | Public Website Layout and Navigation | NOT_STARTED | |
+| 4 | Public Website Layout and Navigation | COMPLETED | Public route group, responsive shell, homepage, news/categories/magazines entry pages, About and Contact, design tokens, components, metadata, and accessibility checks verified locally. |
 | 5 | Categories and Editorial Content Management | NOT_STARTED | |
 | 6 | Article Reading Experience and Discovery | NOT_STARTED | |
 | 7 | Digital Magazine Management and Reader | NOT_STARTED | |
@@ -340,13 +340,13 @@ Protect administrative features while allowing public readers to use the website
 - **Results:** All executed checks passed. Normal API tests pass 26 tests and skip 28 database/auth/Redis tests when their `TEST_*` variables are absent. Redis integration tests pass 3 tests when `TEST_REDIS_URL` is set.
 - **Outstanding issues or blockers:** Password-recovery email delivery is not wired to a transactional email provider; this is deferred to the email-subscription phase. The trusted `admin:reset-link` CLI provides recovery in the meantime. Shared Redis rate limiting is implemented and production requires `REDIS_URL`; the current `backend/.env` Redis line is malformed with a duplicated key prefix, so the real API will not start until the operator corrects it. The environment file was not modified. No initial administrator exists. The API does not run a scheduler; invoke `auth:cleanup` from the deployment scheduler or a trusted cron job.
 - **External/manual steps:** Correct the malformed `REDIS_URL` entry in `backend/.env` without committing credentials. Redis connectivity and increment/reset were verified using a normalized in-memory URL override, but the real environment file still needs correction. The configured external database is migrated (`Applied (10)` / `Pending (0)`), but no initial administrator exists yet. Create one with `pnpm --dir backend admin:create`. Configure `CORS_ORIGINS`, use HTTPS in production, set `AUTH_COOKIE_SAMESITE` as required, and set `TRUST_PROXY_HOPS` when behind a trusted reverse proxy. No external email provider credentials are required for Phase 3.
-- **Branch and commit:** `feature/phase-03-administrative-authentication-authorization`; the shared Redis rate-limit enhancement is uncommitted in the working tree. Earlier Phase 3 commits are reported in the task summary.
+- **Branch and commit:** `feature/phase-03-administrative-authentication-authorization`; the shared Redis rate-limit enhancement was committed as `9db5183` and pushed to the Phase 3 branch after verification. Earlier Phase 3 commits are reported in the task summary.
 
 ---
 
 # Phase 4 — Public Website Layout and Navigation
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -373,6 +373,17 @@ Build the public-facing website shell and essential informational pages.
 - Keyboard focus is visible and usable.
 - Components follow consistent design rules.
 - No invented social profiles, fake contact details, or fabricated publication information is presented as real.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Public `(public)` route group with a shared site frame, skip link, responsive header, desktop navigation, accessible native mobile-menu dialog, and footer; editorial design tokens for the approved navy, gold, white, light-gray, charcoal, border, and breaking-news colors; reusable buttons, cards, dialogs, form controls, skeleton/loading, empty-state, notice, section-heading, and page-intro components; homepage with publication identity, coverage focus, honest empty latest-news state, section discovery, and magazine spotlight; News, Categories, Magazines, About, and Contact pages; custom 404, route error, and loading states; unique metadata, canonical paths, and Open Graph defaults; approved optional public contact address support; responsive navigation breakpoints and reduced-motion behavior.
+- **Files or modules changed:** `app/(public)/` (layout, homepage, news, categories, magazines, about, contact, loading, and error routes), `app/not-found.tsx`, `app/icon.svg`, `app/layout.tsx`, `app/globals.css`, `components/layout/` (public frame, header, footer, mobile navigation), `components/ui/` (button, card, dialog, empty state, form controls, notice, skeleton), `components/page-intro.tsx`, `components/section-heading.tsx`, `lib/site.ts`, `lib/navigation.ts`, `lib/metadata.ts`, `lib/contact.ts`, `.env.example`, `README.md`, and `PHASES.md`.
+- **Tests and checks performed:** `pnpm check` passed end to end: frontend route type generation and TypeScript, frontend ESLint, API TypeScript, API ESLint, 26 API tests passed with 28 optional database/Redis tests skipped, Next.js production build (13 static routes), and API production build. A Chrome DevTools audit checked `/`, `/news`, `/categories`, `/magazines`, `/about`, and `/contact` at 320, 360, 390, 768, 1024, and 1440 pixels: no horizontal overflow, exactly one `h1` and `main` per public page, correct desktop/mobile navigation visibility, and a 44x44 mobile-menu control. Keyboard checks confirmed the skip link, visible gold focus outlines, mobile-menu activation by pointer and Space, focus transfer to the close control, Escape dismissal with focus restoration, body-scroll release, and automatic close when resizing to desktop. All rendered internal links returned HTTP 200, page titles/descriptions/canonical URLs were unique, and Open Graph site metadata was present. Desktop and mobile screenshots were captured for manual review.
+- **Results:** All executed checks passed. The public route tree is fully static where expected, no public page exposes an invented contact channel or unpublished content, and the contact page shows an explicit unconfigured state rather than placeholder details. Editorial policy, corrections, privacy, and terms pages were intentionally not created because their content has not been approved.
+- **Outstanding issues or blockers:** A final human visual review of the screenshot output is recommended before launch. `NEXT_PUBLIC_CONTACT_EMAIL` is unset, so `/contact` correctly states that no public contact channel is configured. Secure guest messaging remains part of Phase 10. No social profiles or unapproved policy text were added.
+- **External/manual steps:** Set `NEXT_PUBLIC_SITE_URL` to the public production origin before building so canonical URLs and Open Graph URLs use the real domain. Set `NEXT_PUBLIC_CONTACT_EMAIL` only after an approved public address exists, then rebuild the statically rendered contact page.
+- **Branch and commit:** `feature/phase-04-public-website-shell-and-core-information-pages`; commit details are reported in the task summary.
 
 ---
 

@@ -10,10 +10,28 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 3 - Administrative Authentication and Authorization.**
+**Phase 4 - Public Website Layout and Navigation.**
 
 Phases 1 and 2 established the frontend/API foundation and the PostgreSQL data
-layer. Phase 3 adds protected administrative access:
+layer. Phase 3 added protected administrative access. Phase 4 adds the public
+website shell and its essential information pages:
+
+- A public `(public)` route group with a shared responsive site frame.
+- Header and desktop navigation, an accessible mobile-menu dialog, footer, and
+  keyboard skip link.
+- Homepage, News, Categories, Magazines, About, Contact, 404, error, and
+  loading states.
+- Editorial design tokens for the approved navy, gold, light-gray, charcoal,
+  border, and breaking-news palette.
+- Reusable buttons, cards, dialogs, form controls, skeletons, empty states,
+  notices, headings, and page introductions.
+- Unique page metadata, canonical paths, Open Graph defaults, and a site icon.
+- Honest empty states with no invented stories, metrics, social profiles, or
+  contact details.
+- An optional approved public contact address and explicit unconfigured state.
+- Static generation for the public informational routes.
+
+Phase 3 also provides protected administrative access:
 
 - Next.js App Router, TypeScript, and Tailwind CSS v4 frontend.
 - Express and TypeScript API with validated configuration.
@@ -36,7 +54,9 @@ layer. Phase 3 adds protected administrative access:
 Public editorial APIs, magazine workflows, reader-interaction APIs, messaging,
 subscriptions, and full administration dashboards belong to later phases. Email
 delivery for password recovery is pending the email-subscription phase; use the
-trusted reset-link CLI in the meantime.
+trusted reset-link CLI in the meantime. Editorial policy, corrections, privacy,
+and terms pages remain unpublished until their content is approved. Secure guest
+messaging remains part of Phase 10.
 
 ## Technology stack
 
@@ -62,8 +82,12 @@ trusted reset-link CLI in the meantime.
 ```text
 .
 ├── app/                  Next.js App Router pages, layout, and styles
+│   ├── (public)/         Public site frame and informational routes
 │   └── admin/            Administrative authentication pages
-├── lib/                  Frontend API helpers
+├── components/
+│   ├── layout/           Public frame, header, footer, and mobile navigation
+│   └── ui/               Reusable buttons, cards, dialogs, and feedback states
+├── lib/                  Site configuration, metadata, navigation, and API helpers
 ├── public/               Public static assets
 ├── backend/              Express TypeScript API
 │   ├── src/
@@ -117,9 +141,14 @@ overwriting it. Local environment files are excluded from Git.
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | Public API base URL used by the frontend | `http://localhost:4000/api` |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public site origin | `http://localhost:3000` |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Optional approved public contact address for `/contact` | Leave unset until approved |
 
 Only values prefixed with `NEXT_PUBLIC_` may be exposed to the browser. Never
-put backend secrets in those variables.
+put backend secrets in those variables. Set `NEXT_PUBLIC_SITE_URL` to the real
+public origin before a production build so canonical and Open Graph URLs are
+correct. The public contact page is statically rendered; after setting an
+approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
+`/contact` shows an explicit unconfigured state rather than invented details.
 
 ### API variables
 
@@ -235,6 +264,45 @@ The tests verify shared counters across separate Redis clients, fail-closed
 behavior after the connection closes, and safe startup failure. They are skipped
 by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
 scripts set `REDIS_URL=` so a real configured Redis is never contacted.
+
+## Public website
+
+Public routes live under `app/(public)/` and share the site frame in
+`components/layout/public-frame.tsx`. The current public routes are:
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Publication homepage and section discovery |
+| `/news` | Published news and reporting index |
+| `/categories` | Public topic/category index |
+| `/magazines` | Digital magazine edition index |
+| `/about` | Publication purpose, coverage, and editorial approach |
+| `/contact` | Approved public contact channel and messaging status |
+
+The shared design tokens are defined in `app/globals.css`. Public components
+belong in `components/`, while site configuration, metadata, navigation, and
+contact helpers live in `lib/`.
+
+The homepage and index pages deliberately use honest empty states because no
+editorial content has been published yet. Do not add invented headlines, dates,
+statistics, social profiles, contact details, or publication claims to fill
+space. Editorial policy, corrections, privacy, and terms routes should only be
+added after their content is approved. The footer states that these pages are
+pending rather than linking to empty placeholders.
+
+To verify the public shell locally:
+
+```bash
+pnpm build
+pnpm start
+```
+
+Check `/`, `/news`, `/categories`, `/magazines`, `/about`, `/contact`, and an
+unknown route at phone, tablet, and desktop widths. Use Tab to confirm the skip
+link and visible focus, open the mobile menu with Enter or Space, move through
+its links with Tab, and close it with Escape to confirm focus returns to the
+menu button. The public routes are statically generated; canonical URLs use
+`NEXT_PUBLIC_SITE_URL`.
 
 ## Development
 
@@ -431,6 +499,5 @@ are not yet part of the default validation suite.
 
 ## Next phase
 
-Phase 4 introduces the public website layout, navigation, and essential
-informational pages. Do not add future-phase business features without explicit
-approval.
+Phase 5 introduces category and editorial-content management. Do not add
+future-phase business features without explicit approval.
