@@ -28,3 +28,4 @@ coverage/
 
 # Operating system
 .DS_Store
+node_modules/
