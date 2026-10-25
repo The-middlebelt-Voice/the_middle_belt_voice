@@ -1,0 +1,659 @@
+# The Middle Belt Voice — AI Agent Instructions
+
+## 1. Project Overview
+
+The Middle Belt Voice is a digital media, blogging, and magazine publishing platform focused on delivering news, articles, stories, opinions, and digital magazines relevant to the Middle Belt region of Nigeria.
+
+The platform aims to provide a modern, accessible, responsive, and trustworthy digital publishing experience for readers while giving administrators a secure and efficient environment to manage editorial content, magazines, reader interactions, subscriptions, and communications.
+
+The platform combines the functionality of a digital newspaper, editorial blog, and online magazine publication.
+
+### Core objectives
+
+- Publish and manage news articles, blog posts, features, opinions, and other editorial content.
+- Provide a dedicated magazine section where readers can discover and read digital magazines.
+- Allow visitors to like and comment on eligible content without creating user accounts.
+- Allow visitors to contact the administration and exchange messages through the supported messaging system.
+- Provide real-time messaging and notifications where appropriate.
+- Allow readers to subscribe to email updates for selected content categories.
+- Give administrators a secure dashboard for managing content, magazines, categories, reader interactions, messages, and subscriptions.
+- Deliver a professional, mobile-friendly, accessible, and search-engine-optimized reading experience.
+- Maintain strong security, reliable data handling, and a maintainable codebase.
+
+## 2. General Agent Responsibilities
+
+You may be operating through Kiro CLI, OpenCode, or another coding agent.
+
+Regardless of the tool, follow the same project instructions and preserve consistency across all implementations.
+
+Before making changes:
+
+1. Read this `agent.md` file completely.
+2. Read `phases.md` to identify the current implementation phase and its acceptance criteria.
+3. Inspect the existing repository structure, source files, dependencies, environment configuration, database schema, tests, and Git status.
+4. Identify the relevant files under `skills/` and read the applicable `SKILL.md` instructions before implementing the feature.
+5. Review the existing implementation to understand what is already complete and what remains unfinished.
+6. Determine the smallest safe set of changes needed to complete the requested task.
+
+Do not assume the repository is empty or that a feature is missing simply because it is not immediately visible.
+
+Treat existing code, documentation, configuration, and completed features as authoritative context unless the user explicitly requests a change.
+
+## 3. Single-Repository Architecture
+
+The entire application must remain in one repository.
+
+Do not split the frontend and backend into separate repositories.
+
+Follow the existing project structure. The intended structure is:
+
+```text
+the_middle_belt_voice/
+├── agent.md
+├── phases.md
+├── README.md
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── .env.example
+├── .gitignore
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+├── server/
+│   ├── src/
+│   └── tests/
+├── src/
+│   ├── app/
+│   ├── components/
+│   ├── features/
+│   ├── hooks/
+│   ├── lib/
+│   ├── services/
+│   ├── types/
+│   └── styles/
+├── public/
+├── skills/
+│   ├── project-architecture/
+│   ├── frontend/
+│   ├── design-system/
+│   ├── public-pages/
+│   ├── editorial-content/
+│   ├── magazines/
+│   ├── article-reading/
+│   ├── reader-interactions/
+│   ├── real-time-messaging/
+│   ├── notifications/
+│   ├── email-subscriptions/
+│   ├── backend-database/
+│   ├── authentication/
+│   ├── media-security/
+│   ├── admin-dashboard/
+│   ├── forms-validation/
+│   ├── accessibility-performance-seo/
+│   ├── testing/
+│   └── deployment/
+└── ...
+```
+
+This is an architectural guide, not permission to recreate or reorganize the repository blindly.
+
+- `src/` contains the Next.js frontend.
+- `server/` contains the Express backend.
+- `Sequelize/` contains the Sequelize schema and database migrations.
+- `skills/` contains specialized implementation instructions.
+- `phases.md` tracks implementation progress.
+- `agent.md` defines global rules for coding agents.
+- `README.md` documents setup, architecture, configuration, testing, and deployment.
+
+Preserve existing file locations and naming conventions if the repository already uses a compatible structure. Do not move files merely to match this example.
+
+## 4. Technology Stack
+
+Use the following technologies unless the user explicitly approves a change or the existing implementation establishes a necessary compatible choice.
+
+### Frontend
+
+- Next.js with the App Router.
+- TypeScript.
+- React.
+- Tailwind CSS v4 using the appropriate PostCSS integration.
+- Accessible reusable UI components.
+- Modern CSS animations and transitions where they improve usability.
+- Appropriate image optimization and responsive image handling.
+
+### Backend
+
+- Node.js.
+- Express.
+- TypeScript.
+- REST APIs with consistent response formats and versioning where established.
+- Socket.IO for supported real-time communication and notifications.
+
+### Database
+
+- PostgreSQL.
+- Sequelize ORM.
+- Version-controlled Prisma migrations.
+- Explicit database constraints and relationships.
+
+### Supporting services
+
+- A suitable transactional email provider.
+- Secure media and file storage appropriate to the deployment environment.
+- Redis and background jobs when justified by the implemented architecture.
+- Automated tests and appropriate development tooling.
+
+Do not introduce alternative frameworks, databases, ORMs, or major infrastructure dependencies without a clear technical reason and explicit approval where the change affects established project decisions.
+
+Do not use JavaScript for new application source files when TypeScript is required. Configuration files may use the format required by their respective tools.
+
+## 5. Phase-Driven Development
+
+`phases.md` is the authoritative implementation roadmap and progress tracker.
+
+Every implementation task must be associated with a specific phase.
+
+### Mandatory phase rules
+
+1. Read the current phase and its acceptance criteria in `phases.md`.
+2. Work only on the phase explicitly requested by the user or clearly identified as the current phase.
+3. Do not implement features belonging to future phases just because they appear in the roadmap.
+4. Implement the current phase completely within its defined scope.
+5. Reuse and extend existing components, services, database models, utilities, and patterns where appropriate.
+6. Run relevant tests, type checks, linting, builds, and other available validation commands.
+7. Fix issues introduced by your changes.
+8. Update `phases.md` with accurate progress and validation results.
+9. Commit and push the completed work when the Git workflow and repository access permit.
+10. Stop after completing the requested phase.
+
+Never automatically move to the next phase.
+
+### Phase completion requirements
+
+A phase may be marked complete only when:
+
+- All in-scope requirements have been implemented.
+- Relevant acceptance criteria have been checked.
+- Relevant automated tests pass.
+- TypeScript checks and applicable linting pass.
+- The application builds successfully where applicable.
+- Security-sensitive behavior has been reviewed.
+- Documentation and configuration examples are updated where necessary.
+- Any external dependencies or blockers are clearly documented.
+
+If a requirement cannot be verified, mark it as pending or blocked rather than claiming it is complete.
+
+Distinguish between implemented, locally tested, externally verified, and deployed functionality.
+
+## 6. Git and Version Control
+
+Preserve the project's Git history and existing work.
+
+Before changing files, inspect:
+
+```bash
+git status --short
+git branch --show-current
+git log -5 --oneline
+```
+
+### Branching
+
+Create a dedicated branch for each implementation phase.
+
+Use descriptive names such as:
+
+```text
+feature/phase-01-foundation
+feature/phase-02-editorial-content
+feature/phase-03-magazines
+```
+
+Adapt the branch name to the actual phase number and title in `phases.md`.
+
+Before creating a branch:
+
+- Check the current branch and working tree.
+- Identify uncommitted user changes.
+- Preserve work that belongs to another task or phase.
+- Avoid overwriting or discarding work from other contributors.
+
+If the current phase already has a branch, continue using it unless there is a clear reason to create a replacement.
+
+### Commits
+
+Make focused, incremental commits with descriptive messages.
+
+Examples:
+
+```text
+feat(editorial): add article publishing workflow
+feat(magazines): implement magazine listing and details
+fix(comments): validate anonymous reader submissions
+test(api): cover editorial endpoints
+docs(phases): update phase completion status
+```
+
+Do not make one enormous commit for unrelated work.
+
+Do not rewrite published history, force-push, reset user changes, or delete branches without explicit authorization.
+
+### Push policy
+
+After committing the completed phase, push the working branch when remote access is available and the repository workflow permits it.
+
+Never push directly to a protected production branch or bypass required reviews.
+
+If pushing fails, report the exact blocker and provide the commit and branch information.
+
+Do not claim a commit or push succeeded unless the command confirms success.
+
+## 7. Code Quality and Engineering Standards
+
+Write code that is readable, maintainable, testable, and consistent with the existing project.
+
+### General rules
+
+- Prefer small, focused modules with clear responsibilities.
+- Avoid unnecessary duplication.
+- Use descriptive names for files, variables, functions, classes, and types.
+- Avoid `any` unless there is a justified, documented reason.
+- Handle errors explicitly.
+- Validate data at system boundaries.
+- Keep business logic separate from presentation where practical.
+- Avoid unnecessary dependencies and abstractions.
+- Remove dead code introduced by your changes.
+- Do not leave placeholder implementations while reporting a feature as complete.
+- Avoid broad refactoring unrelated to the requested phase.
+
+### Frontend rules
+
+- Use Next.js App Router conventions.
+- Use Server Components by default where appropriate.
+- Use Client Components only when interactivity, browser APIs, or client-side state requires them.
+- Build reusable, responsive components.
+- Handle loading, empty, error, success, and disabled states.
+- Use semantic HTML and accessible controls.
+- Use consistent spacing, typography, colors, and component patterns.
+- Avoid unnecessary client-side data fetching when an established server-side approach is more appropriate.
+- Never expose private API credentials or server-only configuration to browser code.
+- Use appropriate metadata, canonical URLs, and social-sharing metadata for public editorial pages.
+
+### Backend rules
+
+- Keep routes, controllers, services, validation, and database access organized according to existing project conventions.
+- Validate request bodies, query parameters, route parameters, and uploaded files.
+- Use consistent error handling and API response formats.
+- Apply appropriate authentication, authorization, rate limits, and request-size limits.
+- Avoid leaking internal errors, stack traces, secrets, or sensitive records.
+- Use transactions for related database operations that must succeed or fail together.
+- Configure CORS explicitly for approved frontend origins.
+- Do not trust client-supplied ownership, permissions, roles, or administrative status.
+
+## 8. Product and Editorial Requirements
+
+The platform is a public digital publication, not a generic personal blog template.
+
+The design and implementation must support both regular editorial publishing and magazine publishing.
+
+### Public experience
+
+Depending on the current phase, the platform may include:
+
+- Home page with featured and recent content.
+- News and editorial listings.
+- Article and story detail pages.
+- Categories and topic pages.
+- Magazine listing and discovery.
+- Individual magazine detail and reading experiences.
+- Search and content discovery.
+- About, contact, and other informational pages.
+- Anonymous likes and comments.
+- Contact or messaging interfaces.
+- Email subscription interfaces.
+- Responsive navigation, footer, and shared layouts.
+
+Do not omit the magazine experience or treat magazine uploads as merely another article attachment.
+
+### Editorial content management
+
+Support the appropriate lifecycle for content, including drafts, publication, scheduled publication when required, updates, archival, and deletion policies.
+
+Represent editorial metadata consistently, including titles, slugs, excerpts, authorship or editorial attribution, categories, cover images, publication timestamps, and SEO metadata as appropriate.
+
+Only authorized administrators or editors should perform privileged editorial actions.
+
+### Reader interactions without accounts
+
+Visitors must be able to use the supported reader-interaction features without being forced to create an account.
+
+Design anonymous interactions with abuse prevention in mind.
+
+Depending on the feature, use appropriate rate limiting, input validation, moderation, duplicate-action prevention, and privacy-conscious abuse controls.
+
+Do not introduce mandatory reader registration without explicit user approval.
+
+### Administrative experience
+
+The administration interface must be distinct from the public reading experience.
+
+Protect administrative routes and APIs through server-side authentication and authorization.
+
+Do not rely on hiding navigation links or buttons as a security mechanism.
+
+## 9. Security and Privacy
+
+Security is mandatory throughout the project, not a final-phase-only activity.
+
+- Never commit secrets, passwords, access tokens, private keys, or production environment files.
+- Preserve existing `.env` files and user-provided credentials.
+- Keep `.env` in `.gitignore`.
+- Maintain a safe `.env.example` containing placeholder values only.
+- Validate environment variables at startup.
+- Hash passwords using an appropriate password-hashing algorithm if password authentication is implemented.
+- Protect administrative authentication and session or token lifecycles.
+- Apply authorization checks on every protected server-side operation.
+- Validate and sanitize user-generated content appropriately.
+- Protect against SQL injection, cross-site scripting, cross-site request forgery where applicable, and other common web vulnerabilities.
+- Use secure cookie settings and appropriate session protections.
+- Rate-limit sensitive endpoints such as login, password recovery, anonymous comments, likes, contact messages, and subscription requests.
+- Protect file uploads against unsafe types, oversized files, malicious content, and unauthorized access.
+- Keep private files private and use controlled access mechanisms.
+- Avoid collecting unnecessary personal data.
+- Never expose private message contents, administrative data, or unpublished editorial content through unauthorized APIs.
+- Do not disable security middleware to make tests or local development pass.
+
+For security-sensitive changes, add tests for unauthorized access, invalid input, and relevant abuse scenarios.
+
+## 10. Database and Data Integrity
+
+Use PostgreSQL and Sequelize consistently.
+
+Before changing the database schema:
+
+1. Inspect the current Sequelize schema.
+2. Review existing migrations and data relationships.
+3. Identify the impact on existing records and application code.
+4. Implement appropriate constraints, indexes, and relations.
+5. Create a migration using the project's established workflow.
+6. Update dependent types, services, endpoints, and tests.
+7. Verify migration and application behavior.
+
+Never delete production data or run destructive database operations without explicit authorization.
+
+Do not use schema-reset commands against a database containing valuable data.
+
+Keep migrations version-controlled and ensure they can be applied through the documented workflow.
+
+## 11. Real-Time Communication and Notifications
+
+Use Socket.IO for real-time features where required by the current phase.
+
+- Authenticate connections where appropriate.
+- Authorize room membership and subscription access.
+- Validate incoming events.
+- Prevent users from joining unauthorized rooms.
+- Do not treat client-provided room IDs as proof of access.
+- Avoid sending private message contents or sensitive records to unauthorized clients.
+- Persist important notifications where the product requires reliable delivery.
+- Provide sensible reconnection and error-handling behavior.
+- Use background processing where needed for reliable email delivery or expensive tasks.
+
+Real-time functionality must complement the REST API and database rather than bypass authorization or persistence rules.
+
+## 12. Email and Subscription Management
+
+Use a suitable transactional email provider through a maintainable service layer.
+
+Examples of email functionality include:
+
+- Administrative or account-related messages where applicable.
+- Contact or messaging notifications.
+- Category-based editorial subscriptions.
+- New-content notifications.
+- Subscription confirmation and unsubscribe messages.
+
+Implement only the functionality assigned to the current phase.
+
+Use appropriate email validation, subscription consent, duplicate-subscription prevention, unsubscribe handling, delivery-error handling, and retry policies where required.
+
+Do not expose provider API keys or send sensitive information in email unnecessarily.
+
+Do not claim successful delivery merely because an email request was accepted by the provider.
+
+## 13. Design System and User Experience
+
+The Middle Belt Voice must have a recognizable editorial identity.
+
+Use a professional digital-publication aesthetic with strong readability, clear information hierarchy, thoughtful whitespace, consistent typography, and suitable imagery.
+
+- Prioritize readability over unnecessary decoration.
+- Make headlines, summaries, dates, categories, and authorship easy to scan.
+- Give magazines a distinct visual presentation.
+- Use responsive layouts for mobile, tablet, laptop, and desktop screens.
+- Use animations sparingly and respect reduced-motion preferences.
+- Provide clear hover, focus, active, loading, and disabled states.
+- Use appropriate skeletons or loading indicators when necessary.
+- Provide useful empty states and error messages.
+- Avoid browser-native `alert()` and `confirm()` for normal application interactions; use accessible in-app dialogs and confirmation modals where appropriate.
+- Do not use fake statistics, fabricated reader counts, or misleading publication claims.
+- Do not add random imagery that conflicts with editorial content.
+- Avoid a generic dashboard appearance on public-facing pages.
+
+Follow the specialized design-system and frontend skills before introducing or modifying shared UI patterns.
+
+## 14. Accessibility, Performance, and SEO
+
+Accessibility, performance, and discoverability must be considered throughout implementation.
+
+### Accessibility
+
+- Use semantic HTML.
+- Ensure keyboard navigation works.
+- Provide visible focus states.
+- Label form controls properly.
+- Provide meaningful alternative text for informative images.
+- Maintain sufficient color contrast.
+- Make dialogs, menus, and interactive controls accessible.
+- Respect reduced-motion preferences.
+
+### Performance
+
+- Optimize images and font loading.
+- Avoid unnecessary client-side JavaScript.
+- Use pagination or other appropriate loading strategies for large content collections.
+- Prevent unnecessary database queries and repeated requests.
+- Apply caching only where correctness and privacy permit.
+- Avoid caching private or user-specific data in publicly shared caches.
+
+### SEO
+
+- Provide meaningful page titles and descriptions.
+- Generate canonical URLs where appropriate.
+- Use structured metadata for editorial content when suitable.
+- Configure sitemaps and robots directives appropriately.
+- Ensure public content is discoverable by search engines.
+- Keep administrative and private routes out of public search indexes where appropriate.
+- Avoid indexing drafts or unpublished magazines.
+
+## 15. Testing and Verification
+
+Do not rely on visual inspection alone.
+
+Use the testing tools and conventions already configured in the repository.
+
+Depending on the affected feature, implement or run:
+
+- Unit tests.
+- API integration tests.
+- Database-related tests.
+- Authentication and authorization tests.
+- Form validation tests.
+- Component tests.
+- End-to-end tests where configured.
+- TypeScript checks.
+- Linting.
+- Production builds.
+- Migration validation.
+
+Before marking a phase complete:
+
+1. Run the relevant tests.
+2. Run TypeScript checks.
+3. Run applicable linting.
+4. Run a production build when appropriate.
+5. Investigate and fix regressions introduced by the change.
+6. Report existing unrelated failures separately.
+7. Record actual verification results in `phases.md`.
+
+Never remove, weaken, or skip meaningful tests simply to obtain a passing result.
+
+Never claim that a command passed if it was not run or its result was unsuccessful.
+
+## 16. Environment and Dependency Management
+
+Inspect `package.json`, lockfiles, Node.js requirements, and existing package-manager configuration before running installation commands.
+
+- Use the package manager already established by the repository.
+- Preserve lockfile consistency.
+- Avoid unnecessary dependency upgrades.
+- Do not install packages merely because another implementation uses them.
+- Keep secrets and environment-specific values out of source code.
+- Document newly required environment variables in `.env.example` and `README.md`.
+- Do not print secrets when debugging environment configuration.
+- Do not overwrite existing configuration files without understanding their purpose.
+
+Use safe, reversible changes whenever possible.
+
+## 17. Required Use of Skills
+
+The `skills/` directory contains specialized instructions for specific areas of the application.
+
+Before implementing a feature, identify and read all directly relevant `SKILL.md` files.
+
+Examples:
+
+- Frontend layout and routing: frontend and project-architecture skills.
+- Shared colors, typography, and components: design-system skill.
+- Public news and landing pages: public-pages skill.
+- Article creation and publication: editorial-content skill.
+- Magazine uploads and reading: magazines skill.
+- Article detail pages: article-reading skill.
+- Anonymous likes and comments: reader-interactions skill.
+- Live communication: real-time-messaging skill.
+- Alerts and activity updates: notifications skill.
+- Category-based subscriptions: email-subscriptions skill.
+- Express endpoints and data models: backend-database skill.
+- Protected administration: authentication skill.
+- Upload validation and private media: media-security skill.
+- Content management interfaces: admin-dashboard skill.
+- User input and form handling: forms-validation skill.
+- Accessibility, speed, and discoverability: accessibility-performance-seo skill.
+- Validation and automated checks: testing skill.
+- Hosting and release configuration: deployment skill.
+
+Use the actual filenames and instructions present in the repository.
+
+Do not assume a skill exists without checking. If a required skill is missing, determine whether creating it is within the user's requested scope before adding new documentation.
+
+When instructions overlap, apply this precedence:
+
+1. Explicit user instructions for the current task.
+2. This `agent.md` for global project rules.
+3. `phases.md` for the roadmap and phase scope.
+4. Relevant specialized `SKILL.md` files for implementation details.
+5. Existing code and established project conventions, provided they do not conflict with higher-priority instructions.
+
+## 18. Handling Missing Information and Blockers
+
+Do not invent credentials, API keys, production URLs, email-provider settings, deployment results, or external-service configuration.
+
+If a task depends on unavailable external credentials or services:
+
+- Complete the locally implementable portion within the current phase.
+- Use safe mocks or test doubles only when appropriate.
+- Document the required external configuration.
+- Explain how the user can verify it.
+- Mark the external step as pending until it has actually been verified.
+
+If an important architectural decision is missing and different choices would materially affect the project, ask the user before committing to an irreversible direction.
+
+For routine implementation decisions, follow the established architecture and use reasonable defaults.
+
+## 19. File Safety and Preservation Rules
+
+These rules are mandatory:
+
+- Never delete `.env`, `.env.local`, or other environment files.
+- Never expose secrets in logs, commits, documentation, or responses.
+- Never overwrite existing features simply to create a cleaner implementation.
+- Never delete user-created files or uncommitted work without permission.
+- Never replace a complete file with a minimal example that removes working functionality.
+- Never remove migrations, tests, or documentation merely because they appear unnecessary.
+- Never make unrelated changes to completed phases.
+- Never use destructive Git or database commands without explicit authorization.
+- Never change the established technology stack without a clear reason and appropriate approval.
+
+When a file needs substantial modification, inspect its existing content first and preserve unrelated functionality.
+
+## 20. Documentation Requirements
+
+Keep documentation synchronized with the implementation.
+
+Update relevant documentation when a change introduces or modifies:
+
+- Features or workflows.
+- API endpoints or request/response formats.
+- Database models or migrations.
+- Environment variables.
+- Email configuration.
+- Storage requirements.
+- Security controls.
+- Test commands.
+- Deployment steps.
+- Known limitations or external dependencies.
+
+`README.md` must remain useful for setting up and running the project.
+
+`phases.md` must accurately reflect the current state of the roadmap.
+
+Do not claim a feature is implemented if only its documentation or UI placeholder exists.
+
+## 21. Required Final Report
+
+At the end of each requested task or phase, provide a concise but informative report containing:
+
+### Implementation summary
+- What was implemented.
+- Which important files or modules changed.
+- How the changes fit into the current phase.
+
+### Validation
+- Tests executed and their results.
+- TypeScript, lint, and build results where applicable.
+- Any verification that could not be performed.
+
+### Git status
+- Branch name.
+- Commits created.
+- Push status, if applicable.
+
+### Remaining work
+- Unresolved issues.
+- External configuration or credentials required.
+- Acceptance criteria that remain incomplete.
+
+### Phase tracker
+- Confirm whether `phases.md` was updated.
+- State whether the requested phase is complete, incomplete, or blocked.
+
+Do not report the phase as complete if required acceptance criteria remain unmet.
+
+## 22. Final Operating Principle
+
+Build The Middle Belt Voice as a cohesive, secure, production-oriented digital publication.
+
+Preserve existing work, follow the documented architecture, use the relevant skills, implement one requested phase at a time, verify changes before claiming completion, and keep the roadmap synchronized with actual progress.
+
+**Complete the requested scope, validate it, document it, commit and push when permitted, update `phases.md`, and stop. Do not proceed to the next phase unless explicitly instructed.**

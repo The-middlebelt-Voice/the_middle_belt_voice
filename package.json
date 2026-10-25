@@ -1,0 +1,38 @@
+{
+  "name": "the-middle-belt-voice",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "api:dev": "pnpm --dir server dev",
+    "api:build": "pnpm --dir server build",
+    "api:start": "pnpm --dir server start",
+    "api:test": "pnpm --dir server test",
+    "api:typecheck": "pnpm --dir server typecheck",
+    "api:lint": "pnpm --dir server lint",
+    "check": "pnpm typecheck && pnpm lint && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
+  },
+  "dependencies": {
+    "next": "16.4.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.2",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

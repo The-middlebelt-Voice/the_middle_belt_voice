@@ -1,0 +1,108 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const environmentSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  API_PREFIX: z
+    .string()
+    .regex(
+      /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/,
+      "Must be an absolute path with URL-safe segments",
+    )
+    .default("/api"),
+  CORS_ORIGINS: z.string().optional(),
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+    .default("info"),
+  REQUEST_BODY_LIMIT: z
+    .string()
+    .regex(/^\d+(?:b|kb|mb)$/i, "Must be a size such as 100kb or 1mb")
+    .default("1mb"),
+  SHUTDOWN_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(30000)
+    .default(10000),
+});
+
+export type Environment = z.infer<typeof environmentSchema>;
+
+export function parseEnvironment(
+  source: NodeJS.ProcessEnv = process.env,
+): Environment {
+  const result = environmentSchema.safeParse(source);
+
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => {
+        const field = issue.path.join(".") || "environment";
+        return `${field}: ${issue.message}`;
+      })
+      .join("; ");
+
+    throw new Error(`Invalid environment configuration - ${details}`);
+  }
+
+  if (
+    result.data.NODE_ENV === "production" &&
+    !result.data.CORS_ORIGINS?.trim()
+  ) {
+    throw new Error(
+      "Invalid environment configuration - CORS_ORIGINS is required in production",
+    );
+  }
+
+  return result.data;
+}
+
+export function resolveCorsOrigins(environment: Environment): string[] {
+  const configured =
+    environment.CORS_ORIGINS?.trim() || "http://localhost:3000";
+  const origins = new Set<string>();
+
+  for (const value of configured.split(",")) {
+    const candidate = value.trim();
+
+    if (!candidate) {
+      continue;
+    }
+
+    let url: URL;
+
+    try {
+      url = new URL(candidate);
+    } catch {
+      throw new Error(
+        "Invalid environment configuration - CORS_ORIGINS contains an invalid URL",
+      );
+    }
+
+    if (!["http:", "https:"].includes(url.protocol)) {
+      throw new Error(
+        "Invalid environment configuration - CORS_ORIGINS must use http or https",
+      );
+    }
+
+    if (url.pathname !== "/" || url.search || url.hash) {
+      throw new Error(
+        "Invalid environment configuration - CORS_ORIGINS entries must be origins without paths",
+      );
+    }
+
+    origins.add(url.origin);
+  }
+
+  if (origins.size === 0) {
+    throw new Error(
+      "Invalid environment configuration - CORS_ORIGINS must contain at least one origin",
+    );
+  }
+
+  return [...origins];
+}
+
+export const env = parseEnvironment();

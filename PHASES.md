@@ -1,0 +1,1006 @@
+# The Middle Belt Voice — Project Roadmap
+
+## 1. Project Overview
+
+**Project name:** The Middle Belt Voice
+
+**Project type:** Political news, public affairs, blogging, and digital magazine platform.
+
+**Mission:** Provide readers with accessible political news, reporting, analysis, commentary, and digital magazines focused on developments affecting Nigeria's Middle Belt.
+
+### Core product requirements
+
+The platform must allow public readers to:
+
+- Browse published articles, news categories, and digital magazines without creating an account.
+- Read individual articles and explore related content.
+- Search articles and filter content by category or topic.
+- Like articles and submit comments without registering.
+- Contact the administration through a guest messaging feature.
+- Receive and respond to messages through the supported guest messaging flow.
+- Subscribe to selected news categories by email without creating an account.
+- Manage email preferences and unsubscribe.
+- Read or download published magazine editions according to their access policies.
+
+Authorized staff must be able to:
+
+- Authenticate through protected administrative accounts.
+- Create, edit, review, publish, unpublish, schedule, and archive articles.
+- Manage categories, tags, and digital magazine editions.
+- Moderate comments and manage guest conversations.
+- Manage subscriptions and review relevant delivery information.
+- Manage approved media and publication settings.
+- Receive notifications for relevant administrative activities.
+
+**Public readers must not be required to create accounts.** Do not introduce reader registration unless the project owner explicitly changes this requirement.
+
+## 2. Technology Stack and Repository Architecture
+
+This project uses **one repository for the entire application**. Do not create separate frontend and backend repositories.
+
+### Frontend
+
+- Next.js with App Router.
+- TypeScript.
+- Tailwind CSS v4.
+- Reusable, accessible React components.
+- Server Components by default, with Client Components only when interactivity requires them.
+- API integration with the Express backend.
+- Responsive layouts for mobile, tablet, and desktop.
+
+### Backend
+
+- Node.js.
+- Express.
+- TypeScript.
+- REST API with consistent response and error conventions.
+- Socket.IO for approved real-time functionality.
+- Server-side validation and authorization.
+- Structured logging and centralized error handling.
+
+### Data and infrastructure
+
+- PostgreSQL as the primary relational database.
+- Prisma as the ORM unless an existing, documented project decision specifies otherwise.
+- A transactional email provider accessed through a service adapter.
+- S3-compatible object storage or another explicitly approved storage provider.
+- Redis and background jobs where justified by the requirements and deployment environment.
+- Automated tests for critical application behavior.
+
+### Suggested repository structure
+
+Adapt this structure to the existing repository instead of blindly moving or replacing files.
+
+```text
+the-middle-belt-voice/
+├── agent.md
+├── phases.md
+├── README.md
+├── package.json
+├── .env.example
+├── apps/
+│   ├── web/
+│   │   ├── app/
+│   │   ├── components/
+│   │   ├── features/
+│   │   ├── hooks/
+│   │   ├── lib/
+│   │   ├── types/
+│   │   └── public/
+│   └── api/
+│       ├── src/
+│       │   ├── config/
+│       │   ├── middleware/
+│       │   ├── modules/
+│       │   ├── routes/
+│       │   ├── services/
+│       │   ├── sockets/
+│       │   ├── utils/
+│       │   └── app.ts
+│       └── tests/
+├── packages/
+│   └── shared/
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+├── skills/
+│   ├── project-architecture/
+│   ├── frontend-architecture/
+│   ├── design-system/
+│   ├── public-pages/
+│   ├── editorial-content/
+│   ├── digital-magazines/
+│   ├── article-reading/
+│   ├── reader-interactions/
+│   ├── real-time-messaging/
+│   ├── notifications/
+│   ├── email-subscriptions/
+│   ├── backend-architecture/
+│   ├── database/
+│   ├── authentication-authorization/
+│   ├── media-storage/
+│   ├── security/
+│   ├── admin-dashboard/
+│   ├── forms-and-validation/
+│   ├── accessibility-performance-seo/
+│   ├── testing/
+│   └── deployment/
+└── tests/
+```
+
+The precise folder structure may differ if the repository already has an established layout. Inspect the current implementation before creating folders or moving code.
+
+The frontend and backend may be deployed as separate services from this single repository. Their deployment configurations must identify the correct working directories, build commands, start commands, environment variables, and health checks.
+
+## 3. Project Instruction Files
+
+The following files have different responsibilities.
+
+### `agent.md`
+
+Defines global coding-agent rules, repository safety, Git workflow, testing expectations, and phase discipline.
+
+### `phases.md`
+
+Defines the complete roadmap, implementation order, dependencies, phase statuses, acceptance criteria, and progress notes.
+
+### `skills/<skill-name>/skill.md`
+
+Defines focused implementation requirements for the feature or technical area covered by that skill.
+
+### `README.md`
+
+Documents project setup, development commands, architecture, environment variables, testing, and deployment.
+
+### `.env.example`
+
+Lists required environment variable names and safe example placeholders. Never put real passwords, tokens, API keys, or private credentials in this file.
+
+Before implementing a phase, read `agent.md`, this roadmap, and the relevant skill files.
+
+## 4. Phase Status Rules
+
+Use exactly one of the following statuses for each phase:
+
+- `NOT_STARTED` — work has not started.
+- `IN_PROGRESS` — work is actively being implemented or verified.
+- `BLOCKED` — progress depends on an unresolved issue, external service, credential, or decision.
+- `COMPLETED` — acceptance criteria have been verified and applicable checks have passed.
+
+Do not mark a phase completed simply because code files have been created.
+
+If implementation is finished but testing, security verification, integration, or required external configuration remains incomplete, keep the phase in progress or blocked and document what remains.
+
+## 5. Phase Progress Tracker
+
+Update this tracker to reflect the repository's actual state before beginning work. Existing, verified functionality should not be marked as unstarted.
+
+| Phase | Name | Status | Notes |
+|---|---|---|---|
+| 1 | Project Foundation and Infrastructure | COMPLETED | Frontend and API foundations, health endpoint, validation, tests, lint, type checks, and builds verified locally. |
+| 2 | Database Architecture and Data Modeling | NOT_STARTED | |
+| 3 | Administrative Authentication and Authorization | NOT_STARTED | |
+| 4 | Public Website Layout and Navigation | NOT_STARTED | |
+| 5 | Categories and Editorial Content Management | NOT_STARTED | |
+| 6 | Article Reading Experience and Discovery | NOT_STARTED | |
+| 7 | Digital Magazine Management and Reader | NOT_STARTED | |
+| 8 | Search, Filtering, and Content Navigation | NOT_STARTED | |
+| 9 | Article Likes, Comments, and Reader Interaction | NOT_STARTED | |
+| 10 | Guest-to-Admin Messaging | NOT_STARTED | |
+| 11 | Real-Time Notifications | NOT_STARTED | |
+| 12 | Category-Based Email Subscriptions | NOT_STARTED | |
+| 13 | Transactional Email and Automated Article Alerts | NOT_STARTED | |
+| 14 | Administrative Content Management Dashboard | NOT_STARTED | |
+| 15 | Media Uploads and File Security | NOT_STARTED | |
+| 16 | Trust, Editorial Transparency, and Reader Safety | NOT_STARTED | |
+| 17 | Performance, Accessibility, and SEO | NOT_STARTED | |
+| 18 | Security Hardening and Abuse Prevention | NOT_STARTED | |
+| 19 | Automated Testing and Integration Verification | NOT_STARTED | |
+| 20 | Production Deployment and Environment Configuration | NOT_STARTED | |
+| 21 | Monitoring, Maintenance, and Launch Readiness | NOT_STARTED | |
+
+---
+
+# Phase 1 — Project Foundation and Infrastructure
+
+**Status:** COMPLETED
+
+## Objective
+
+Establish a reliable foundation for the frontend, backend, database integration, testing, and development workflow.
+
+## Implementation scope
+
+1. Inspect the repository, current Git status, package files, source code, existing tests, and environment configuration.
+2. Confirm the existing application architecture and adapt it to the approved technology stack.
+3. Configure Next.js App Router, TypeScript, and Tailwind CSS v4 for the frontend if not already configured.
+4. Configure Express and TypeScript for the backend if not already configured.
+5. Define clear boundaries between frontend, backend, shared types, database, and tests.
+6. Configure development and production scripts.
+7. Configure environment variable validation.
+8. Configure centralized backend error handling, structured logging, request IDs, security headers, CORS, and request size limits.
+9. Configure graceful server shutdown.
+10. Add a basic health endpoint.
+11. Configure appropriate linting, type checking, and test tooling.
+12. Document installation and development commands in `README.md`.
+
+## Acceptance criteria
+
+- Frontend and backend can start using documented commands.
+- Required environment variables are validated.
+- The health endpoint works without exposing secrets or internal diagnostics.
+- Type checking, linting, tests, and builds pass where configured.
+- `.env` and other secret-bearing files are protected from accidental Git commits.
+- Existing functionality and user changes remain intact.
+
+## Out of scope
+
+Do not implement future business features just to demonstrate the foundation.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Next.js App Router frontend foundation with project metadata and a minimal placeholder page; Express + TypeScript API under `server/`; validated environment configuration; structured logging with request IDs and redaction; security headers; explicit CORS allowlist; JSON and URL-encoded body limits; consistent 404 and error responses; `GET /api/health`; graceful `SIGINT`/`SIGTERM` shutdown; frontend and API lint/type-check/test/build tooling.
+- **Files or modules changed:** root `package.json`, `tsconfig.json`, `.gitignore`, `.env.example`, `eslint.config.mjs`, `next.config.ts`, `README.md`, `app/layout.tsx`, `app/page.tsx`; new `server/` package with `src/config`, `src/middleware`, `src/routes`, `src/app.ts`, `src/server.ts`, `tests/`, and its own TypeScript, ESLint, Vitest, environment, and ignore configuration.
+- **Tests and checks performed:** `pnpm check` (frontend `next typegen` + TypeScript, frontend ESLint, API TypeScript, API ESLint, 15 API tests, Next.js production build, API production build); live production-mode API health check with graceful shutdown; live production-mode frontend start and homepage request.
+- **Results:** All checks passed. API tests: 2 files, 15 tests passed. Frontend build produced the `/` and `/_not-found` routes. API health returned `200` with `Cache-Control: no-store`, security headers, and `X-Request-Id`; unknown routes returned the documented JSON 404; `SIGTERM` shut the API down cleanly.
+- **Outstanding issues or blockers:** None for Phase 1. The pre-existing `backend/` directory contains an unrelated "BBT Cash" JavaScript/Sequelize project. It was preserved untouched and is not used by this application; the application API lives in `server/`.
+- **External/manual steps:** None required for Phase 1. PostgreSQL, email, storage, and realtime provider configuration begin in later phases.
+- **Branch and commit:** `feature/phase-01-foundation`; commit details are reported in the task summary.
+
+---
+
+# Phase 2 — Database Architecture and Data Modeling
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Create a reliable relational data model for the platform.
+
+## Implementation scope
+
+1. Inspect the existing database configuration and migrations before making changes.
+2. Configure PostgreSQL and Prisma if not already configured.
+3. Model administrative users and roles.
+4. Model articles, categories, tags, and editorial metadata.
+5. Model magazine editions and associated media.
+6. Model guest likes, comments, and moderation status.
+7. Model guest conversations, messages, and access credentials.
+8. Model persistent notifications and read states.
+9. Model email subscriptions, category preferences, verification tokens, and suppression status.
+10. Model media metadata and storage references.
+11. Add audit records where appropriate.
+12. Add suitable foreign keys, indexes, uniqueness constraints, timestamps, and deletion policies.
+13. Use database transactions for operations involving multiple related records.
+14. Document migration, development database, and test database commands.
+
+## Acceptance criteria
+
+- Database migrations apply cleanly to a development or test database.
+- Relationships and constraints match the product requirements.
+- Duplicate records are prevented where uniqueness is required.
+- Sensitive information is not stored unnecessarily.
+- Existing data is preserved.
+- Destructive database resets are never run against production or an unknown database.
+
+---
+
+# Phase 3 — Administrative Authentication and Authorization
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Protect administrative features while allowing public readers to use the website without registration.
+
+## Implementation scope
+
+1. Implement administrative login and logout.
+2. Use a maintained password-hashing library.
+3. Implement secure sessions or another explicitly approved authentication strategy.
+4. Implement session expiration and revocation.
+5. Implement password recovery and reset flows.
+6. Define appropriate administrative roles, such as administrator, editor, and moderator.
+7. Enforce authorization on protected API routes and real-time actions.
+8. Protect cookie-based authentication with secure cookie settings and appropriate CSRF defenses.
+9. Rate-limit login and recovery endpoints.
+10. Avoid revealing whether an email address belongs to an administrative account.
+11. Provide a secure process for creating the initial administrator.
+12. Audit sensitive administrative actions where appropriate.
+
+## Acceptance criteria
+
+- Unauthenticated users cannot access protected administrative APIs.
+- Staff can only perform actions allowed by their roles.
+- Logout, expiry, and revocation work correctly.
+- Recovery tokens are secure, expiring, and single-use.
+- Public readers are not forced to register.
+- Authorization tests cover unauthorized and forbidden requests.
+
+---
+
+# Phase 4 — Public Website Layout and Navigation
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Build the public-facing website shell and essential informational pages.
+
+## Implementation scope
+
+1. Establish the approved editorial design system.
+2. Build the responsive header and navigation.
+3. Build the footer and reusable page layout.
+4. Create reusable buttons, cards, dialogs, form controls, loading states, and feedback components.
+5. Build the homepage structure.
+6. Add navigation entry points for news, categories, and magazines.
+7. Build About and Contact pages.
+8. Add editorial policy, corrections, privacy, and terms pages when their content is approved.
+9. Implement responsive mobile navigation.
+10. Ensure all links lead to valid destinations.
+11. Provide accessible keyboard navigation, focus states, and appropriate semantic markup.
+
+## Acceptance criteria
+
+- The public shell works on mobile, tablet, and desktop.
+- Navigation and footer links work.
+- Keyboard focus is visible and usable.
+- Components follow consistent design rules.
+- No invented social profiles, fake contact details, or fabricated publication information is presented as real.
+
+---
+
+# Phase 5 — Categories and Editorial Content Management
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Implement the article and category data model with a secure editorial publishing workflow.
+
+## Implementation scope
+
+1. Create, edit, reorder, and archive categories as appropriate.
+2. Support article creation and editing.
+3. Support drafts, review, publication, unpublishing, scheduling, and archiving.
+4. Support article titles, slugs, summaries, body content, bylines, categories, tags, and featured media.
+5. Support publication dates, update dates, and SEO metadata.
+6. Support source references and editorial notes where required.
+7. Enforce role permissions for content operations.
+8. Keep drafts and internal notes out of public API responses.
+9. Prevent duplicate article slugs.
+10. Record relevant publication and editorial changes.
+11. Revalidate cached public content after publication changes.
+
+## Acceptance criteria
+
+- Authorized staff can manage articles and categories.
+- Public APIs expose published content only.
+- Slugs and categories remain consistent.
+- Rich text or HTML content is safely rendered.
+- Publication and scheduling behavior is tested.
+- Unauthorized staff cannot perform restricted editorial operations.
+
+---
+
+# Phase 6 — Article Reading Experience and Discovery
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Provide a polished reading experience for news, reporting, analysis, and opinion articles.
+
+## Implementation scope
+
+1. Build the homepage article feed.
+2. Build latest and featured article sections.
+3. Build category article listing pages.
+4. Build individual article pages.
+5. Display available bylines, categories, publication dates, update dates, and featured images.
+6. Support related articles and category navigation.
+7. Implement article sharing with a usable fallback when browser sharing is unavailable.
+8. Handle loading, missing articles, unpublished articles, and API failures.
+9. Add canonical URLs and article metadata.
+10. Clearly label opinion, analysis, interviews, or sponsored content where applicable.
+11. Ensure long-form text and images remain readable on mobile.
+
+## Acceptance criteria
+
+- Published articles render correctly.
+- Unpublished and archived articles are not exposed through public routes unless explicitly intended.
+- Article metadata matches the actual content.
+- Sharing works where supported and degrades gracefully elsewhere.
+- Unsafe HTML cannot execute in the browser.
+
+---
+
+# Phase 7 — Digital Magazine Management and Reader
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Make digital magazines a first-class part of the publication, with their own archive and reader experience.
+
+## Implementation scope
+
+1. Build a dedicated magazine archive page.
+2. Build magazine edition detail pages.
+3. Store issue metadata, cover images, descriptions, publication dates, and file references.
+4. Support authorized creation, editing, uploading, publishing, replacing, and archiving of editions.
+5. Implement an embedded PDF reader where appropriate.
+6. Provide a download option according to the magazine's access policy.
+7. Provide a usable fallback for devices that cannot display embedded PDFs.
+8. Protect drafts and private files.
+9. Integrate with the media storage and authorization systems.
+
+## Acceptance criteria
+
+- Published editions appear in the archive.
+- Draft editions remain private.
+- Readers can view or download supported files.
+- Mobile readers receive a usable experience.
+- File access and magazine-management permissions are tested.
+- Replaced or archived editions do not remain unintentionally accessible.
+
+---
+
+# Phase 8 — Search, Filtering, and Content Navigation
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Help readers find relevant articles and magazines.
+
+## Implementation scope
+
+1. Implement search across published content.
+2. Support category and topic filtering.
+3. Add pagination or an appropriate incremental loading pattern.
+4. Support useful sorting options where needed.
+5. Validate query parameters.
+6. Implement empty, loading, and error states.
+7. Keep search URLs shareable where appropriate.
+8. Add database indexes for commonly queried fields when justified.
+9. Exclude drafts and internal editorial data from search results.
+
+## Acceptance criteria
+
+- Search returns relevant published content.
+- Filters and pagination work together.
+- Draft content never appears publicly.
+- Invalid parameters are handled safely.
+- Search works on mobile and is keyboard accessible.
+
+---
+
+# Phase 9 — Article Likes, Comments, and Reader Interaction
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Allow visitors to interact with articles without creating public accounts.
+
+## Implementation scope
+
+1. Implement the approved guest identity mechanism.
+2. Support liking and unliking articles according to the documented behavior.
+3. Prevent duplicate likes for the same guest and article.
+4. Maintain accurate like counts.
+5. Implement comment submission and validation.
+6. Support comment moderation states.
+7. Implement the approved comment visibility policy.
+8. Build administrative comment moderation controls.
+9. Apply rate limiting, spam prevention, and duplicate-submission protection.
+10. Sanitize user-generated content before rendering.
+11. Minimize guest identity data collection and retention.
+
+## Acceptance criteria
+
+- Readers can like and comment without registration.
+- Duplicate likes are handled consistently.
+- Comments follow the approved moderation policy.
+- Only authorized staff can moderate comments.
+- XSS, spam, invalid input, and repeated requests are tested.
+- Guest privacy is respected.
+
+---
+
+# Phase 10 — Guest-to-Admin Messaging
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Allow readers to contact the publication without creating an account.
+
+## Implementation scope
+
+1. Implement guest conversation creation.
+2. Implement guest message submission and retrieval.
+3. Generate secure, unguessable conversation access credentials or links.
+4. Store conversations and messages persistently.
+5. Build the administrative inbox and conversation view.
+6. Support message read/unread status.
+7. Support appropriate conversation statuses, such as open, awaiting response, and closed.
+8. Add message validation and length limits.
+9. Add rate limiting and spam prevention.
+10. Define Socket.IO event names and authorization rules.
+11. Ensure guests cannot access another guest's conversation.
+12. Avoid logging message contents or access tokens unnecessarily.
+
+## Acceptance criteria
+
+- Messages remain available after refresh.
+- Guests can access only their authorized conversations.
+- Staff can view only conversations permitted by their roles.
+- Invalid and duplicate submissions are handled safely.
+- Conversation and message authorization is tested.
+
+---
+
+# Phase 11 — Real-Time Notifications
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Provide live updates for relevant administrative activities without requiring a page refresh.
+
+## Implementation scope
+
+1. Define supported notification types and recipients.
+2. Persist notification records and read status.
+3. Implement authorized Socket.IO notification events.
+4. Build the administrative notification bell and notification panel.
+5. Update unread counts in real time.
+6. Support marking individual notifications as read.
+7. Support marking all notifications as read.
+8. Recover notification state through the API after reconnecting.
+9. Prevent duplicate notifications during retries.
+10. Ensure events reach only authorized recipients.
+
+## Acceptance criteria
+
+- Connected users receive relevant updates in near real time.
+- Unread counts recover correctly after refresh and reconnect.
+- Read states persist in the database.
+- Socket events do not expose private data to unauthorized clients.
+- Duplicate event delivery does not corrupt notification state.
+
+---
+
+# Phase 12 — Category-Based Email Subscriptions
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Allow readers to follow selected categories and receive email updates without creating accounts.
+
+## Implementation scope
+
+1. Build category subscription forms.
+2. Validate and normalize email addresses.
+3. Implement double opt-in verification.
+4. Generate secure, expiring, single-use verification tokens.
+5. Support subscriptions to multiple categories.
+6. Prevent duplicate subscriptions.
+7. Allow readers to manage their topic preferences through a secure email-based flow.
+8. Implement unsubscribe functionality without requiring a password.
+9. Record consent and verification timestamps where appropriate.
+10. Provide clear pending, success, expired-token, and error states.
+11. Respect suppression and unsubscribe records.
+
+## Acceptance criteria
+
+- Readers can subscribe without creating accounts.
+- Subscriptions remain inactive until verified.
+- Duplicate subscriptions are handled safely.
+- Preference changes and unsubscribe work correctly.
+- Unsubscribed readers do not receive future category alerts.
+- Verification tokens cannot be reused after successful consumption.
+
+---
+
+# Phase 13 — Transactional Email and Automated Article Alerts
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Deliver transactional emails and category-based article alerts reliably.
+
+## Implementation scope
+
+1. Create an email service adapter for the chosen provider.
+2. Build branded HTML and plain-text email templates.
+3. Support subscription verification and other approved transactional emails.
+4. Trigger article alerts when eligible articles are published.
+5. Send alerts only to verified subscribers of matching categories.
+6. Prevent duplicate sends for the same article and subscriber.
+7. Track delivery attempts and provider message identifiers where appropriate.
+8. Implement bounded retries and backoff.
+9. Verify provider webhook signatures.
+10. Process supported delivery, bounce, complaint, and suppression events.
+11. Use a queue or background job system when justified.
+12. Document sending-domain SPF, DKIM, and DMARC configuration.
+
+## Acceptance criteria
+
+- Email templates render correctly and contain working links.
+- Drafts and unpublished articles never trigger alerts.
+- Only eligible subscribers receive notifications.
+- Retries do not cause duplicate sends.
+- Invalid provider webhooks are rejected.
+- Provider credentials and secrets remain server-side.
+- External provider setup is documented if it cannot be completed locally.
+
+---
+
+# Phase 14 — Administrative Content Management Dashboard
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Provide a unified, protected interface for publication management.
+
+## Implementation scope
+
+1. Build a dashboard overview using actual backend data.
+2. Build article management screens.
+3. Build category and tag management screens.
+4. Build magazine edition management screens.
+5. Build comment moderation tools.
+6. Build the guest messaging inbox.
+7. Build notification management.
+8. Build subscription and delivery-status views where authorized.
+9. Build approved media management tools.
+10. Support filtering, pagination, search, and clear status indicators.
+11. Enforce role permissions in the frontend and backend.
+12. Use accessible confirmation dialogs for destructive actions.
+13. Preserve user input after recoverable errors.
+
+## Acceptance criteria
+
+- Dashboard metrics are real, not fabricated.
+- Staff can perform only authorized actions.
+- Changes persist after refresh.
+- Destructive operations require deliberate confirmation.
+- Sensitive subscriber and guest data is protected.
+- Loading, empty, success, and error states are implemented.
+
+---
+
+# Phase 15 — Media Uploads and File Security
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Implement secure storage for article images, magazine PDFs, and approved attachments.
+
+## Implementation scope
+
+1. Integrate the approved S3-compatible or equivalent object storage provider.
+2. Store file metadata and object references in the database.
+3. Validate file types, sizes, permissions, and upload requests.
+4. Generate safe object keys on the server.
+5. Keep storage credentials on the server.
+6. Define public and private access policies.
+7. Use short-lived signed URLs for private files where appropriate.
+8. Implement replacement, deletion, and orphaned-file cleanup policies.
+9. Handle storage errors and failed uploads.
+10. Consider image re-encoding and malware scanning where appropriate.
+11. Document storage configuration and access rules.
+
+## Acceptance criteria
+
+- Unauthorized users cannot upload or access private files.
+- Invalid and oversized files are rejected.
+- Private storage credentials are never exposed to browsers.
+- File replacement and deletion do not unintentionally break published content.
+- Storage failures are handled safely.
+
+---
+
+# Phase 16 — Trust, Editorial Transparency, and Reader Safety
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Build reader trust and communicate the publication's editorial standards.
+
+## Implementation scope
+
+1. Publish approved About and editorial policy content.
+2. Provide a corrections policy and appropriate correction/update treatment.
+3. Provide privacy and terms pages approved for the publication.
+4. Clearly distinguish reporting, opinion, analysis, interviews, and sponsored material where applicable.
+5. Provide functional contact and content-reporting pathways.
+6. Establish a clear comment moderation policy.
+7. Make reader messaging and subscription practices understandable.
+8. Ensure breaking-news labels are used appropriately.
+9. Avoid fabricated sources, endorsements, audience metrics, or social profiles.
+10. Ensure the interface does not label claims as verified without a basis.
+
+## Acceptance criteria
+
+- Policy pages contain meaningful, approved content rather than misleading placeholders.
+- Editorial labels reflect actual content metadata.
+- Correction and contact pathways work.
+- Reader interaction policies are clear.
+- No fabricated editorial claims or credibility indicators are displayed.
+
+---
+
+# Phase 17 — Performance, Accessibility, and SEO
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Improve loading speed, accessibility, and search engine discoverability.
+
+## Implementation scope
+
+1. Optimize image sizes, formats, and loading behavior.
+2. Optimize fonts, frontend bundles, and data fetching.
+3. Avoid unnecessary client components and repeated requests.
+4. Configure caching carefully.
+5. Ensure private administrative responses are not publicly cached.
+6. Add unique page titles and descriptions.
+7. Add canonical URLs and social metadata.
+8. Generate a sitemap for eligible public content.
+9. Configure robots directives appropriately.
+10. Prevent drafts, private admin pages, and token-bearing URLs from being indexed.
+11. Improve semantic HTML, keyboard navigation, focus management, and contrast.
+12. Support alt text and reduced-motion preferences.
+13. Test critical flows across common mobile screen sizes.
+
+## Acceptance criteria
+
+- Public pages have accurate metadata.
+- Sitemap and robots behavior matches the publication's needs.
+- Private content is not indexed or publicly cached.
+- Critical reading and interaction flows are accessible.
+- Measured performance problems are addressed without weakening security.
+
+---
+
+# Phase 18 — Security Hardening and Abuse Prevention
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Conduct a security review across the entire application.
+
+## Implementation scope
+
+1. Review authentication and authorization.
+2. Review object-level access controls and insecure direct object references.
+3. Review CSRF, XSS, injection, SSRF, CORS, and security headers.
+4. Review rate limits and abuse controls.
+5. Review guest identity, likes, comments, and conversation access.
+6. Review subscription verification, preference, and unsubscribe tokens.
+7. Review upload validation, private storage, signed URLs, and webhook verification.
+8. Ensure logs do not expose passwords, tokens, cookies, authorization headers, or unnecessary personal data.
+9. Review dependency vulnerabilities and apply safe, tested updates.
+10. Ensure production errors do not expose stack traces or internal details.
+11. Check for committed secrets and rotate any exposed credentials.
+12. Document unresolved risks and mitigations.
+
+## Acceptance criteria
+
+- Security-relevant tests pass.
+- Critical and high-risk issues are fixed or documented as blockers with mitigations.
+- No real secrets are committed.
+- Abuse controls are enforced server-side.
+- The security review findings are recorded.
+
+---
+
+# Phase 19 — Automated Testing and Integration Verification
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Verify that frontend, backend, database, realtime, email, and storage features work together.
+
+## Implementation scope
+
+1. Run unit and integration test suites.
+2. Verify database migrations against a test database.
+3. Test public article and magazine pages.
+4. Test authentication and role boundaries.
+5. Test article creation, editing, publication, and unpublishing.
+6. Test likes, comments, and moderation.
+7. Test guest conversations and authorization.
+8. Test notifications, unread counts, and reconnect behavior.
+9. Test subscription verification, preferences, and unsubscribe.
+10. Test email delivery logic with a sandbox or mocked provider.
+11. Test storage permissions and signed URLs.
+12. Add end-to-end tests for critical reader and administrator journeys where practical.
+13. Test failure states, invalid input, rate limits, and provider outages.
+14. Document skipped tests and known limitations.
+
+## Acceptance criteria
+
+- Required automated checks pass.
+- Critical user journeys are tested.
+- Tests do not use production data or real subscriber lists.
+- Important bugs have regression tests.
+- Any skipped checks are explained honestly.
+
+---
+
+# Phase 20 — Production Deployment and Environment Configuration
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Deploy the full-stack application safely from the single repository.
+
+## Implementation scope
+
+1. Choose and document hosting for the frontend, backend, database, storage, and background jobs.
+2. Configure service working directories and build/start commands.
+3. Configure production environment variables through the hosting provider's secret management.
+4. Configure the frontend API base URL.
+5. Configure backend CORS origins, HTTPS, secure cookies, and trusted proxy settings where applicable.
+6. Review database migrations and apply them through a controlled deployment process.
+7. Configure email provider credentials and webhook endpoints.
+8. Configure sending-domain SPF, DKIM, and DMARC records as required.
+9. Configure object storage access policies.
+10. Configure realtime connections for the production environment.
+11. Add health checks and deployment smoke tests.
+12. Document rollback or forward-fix procedures.
+
+## Acceptance criteria
+
+- The deployed frontend and backend communicate correctly.
+- Production secrets are configured securely.
+- Database migrations are reviewed and applied safely.
+- Authentication, email, storage, and realtime behavior are verified in the deployed environment.
+- External tasks that remain incomplete are explicitly documented.
+
+---
+
+# Phase 21 — Monitoring, Maintenance, and Launch Readiness
+
+**Status:** NOT_STARTED
+
+## Objective
+
+Prepare the platform for reliable public operation.
+
+## Implementation scope
+
+1. Configure error monitoring and structured logs.
+2. Configure uptime checks and health monitoring.
+3. Establish PostgreSQL backup and restore procedures.
+4. Establish media backup or recovery procedures where required.
+5. Document incident response and credential rotation.
+6. Monitor email delivery, bounce/complaint rates, and webhook failures where supported.
+7. Monitor API errors, latency, storage usage, and abuse patterns.
+8. Confirm comment moderation and guest message handling workflows.
+9. Review privacy, retention, and unsubscribe behavior.
+10. Remove development fixtures and test credentials from production.
+11. Verify all external provider integrations.
+12. Prepare a final launch checklist and record known limitations.
+
+## Acceptance criteria
+
+- Monitoring and backups are configured.
+- Recovery procedures are documented and tested where practical.
+- Staff can identify and respond to important failures.
+- Production contains no default credentials or fake test news.
+- Launch blockers and known limitations are documented.
+
+---
+
+# 6. Definition of Done for Every Phase
+
+A phase may be marked `COMPLETED` only when all applicable conditions are satisfied:
+
+1. The phase's scope and acceptance criteria are implemented.
+2. Existing functionality and unrelated user work are preserved.
+3. Inputs and external data are validated.
+4. Authorization and privacy rules are enforced server-side where relevant.
+5. Appropriate tests are added or updated.
+6. Relevant tests, type checks, linting, and builds are run.
+7. Results are recorded accurately.
+8. No known critical regression introduced by the phase remains unresolved.
+9. API, database, event, environment, or setup documentation is updated where needed.
+10. The phase tracker reflects the actual implementation status.
+11. Changes are reviewed and committed according to the Git workflow when repository access and permissions allow.
+
+If an external credential, DNS record, provider dashboard action, or production environment is unavailable, document it as a blocker. Never claim that an external action has been completed when it has not.
+
+# 7. Instructions for Kiro CLI and OpenCode
+
+For every implementation request:
+
+1. Read `agent.md`, this `phases.md`, and the relevant skill files.
+2. Inspect the current repository, Git status, dependencies, scripts, tests, and implementation before editing.
+3. Identify the exact phase requested by the project owner.
+4. If no phase is specified and the intended scope is unclear, ask for clarification.
+5. Implement only the requested phase and necessary dependencies.
+6. Do not start the next phase automatically.
+7. Preserve existing code, features, styles, user changes, and secrets.
+8. Never delete `.env`, overwrite unrelated files, reset the repository, or force-push.
+9. Create a feature branch for the phase when required by the repository's Git workflow.
+10. Check for uncommitted changes before switching branches. Never risk losing existing work.
+11. Prefer small, reviewable changes that follow established project patterns.
+12. Add or update tests and documentation as appropriate.
+13. Run the applicable test, lint, type-check, and build commands.
+14. If a check cannot run, explain why instead of claiming it passed.
+15. Inspect `git diff` and `git status` before committing.
+16. Update the phase tracker and add concise progress notes.
+17. Commit with a descriptive message and push only when permitted and safe.
+18. Summarize files changed, behavior implemented, checks performed, results, and outstanding issues.
+19. Clearly list any manual external configuration still required.
+20. Stop after the requested phase and wait for authorization before proceeding.
+
+# 8. Cross-Feature Integration Rules
+
+- The Express backend is authoritative for business rules, authorization, and persistent writes.
+- The Next.js frontend consumes documented APIs and must not duplicate critical business rules.
+- PostgreSQL is the source of truth for persisted content, messages, notifications, and subscriptions.
+- Socket.IO events are live signals; clients must recover authoritative state through the API after reconnecting.
+- Email and storage integrations must use server-side adapters and protected credentials.
+- Draft articles, private editorial notes, guest access tokens, private messages, subscriber lists, and private file credentials must never be exposed to unauthorized clients.
+- Public readers must not be required to register.
+- API, database, and socket event contract changes must update affected consumers and tests.
+- Use shared types only where they provide a clear benefit; validate all untrusted data at runtime.
+- Avoid hard-coded production secrets, fabricated content presented as real, and fake dashboard metrics.
+- Use confirmation dialogs rather than browser `alert()` for important user actions.
+- Provide meaningful loading, success, empty, and error states.
+- Prefer accessible and responsive interfaces over purely decorative effects.
+- Do not add unnecessary dependencies or restructure the repository without a clear reason.
+
+# 9. Progress Notes Template
+
+When a phase changes status, record the following information in the tracker notes or a progress section:
+
+- **Status:**
+- **Implemented:**
+- **Files or modules changed:**
+- **Tests and checks performed:**
+- **Results:**
+- **Outstanding issues or blockers:**
+- **External/manual steps:**
+- **Branch and commit, if applicable:**
+
+Keep notes factual and concise. Distinguish implemented code from verified behavior and external tasks.
+
+# 10. Final Project Acceptance Criteria
+
+The project is ready for launch when:
+
+- Visitors can browse published news articles, categories, and digital magazines without creating accounts.
+- Administrative authentication and role-based authorization protect management tools.
+- Authorized staff can manage articles, categories, magazine editions, and moderation.
+- Guest likes and comments work with appropriate server-side validation and abuse prevention.
+- Guest-to-admin conversations persist and remain private to authorized participants.
+- Real-time notifications and unread counts recover correctly after refresh and reconnect.
+- Topic subscriptions support verification, preference management, and unsubscribe.
+- Transactional email and article alerts respect publication state, verification, suppression, and deduplication.
+- Media uploads and private files follow secure access policies.
+- Important reader and administrator journeys are tested.
+- Accessibility, performance, and SEO fundamentals are addressed.
+- Production configuration, monitoring, backups, and recovery procedures are documented.
+- No real secrets, default production passwords, or fake test news remain in production.
+- All remaining launch blockers are explicitly documented.
+
+**End of roadmap.**
