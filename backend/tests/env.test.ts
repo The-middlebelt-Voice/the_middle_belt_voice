@@ -12,6 +12,8 @@ describe("environment validation", () => {
     expect(environment.API_PREFIX).toBe("/api");
     expect(environment.REQUEST_BODY_LIMIT).toBe("1mb");
     expect(environment.SHUTDOWN_TIMEOUT_MS).toBe(10000);
+    expect(environment.DATABASE_URL).toBeUndefined();
+    expect(environment.DATABASE_SSL).toBe(false);
   });
 
   it("rejects an invalid port without echoing the value", () => {
@@ -36,13 +38,49 @@ describe("environment validation", () => {
     ).toThrow(/CORS_ORIGINS is required/);
   });
 
-  it("accepts production configuration with CORS origins", () => {
+  it("accepts production configuration with CORS origins and a database", () => {
     const environment = parseEnvironment({
       NODE_ENV: "production",
       CORS_ORIGINS: "https://www.example.com",
+      DATABASE_URL: "postgresql://app:placeholder@localhost:5432/app",
     });
 
     expect(environment.NODE_ENV).toBe("production");
+    expect(environment.DATABASE_SSL).toBe(false);
+  });
+
+  it("requires a database URL in production", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://www.example.com",
+      }),
+    ).toThrow(/DATABASE_URL is required/);
+  });
+
+  it("parses the database SSL setting", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      DATABASE_SSL: "true",
+    });
+
+    expect(environment.DATABASE_SSL).toBe(true);
+  });
+
+  it("rejects non-PostgreSQL database URLs without echoing them", () => {
+    let message = "";
+
+    try {
+      parseEnvironment({
+        NODE_ENV: "development",
+        DATABASE_URL: "mysql://user:super-secret@localhost/app",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("super-secret");
   });
 
   it("normalizes and de-duplicates CORS origins", () => {

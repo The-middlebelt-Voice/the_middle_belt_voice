@@ -16,6 +16,7 @@
     "api:build": "pnpm --dir backend build",
     "api:start": "pnpm --dir backend start",
     "api:test": "pnpm --dir backend test",
+    "api:test:db": "pnpm --dir backend test:db",
     "api:typecheck": "pnpm --dir backend typecheck",
     "api:lint": "pnpm --dir backend lint",
     "check": "pnpm typecheck && pnpm lint && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
