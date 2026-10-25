@@ -14,6 +14,7 @@ describe("environment validation", () => {
     expect(environment.SHUTDOWN_TIMEOUT_MS).toBe(10000);
     expect(environment.DATABASE_URL).toBeUndefined();
     expect(environment.DATABASE_SSL).toBe(false);
+    expect(environment.DATABASE_SSL_CA).toBeUndefined();
   });
 
   it("rejects an invalid port without echoing the value", () => {
@@ -65,6 +66,35 @@ describe("environment validation", () => {
     });
 
     expect(environment.DATABASE_SSL).toBe(true);
+  });
+
+  it("normalizes an escaped database SSL certificate", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      DATABASE_SSL: "true",
+      DATABASE_SSL_CA:
+        "-----BEGIN CERTIFICATE-----\\nMIIBtest\\n-----END CERTIFICATE-----",
+    });
+
+    expect(environment.DATABASE_SSL_CA).toBe(
+      "-----BEGIN CERTIFICATE-----\nMIIBtest\n-----END CERTIFICATE-----",
+    );
+  });
+
+  it("rejects an invalid database SSL certificate without echoing it", () => {
+    let message = "";
+
+    try {
+      parseEnvironment({
+        NODE_ENV: "test",
+        DATABASE_SSL_CA: "super-secret-invalid-certificate",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain("DATABASE_SSL_CA");
+    expect(message).not.toContain("super-secret-invalid-certificate");
   });
 
   it("rejects non-PostgreSQL database URLs without echoing them", () => {

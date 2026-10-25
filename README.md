@@ -119,6 +119,7 @@ put backend secrets in those variables.
 | `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Graceful shutdown timeout |
 | `DATABASE_URL` | In production | None in development | PostgreSQL connection URL |
 | `DATABASE_SSL` | No | `false` | Set to `true` when the database requires TLS |
+| `DATABASE_SSL_CA` | No | None | PEM certificate for a private database certificate authority |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
 
 API environment values are validated at startup. Invalid configuration stops the
@@ -137,8 +138,10 @@ createdb middle_belt_voice_test
 ```
 
 Set `DATABASE_URL` in the existing `backend/.env` file. Use `DATABASE_SSL=true`
-only when the database server requires TLS. The test database is supplied
-through `TEST_DATABASE_URL` when running integration tests.
+only when the database server requires TLS. If the server uses a private
+certificate authority, also set `DATABASE_SSL_CA` to its PEM certificate. The
+test database is supplied through `TEST_DATABASE_URL` when running integration
+tests.
 
 Apply migrations and inspect their status from the `backend/` directory:
 

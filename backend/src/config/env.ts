@@ -40,6 +40,17 @@ const environmentSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  DATABASE_SSL_CA: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\\n/g, "\n"))
+    .refine(
+      (value) =>
+        value.startsWith("-----BEGIN CERTIFICATE-----") &&
+        value.endsWith("-----END CERTIFICATE-----"),
+      "Must be a PEM-encoded certificate",
+    )
+    .optional(),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
