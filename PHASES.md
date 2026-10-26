@@ -186,7 +186,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 5 | Categories and Editorial Content Management | COMPLETED | Category and article services, admin/public APIs, serializers, validation, HTML sanitization, scheduling, publish-due CLI, Next.js /api/revalidate endpoint, frontend admin content management pages, and full pnpm check suite verified locally. |
 | 6 | Article Reading Experience and Discovery | COMPLETED | lib/api.ts public helpers, ArticleCard component, homepage feed, /news listing with pagination, /categories listing, /categories/[slug], /news/[slug] with sharing/related/SEO, not-found pages, prose CSS, Suspense fix for dynamic routes. pnpm check passes. |
 | 7 | Digital Magazine Management and Reader | COMPLETED | Magazine service, admin/public APIs, serializers, validation, frontend archive/detail pages with PDF reader fallback, admin management page, integration tests. pnpm check passes. |
-| 8 | Search, Filtering, and Content Navigation | COMPLETED | Full-text article and magazine search, category/topic/format filters, sorting, pagination, public tag discovery, search page, GIN indexes, and integration tests. `pnpm check` and 39 database/API integration tests pass. |
+| 8 | Search, Filtering, and Content Navigation | COMPLETED | Full-text article and magazine search, category/topic/format filters, sorting, pagination, public tag discovery, search page, GIN indexes, and integration tests. All `pnpm check` steps and 39 database/API integration tests pass. |
 | 9 | Article Likes, Comments, and Reader Interaction | NOT_STARTED | |
 | 10 | Guest-to-Admin Messaging | NOT_STARTED | |
 | 11 | Real-Time Notifications | NOT_STARTED | |
