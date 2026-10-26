@@ -227,6 +227,35 @@ export interface UpdateMagazineInput {
   downloadEnabled?: boolean;
 }
 
+export type CommentStatus = "pending" | "approved" | "rejected" | "spam";
+export type CommentModerationStatus = Exclude<CommentStatus, "pending">;
+
+export interface AdminCommentArticle {
+  id: string;
+  title: string;
+  slug: string;
+  status: ArticleStatus;
+}
+
+export interface AdminComment {
+  id: string;
+  article: AdminCommentArticle | null;
+  authorName: string;
+  body: string;
+  status: CommentStatus;
+  moderatedAt: string | null;
+  moderationNote: string | null;
+  moderatedBy: { id: string; displayName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCommentListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -615,6 +644,43 @@ export const adminApi = {
     return request<AdminMagazine>(
       `/admin/magazines/${id}/restore`,
       { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  listComments(params?: {
+    status?: CommentStatus;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminComment[]; meta: AdminCommentListMeta }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminComment>(
+      `/admin/comments${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  moderateComment(
+    id: string,
+    input: { status: CommentModerationStatus; note?: string | null },
+    csrfToken: string,
+  ): Promise<AdminComment> {
+    return request<AdminComment>(
+      `/admin/comments/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  deleteComment(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/comments/${id}`,
+      { method: "DELETE" },
       csrfToken,
     );
   },
