@@ -257,6 +257,10 @@ export async function fetchPublishedArticleBySlug(
  * Returns an empty array when the API is unavailable.
  */
 export async function fetchPublicCategories(): Promise<PublicCategory[]> {
+  "use cache";
+  cacheLife("days");
+  cacheTag("categories");
+  
   try {
     return await apiFetch<PublicCategory[]>("/categories", {
       next: { tags: ["categories"] },
