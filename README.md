@@ -10,27 +10,29 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 7 — Digital Magazine Management and Reader.**
+**Phase 8 — Search, Filtering, and Content Navigation.**
 
-Phases 1–6 established the full backend, editorial management, and public
-reading experience. Phase 7 makes digital magazines a first-class part of the
-publication:
+Phases 1–7 established the backend, editorial management, public reading
+experience, and digital magazines. Phase 8 helps readers find published
+content:
 
-- Magazine archive page listing published editions with cover, issue number,
-  description, and publication date.
-- Individual magazine edition detail pages with an embedded PDF reader,
-  download option, and graceful fallback for unsupported devices.
-- Magazine CRUD with full lifecycle: draft → published → archived, with
-  restore.
-- Publish requires an attached file; archived editions are hidden from public
-  APIs.
-- Admin magazine management at `/admin/content/magazines` with status
-  filtering and inline publish/archive/restore actions.
-- Public APIs (`/api/magazines`, `/api/magazines/:slug`) exposing only
-  published editions; drafts and archived editions return 404.
-- Audit records for all magazine actions.
-- On-demand cache revalidation after publication changes.
-- Magazine integration tests covering permissions, lifecycle, and visibility.
+- Shareable `/search` page with content-type tabs, category, topic, and story
+  format filters, sorting, loading/empty/error states, and mobile-friendly
+  layouts.
+- PostgreSQL full-text search across published article titles, excerpts, and
+  body text, plus magazine titles and descriptions.
+- Relevance, newest, and oldest ordering; pagination metadata and page limits
+  validated by the API.
+- `GET /api/articles`, `/api/magazines`, and `/api/tags` expose only published
+  content. Draft, review, scheduled, and archived articles remain private.
+- GIN search indexes added by migration for deployment.
+- `/news` and category pages use server-side pagination; article tags link into
+  filtered search results.
+- Search is available from the primary navigation and footer.
+- Integration tests cover search, filters, sorting, pagination, tag counts,
+  invalid parameters, and draft exclusion.
+
+Earlier phases also provide editorial management:
 
 - Category creation, editing, reordering, archiving, and restoring.
 - Article creation and editing with title, slug, excerpt, HTML body, byline,
@@ -52,6 +54,8 @@ publication:
 - Frontend admin content management at `/admin/content/articles` and
   `/admin/content/categories`.
 
+The public website shell includes:
+
 - A public `(public)` route group with a shared responsive site frame.
 - Header and desktop navigation, an accessible mobile-menu dialog, footer, and
   keyboard skip link.
@@ -67,7 +71,7 @@ publication:
 - An optional approved public contact address and explicit unconfigured state.
 - Static generation for the public informational routes.
 
-Phase 3 also provides protected administrative access:
+Administrative foundations include:
 
 - Next.js App Router, TypeScript, and Tailwind CSS v4 frontend.
 - Express and TypeScript API with validated configuration.
@@ -87,12 +91,12 @@ Phase 3 also provides protected administrative access:
 - Structured request logging, security headers, CORS allowlisting, request body
   limits, and graceful API shutdown.
 
-Public editorial APIs, magazine workflows, reader-interaction APIs, messaging,
-subscriptions, and full administration dashboards belong to later phases. Email
-delivery for password recovery is pending the email-subscription phase; use the
-trusted reset-link CLI in the meantime. Editorial policy, corrections, privacy,
-and terms pages remain unpublished until their content is approved. Secure guest
-messaging remains part of Phase 10.
+Reader-interaction APIs, guest messaging, subscriptions, and full
+administration dashboards belong to later phases. Email delivery for password
+recovery is pending the email-subscription phase; use the trusted reset-link CLI
+in the meantime. Editorial policy, corrections, privacy, and terms pages remain
+unpublished until their content is approved. Secure guest messaging remains part
+of Phase 10.
 
 ## Technology stack
 
@@ -554,5 +558,5 @@ are not yet part of the default validation suite.
 
 ## Next phase
 
-Phase 8 introduces search, filtering, and content navigation.
+Phase 9 introduces article likes, comments, and reader interaction.
 Do not add future-phase business features without explicit approval.
