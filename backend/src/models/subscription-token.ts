@@ -6,6 +6,7 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { EmailSubscription } from "./email-subscription.js";
 
 export type SubscriptionTokenPurpose =
   | "verify_email"
@@ -23,6 +24,8 @@ export class SubscriptionToken extends Model<
   declare expiresAt: Date;
   declare usedAt: CreationOptional<Date | null>;
   declare readonly createdAt: CreationOptional<Date>;
+  // Association populated when included in a query.
+  declare subscription?: EmailSubscription | null;
 }
 
 SubscriptionToken.init(

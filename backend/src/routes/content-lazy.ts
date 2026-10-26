@@ -15,7 +15,11 @@ export function createLazyPublicContentRouter(
   let loadingRouter: Promise<Router> | undefined;
 
   router.use((request, response, next) => {
-    if (!/^\/(?:articles|categories|magazines|tags)(?:\/|$)/.test(request.path)) {
+    if (
+      !/^\/(?:articles|categories|magazines|tags|messages|subscribe)(?:\/|$)/.test(
+        request.path,
+      )
+    ) {
       next();
       return;
     }

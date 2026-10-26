@@ -1,3 +1,75 @@
+## Frontend Redesign Requirements
+
+When implementing or redesigning the frontend of The Middle Belt Voice, the agent must first inspect the existing repository and understand the current application structure.
+
+Before making changes, read:
+
+1. `agent.md`
+2. `phases.md`
+3. The existing design-system skill.
+4. The animation skill.
+5. The frontend skill.
+6. Any other skills relevant to the assigned task.
+
+Use the existing design reference as the visual direction for the website.
+
+The target interface should have:
+
+- A professional, responsive editorial header.
+- Clear primary navigation.
+- A breaking-news or trending-news ticker where appropriate.
+- A prominent editorial hero section with a featured article.
+- Secondary story cards.
+- Category navigation.
+- A featured articles grid.
+- A dedicated magazine section.
+- Article detail pages with readable typography.
+- Consistent loading, empty, success, and error states.
+- Responsive mobile navigation.
+- A polished footer.
+- An admin interface consistent with the overall design system.
+- Subtle, purposeful animations.
+
+### Implementation Rules
+
+- Audit the existing frontend before changing code.
+- Preserve the current backend, database, API contracts, authentication, and existing working functionality.
+- Reuse existing components when appropriate.
+- Refactor components only when necessary to achieve the approved design.
+- Use Next.js and TypeScript according to the existing project architecture.
+- Follow the existing styling system and dependency conventions.
+- Use the design-system skill for visual decisions.
+- Use the animation skill for motion and interaction behavior.
+- Preserve all required routes and functional features.
+- Connect existing content components to the actual data sources.
+- Do not replace real data with hardcoded demonstration content.
+- Do not create fake live-news, analytics, or engagement data.
+- Do not add a LIVE TV feature unless an actual live video service exists.
+- Do not introduce unnecessary dependencies.
+- Do not overwrite environment files, secrets, or unrelated configuration.
+- Do not delete working features simply because they are absent from the visual reference.
+- Ensure the website works on mobile, tablet, and desktop.
+- Respect accessibility and reduced-motion preferences.
+
+### Work Management
+
+Follow the current implementation phase in `phases.md`.
+
+Complete only the assigned phase.
+
+Do not begin subsequent phases without authorization.
+
+Before committing changes, run the relevant checks and review the affected functionality.
+
+Update the phase tracker according to the project's established workflow.
+
+Report the files changed, features implemented, tests performed, and any outstanding issues.
+
+
+
+
+
+
 # The Middle Belt Voice — AI Agent Instructions
 
 ## 1. Project Overview
@@ -656,5 +728,376 @@ Do not report the phase as complete if required acceptance criteria remain unmet
 Build The Middle Belt Voice as a cohesive, secure, production-oriented digital publication.
 
 Preserve existing work, follow the documented architecture, use the relevant skills, implement one requested phase at a time, verify changes before claiming completion, and keep the roadmap synchronized with actual progress.
+
+
+# The Middle Belt Voice — Agent Instructions
+
+## 1. Project Overview
+
+The Middle Belt Voice is a digital news, blog, journalism, and magazine platform.
+
+The platform provides readers with news articles, featured stories, opinions, analysis, editorial features, and digital magazines. Visitors should also be able to interact with supported content and contact the admin without creating accounts.
+
+The project is maintained in a single repository.
+
+### Core principles
+
+- Preserve existing project functionality.
+- Implement features incrementally and safely.
+- Follow the existing architecture and established conventions.
+- Keep the public website professional, accessible, and responsive.
+- Use real backend data instead of fabricated production content.
+- Do not introduce unnecessary dependencies or architectural changes.
+- Work only on the phase or task explicitly requested.
+
+## 2. Technology Stack
+
+Use the following stack, subject to the existing repository configuration:
+
+### Frontend
+
+- Next.js
+- TypeScript
+- React
+- Tailwind CSS
+- The existing UI component system, if present
+
+### Backend
+
+- Node.js
+- Express
+- TypeScript or JavaScript according to the existing backend configuration
+- Sequelize ORM
+
+### Database
+
+- PostgreSQL
+
+### Other services
+
+Use the existing email provider, file storage, media services, validation libraries, and deployment integrations when configured.
+
+Do not assume a service is installed or configured until you inspect the repository.
+
+## 3. Mandatory Documentation
+
+Before starting a task, inspect the relevant project documentation.
+
+At minimum, check:
+
+- `agent.md`
+- `phases.md`
+- The relevant frontend, backend, design-system, database, or other skill files
+- The repository README
+- Relevant configuration files and existing implementation
+
+Follow the documentation paths that actually exist in the repository. Do not create duplicate instruction files when an existing file already serves the same purpose.
+
+### Skills
+
+Use `skills/design-system/skill.md` for visual design decisions.
+
+Use `skills/animation/skill.md` for animations, transitions, motion behavior, and reduced-motion support.
+
+Read other relevant skill files before working on their associated functionality.
+
+If a required file is missing, inspect the repository and report the missing dependency or documentation before making assumptions.
+
+## 4. Phase-Based Development
+
+`phases.md` is the authoritative project roadmap and progress tracker.
+
+Before implementing a task:
+
+1. Read the phase tracker.
+2. Identify the current phase and its acceptance criteria.
+3. Inspect the existing implementation.
+4. Determine what is already complete and what remains.
+5. Implement only the requested phase or task.
+6. Test the implementation.
+7. Update the phase tracker accurately.
+8. Summarize the changes and test results.
+
+### Phase boundaries
+
+- Do not begin the next phase automatically.
+- Do not implement unrelated future-phase features.
+- Do not mark incomplete work as complete.
+- Do not claim a feature is tested unless the relevant test was actually run.
+- Do not silently skip acceptance criteria.
+- Ask for clarification if a requirement conflicts with existing project behavior or cannot be implemented safely.
+
+If a requested task spans multiple phases, identify the overlap and follow the project owner's explicit scope.
+
+## 5. Git and Branch Management
+
+Preserve the existing Git history and the user's work.
+
+Before changing files:
+
+- Inspect `git status`.
+- Inspect the current branch.
+- Review relevant recent commits when needed.
+- Identify pre-existing modifications.
+- Never discard uncommitted changes belonging to the user.
+
+### Branching
+
+Follow the repository's existing branch conventions.
+
+When the project owner requests phase-based branches, create or use a descriptive branch for that phase, such as:
+
+`feature/phase-name`
+
+Do not create a new branch blindly if the correct branch already exists or if switching branches would risk existing work.
+
+### Commits
+
+When requested and appropriate:
+
+- Make focused, descriptive commits.
+- Commit only files relevant to the requested task.
+- Avoid committing secrets, credentials, local environment files, or generated artifacts that should not be tracked.
+- Do not rewrite published history without explicit authorization.
+- Do not force-push unless the project owner explicitly authorizes it and the operation is safe.
+
+### Pushes
+
+Push changes only when requested or explicitly required by the established workflow and authorized by the project owner.
+
+Never claim a commit or push succeeded unless the command confirms success.
+
+## 6. Preserve Existing Work
+
+This rule is mandatory.
+
+- Do not delete working features merely to simplify implementation.
+- Do not replace the application with a fresh starter template.
+- Do not overwrite existing components without understanding their responsibilities.
+- Do not delete files because they appear unused without verifying their usage.
+- Do not overwrite existing styles wholesale when a targeted change is sufficient.
+- Do not remove environment variables or modify secrets.
+- Never print secret values in logs, reports, or documentation.
+- Do not overwrite `.env`, `.env.local`, or other environment files.
+- Do not alter deployment settings unnecessarily.
+- Do not remove existing API endpoints, models, migrations, or routes without explicit authorization.
+- Avoid unrelated refactors.
+
+If an existing implementation needs a significant replacement, explain why and preserve compatible behavior.
+
+## 7. Frontend Architecture
+
+Use Next.js and TypeScript according to the existing project configuration.
+
+- Follow the existing App Router or Pages Router structure; do not migrate routers without authorization.
+- Keep components small, focused, and reusable.
+- Use server components by default where compatible with the existing architecture.
+- Add client components only when browser interaction, client-side state, or event handlers require them.
+- Use strict and meaningful TypeScript types.
+- Avoid `any` unless there is a justified, documented reason.
+- Keep data fetching, UI presentation, and reusable logic appropriately separated.
+- Use the existing API client and error-handling conventions.
+- Avoid duplicating API request logic across multiple components.
+- Use semantic HTML.
+- Handle loading, empty, error, success, and disabled states.
+
+Do not introduce a new state-management library or data-fetching library without a clear need.
+
+## 8. Design System Requirements
+
+Follow `skills/design-system/skill.md` for all visual work.
+
+The public website must maintain a coherent editorial identity:
+
+- Professional navigation.
+- Clear content hierarchy.
+- Readable headlines and body text.
+- Consistent spacing and typography.
+- Responsive article grids.
+- A dedicated magazine experience.
+- Accessible forms and controls.
+- Consistent empty, loading, and error states.
+
+Do not copy another publication's name, logo, proprietary assets, or identity. Design references are inspiration for layout and visual hierarchy only.
+
+Do not introduce unrelated colors, fonts, radii, shadows, or spacing values without a clear design-system reason.
+
+## 9. Animation Requirements
+
+Follow `skills/animation/skill.md` for all motion-related work.
+
+- Use motion to improve feedback and navigation, not as decoration without purpose.
+- Prefer CSS for simple hover states and transitions.
+- Use the existing animation library if one is already configured.
+- Avoid unnecessary dependencies.
+- Respect reduced-motion preferences.
+- Keep interactions responsive.
+- Do not delay important content until animations finish.
+- Avoid layout shifts and expensive animations.
+- Ensure all animated controls remain accessible.
+
+Do not add complex animation to every section merely to make the website appear modern.
+
+## 10. Backend and Database Safety
+
+The backend and database are existing project assets and must be preserved.
+
+- Inspect existing routes, controllers, services, models, migrations, and validation before modifying them.
+- Use Sequelize for ORM operations according to existing project conventions.
+- Use PostgreSQL-compatible schema and queries.
+- Follow existing authentication, authorization, and validation rules.
+- Keep credentials and secrets server-side.
+- Validate and sanitize user input appropriately.
+- Use transactions for operations that require atomicity.
+- Handle database errors safely.
+- Avoid destructive schema changes.
+- Do not reset or drop a database.
+- Do not run destructive migrations against shared or production databases.
+- Do not replace existing models or migrations without a clear requirement.
+- Preserve existing API contracts unless the requested task explicitly requires a change.
+
+Do not modify the backend just to make a frontend design easier. If a real data or API limitation prevents the requested UI, explain the limitation and propose the smallest compatible change.
+
+## 11. Public Visitors and Admin
+
+The platform has one administrative account.
+
+- Do not implement public user registration.
+- Do not introduce public user accounts unless explicitly requested by the project owner.
+- Visitors should be able to use supported public interactions without signing up.
+- Keep admin access and publishing actions protected by the existing server-side authorization system.
+- Do not confuse visitor interaction with admin authentication.
+- Follow the existing rules for comment moderation, likes, messaging, content management, and abuse prevention.
+
+Never treat frontend visibility alone as authorization.
+
+## 12. Content and Magazine Integrity
+
+- Use real backend data wherever the feature is integrated.
+- Preserve article and magazine relationships.
+- Do not invent publication dates, authors, issue numbers, readership counts, or engagement statistics.
+- Do not create fake production stories to fill empty sections.
+- Use explicit development fixtures only when appropriate and clearly separated from production data.
+- Handle missing images and incomplete content gracefully.
+- Preserve dedicated magazine listing and detail experiences.
+
+If no content is available, show a suitable empty state rather than misleading readers.
+
+## 13. API Integration
+
+Before connecting a page to data:
+
+1. Inspect the existing API endpoints and response shapes.
+2. Inspect current types and API utilities.
+3. Reuse existing endpoints wherever possible.
+4. Handle authentication and authorization requirements correctly.
+5. Implement loading and error states.
+6. Validate the behavior with the available development environment.
+
+Do not guess API routes, field names, or response structures when the repository can answer those questions.
+
+Do not replace working backend integration with hardcoded arrays or mock responses.
+
+## 14. Forms and Notifications
+
+- Use the project's existing form and validation approach.
+- Provide clear, accessible error messages.
+- Prevent duplicate submissions.
+- Show loading and success feedback.
+- Preserve user input when a recoverable request fails.
+- Use the existing modal or notification system where available.
+- Avoid browser `alert()` for routine application feedback.
+- Use confirmation dialogs for destructive actions where appropriate.
+
+## 15. Security and Privacy
+
+- Never expose API secrets or database credentials in client-side code.
+- Never commit environment files containing secrets.
+- Validate untrusted input on the server.
+- Follow existing authorization and access-control rules.
+- Avoid exposing private administrative information.
+- Do not log passwords, access tokens, secret keys, or sensitive message content unnecessarily.
+- Do not weaken security checks to make a UI interaction work.
+- Do not bypass rate limits or validation without explicit authorization and a safe replacement.
+
+## 16. Testing and Verification
+
+Use the scripts defined in `package.json` and the existing project configuration.
+
+Depending on the task, run:
+
+- Linting.
+- Type checking.
+- Unit tests.
+- Integration tests.
+- Frontend build.
+- Backend tests.
+- Relevant API checks.
+- Responsive UI checks.
+- Accessibility and interaction checks.
+
+Do not invent test commands. Inspect the package scripts first.
+
+If a check fails:
+
+1. Identify whether the failure was introduced by the change.
+2. Fix relevant regressions.
+3. Re-run the affected check.
+4. Report remaining failures honestly.
+
+Do not claim the entire project passes because only one test passed.
+
+## 17. Required Workflow
+
+For every requested task:
+
+### Step 1 — Inspect
+
+Read the relevant documentation, Git status, file structure, existing components, and related implementation.
+
+### Step 2 — Plan
+
+Identify the smallest safe implementation that satisfies the task and acceptance criteria.
+
+### Step 3 — Implement
+
+Make focused changes. Reuse existing utilities and components wherever possible.
+
+### Step 4 — Verify
+
+Run relevant checks and inspect the resulting behavior.
+
+### Step 5 — Document
+
+Update documentation and `phases.md` where relevant. Record completed work, remaining tasks, and test results accurately.
+
+### Step 6 — Report
+
+Provide a concise report containing:
+
+- What changed.
+- Files created or modified.
+- Features implemented.
+- Tests and checks actually run.
+- Any failures or limitations.
+- Any required manual setup.
+- Git branch and commit details, if applicable.
+- Confirmation that work stayed within the requested scope.
+
+## 18. Final Rules
+
+- Work only on the requested phase or task.
+- Preserve existing functionality and user changes.
+- Do not rebuild the application from scratch without authorization.
+- Do not silently alter the architecture.
+- Do not invent project details.
+- Do not fabricate test results.
+- Do not introduce unnecessary dependencies.
+- Do not commit or push without appropriate authorization.
+- Do not proceed to the next phase automatically.
+- Ask for clarification when an important requirement is genuinely ambiguous.
+
+**Success means completing the requested work safely, maintaining project consistency, verifying the result, and leaving the repository ready for the next explicitly requested task.**
+
 
 **Complete the requested scope, validate it, document it, commit and push when permitted, update `phases.md`, and stop. Do not proceed to the next phase unless explicitly instructed.**

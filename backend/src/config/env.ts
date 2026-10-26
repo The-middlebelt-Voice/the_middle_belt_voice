@@ -96,6 +96,65 @@ const environmentSchema = z.object({
     .min(0)
     .max(3_600_000)
     .default(60_000),
+
+  // ── Transactional email ──────────────────────────────────────────────────────
+
+  /**
+   * SMTP connection string for the transactional email provider.
+   * Example: smtp://user:password@smtp.example.com:587
+   * Use smtps:// for implicit TLS on port 465.
+   * When unset the email service runs in "no-op" mode and logs emails
+   * without sending them (development and test default).
+   */
+  EMAIL_SMTP_URL: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === ""
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .url("Must be a valid SMTP connection URL")
+      .refine(
+        (value) => /^smtps?:\/\//i.test(value),
+        "Must use an smtp:// or smtps:// URL",
+      )
+      .optional(),
+  ),
+
+  /**
+   * The email address used in the From header.
+   * Example: "The Middle Belt Voice <noreply@middlebeltvoice.ng>"
+   */
+  EMAIL_FROM: z.string().trim().min(5).max(256).optional(),
+
+  /**
+   * Base URL of the public website, used to build links in email templates.
+   * Example: https://www.middlebeltvoice.ng
+   * Falls back to CORS_ORIGINS when unset.
+   */
+  EMAIL_SITE_BASE_URL: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === ""
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .url("Must be a valid URL")
+      .refine(
+        (value) => /^https?:\/\//i.test(value),
+        "Must use http or https",
+      )
+      .optional(),
+  ),
+
+  /**
+   * Secret used to verify incoming email-provider webhook signatures (HMAC-SHA256).
+   * Must be at least 32 characters. When unset, webhook signature verification
+   * is skipped and the endpoint returns 501.
+   */
+  EMAIL_WEBHOOK_SECRET: z.string().trim().min(32).max(512).optional(),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
@@ -152,6 +211,16 @@ export function parseEnvironment(
   ) {
     throw new Error(
       "Invalid environment configuration - CONTENT_REVALIDATION_URL and CONTENT_REVALIDATION_SECRET are required in production",
+    );
+  }
+
+  if (
+    result.data.NODE_ENV === "production" &&
+    result.data.EMAIL_SMTP_URL &&
+    !result.data.EMAIL_FROM
+  ) {
+    throw new Error(
+      "Invalid environment configuration - EMAIL_FROM is required when EMAIL_SMTP_URL is set",
     );
   }
 

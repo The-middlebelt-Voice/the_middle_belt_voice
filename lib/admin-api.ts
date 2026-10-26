@@ -256,6 +256,63 @@ export interface AdminCommentListMeta {
   offset: number;
 }
 
+export type ConversationStatus = "open" | "awaiting_response" | "closed";
+
+export interface AdminConversationSummary {
+  id: string;
+  subject: string;
+  contactName: string;
+  contactEmail: string;
+  status: ConversationStatus;
+  unreadCount: number;
+  assignedTo: { id: string; displayName: string } | null;
+  lastMessageAt: string | null;
+  tokenExpiresAt: string;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminConversationMessage {
+  id: string;
+  senderType: "guest" | "admin";
+  body: string;
+  createdAt: string;
+  senderAdmin: { id: string; displayName: string } | null;
+  readByAdminAt: string | null;
+  readByGuestAt: string | null;
+}
+
+export interface AdminConversationDetail extends AdminConversationSummary {
+  messages: AdminConversationMessage[];
+}
+
+export interface AdminConversationListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+// ─── Notification types ───────────────────────────────────────────────────────
+
+export interface AdminNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminNotificationListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -681,6 +738,147 @@ export const adminApi = {
     return request<void>(
       `/admin/comments/${id}`,
       { method: "DELETE" },
+      csrfToken,
+    );
+  },
+
+  listConversations(params?: {
+    status?: ConversationStatus;
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    data: AdminConversationSummary[];
+    meta: AdminConversationListMeta;
+  }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminConversationSummary>(
+      `/admin/messages${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getConversation(id: string): Promise<AdminConversationDetail> {
+    return request<AdminConversationDetail>(`/admin/messages/${id}`);
+  },
+
+  markConversationRead(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/messages/${id}/read`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  replyToConversation(
+    id: string,
+    body: string,
+    csrfToken: string,
+  ): Promise<{
+    message: AdminConversationMessage;
+    status: ConversationStatus;
+    lastMessageAt: string | null;
+  }> {
+    return request<{
+      message: AdminConversationMessage;
+      status: ConversationStatus;
+      lastMessageAt: string | null;
+    }>(
+      `/admin/messages/${id}/messages`,
+      { method: "POST", body: JSON.stringify({ body }) },
+      csrfToken,
+    );
+  },
+
+  updateConversationStatus(
+    id: string,
+    status: ConversationStatus,
+    csrfToken: string,
+  ): Promise<{
+    id: string;
+    status: ConversationStatus;
+    lastMessageAt: string | null;
+    closedAt: string | null;
+    updatedAt: string;
+  }> {
+    return request<{
+      id: string;
+      status: ConversationStatus;
+      lastMessageAt: string | null;
+      closedAt: string | null;
+      updatedAt: string;
+    }>(
+      `/admin/messages/${id}`,
+      { method: "PATCH", body: JSON.stringify({ status }) },
+      csrfToken,
+    );
+  },
+
+  // ── Notifications ───────────────────────────────────────────────────────────
+
+  listNotifications(params?: {
+    limit?: number;
+    offset?: number;
+    unread?: boolean;
+  }): Promise<{
+    data: AdminNotification[];
+    meta: { total: number; limit: number; offset: number };
+  }> {
+    const query = new URLSearchParams();
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    if (params?.unread !== undefined)
+      query.set("unread", String(params.unread));
+    const qs = query.toString();
+
+    return fetch(`${API_BASE_URL}/admin/notifications${qs ? `?${qs}` : ""}`, {
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    }).then(async (res) => {
+      const body = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        const errorBody = body as
+          | { error?: { code?: string; message?: string } }
+          | null;
+        throw new AdminApiError(
+          res.status,
+          errorBody?.error?.code ?? "REQUEST_FAILED",
+          errorBody?.error?.message ?? "The request could not be completed.",
+        );
+      }
+
+      return body as {
+        data: AdminNotification[];
+        meta: { total: number; limit: number; offset: number };
+      };
+    });
+  },
+
+  getUnreadNotificationCount(): Promise<{ count: number }> {
+    return request<{ count: number }>("/admin/notifications/unread-count");
+  },
+
+  markNotificationRead(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/notifications/${id}/read`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  markAllNotificationsRead(
+    csrfToken: string,
+  ): Promise<{ count: number }> {
+    return request<{ count: number }>(
+      "/admin/notifications/read-all",
+      { method: "POST" },
       csrfToken,
     );
   },

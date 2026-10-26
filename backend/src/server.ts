@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
+import { attachMessagingSocket } from "./messaging/socket.js";
 import { createEnvironmentContentRevalidator } from "./content/revalidation.js";
 import {
   startPublishingScheduler,
@@ -84,7 +86,10 @@ async function start(): Promise<void> {
     );
   }
 
-  const server = app.listen(env.PORT, () => {
+  const server = createServer(app);
+  const messagingSocket = attachMessagingSocket(server);
+
+  server.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "API server listening");
   });
 
@@ -113,9 +118,14 @@ async function start(): Promise<void> {
 
     forceExit.unref();
 
-    server.close(async (error) => {
-      if (error) {
-        logger.error({ err: error }, "Error while closing the API server");
+    void (async () => {
+      try {
+        await messagingSocket.close();
+      } catch (error) {
+        logger.error(
+          { err: error },
+          "Error while closing the API server",
+        );
       }
 
       const results = await Promise.allSettled([
@@ -137,13 +147,13 @@ async function start(): Promise<void> {
         );
       }
 
-      if (error || failures.length > 0) {
+      if (failures.length > 0) {
         process.exit(1);
       }
 
       logger.info("API server stopped");
       process.exit(0);
-    });
+    })();
   }
 
   process.on("SIGINT", shutdown);

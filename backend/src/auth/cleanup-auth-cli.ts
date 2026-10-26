@@ -13,6 +13,12 @@ async function main(): Promise<void> {
   console.info(
     `Removed ${result.deletedGuests} expired anonymous reader identit${result.deletedGuests === 1 ? "y" : "ies"}.`,
   );
+  console.info(
+    `Removed ${result.deletedSubscriptionTokens} expired or used subscription token(s).`,
+  );
+  console.info(
+    `Removed ${result.deletedArticleAlerts} article alert record(s) older than 90 days.`,
+  );
 }
 
 main()

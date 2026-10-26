@@ -6,6 +6,8 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
+import type { ConversationMessage } from "./conversation-message.js";
 
 export type ConversationStatus = "open" | "awaiting_response" | "closed";
 
@@ -26,6 +28,8 @@ export class GuestConversation extends Model<
   declare closedAt: CreationOptional<Date | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
+  declare messages?: ConversationMessage[];
+  declare assignedTo?: AdminUser | null;
 }
 
 GuestConversation.init(

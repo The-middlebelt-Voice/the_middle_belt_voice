@@ -2,6 +2,7 @@ import { AdminPasswordResetToken } from "./admin-password-reset-token.js";
 import { AdminSession } from "./admin-session.js";
 import { AdminUser } from "./admin-user.js";
 import { Article } from "./article.js";
+import { ArticleAlertSent } from "./article-alert-sent.js";
 import { ArticleTag } from "./article-tag.js";
 import { AuditLog } from "./audit-log.js";
 import { Category } from "./category.js";
@@ -147,6 +148,24 @@ Tag.belongsToMany(Article, {
 Article.hasMany(Comment, { foreignKey: "articleId", as: "comments" });
 Comment.belongsTo(Article, { foreignKey: "articleId", as: "article" });
 
+Article.hasMany(ArticleAlertSent, {
+  foreignKey: "articleId",
+  as: "alertsSent",
+});
+ArticleAlertSent.belongsTo(Article, {
+  foreignKey: "articleId",
+  as: "article",
+});
+
+EmailSubscription.hasMany(ArticleAlertSent, {
+  foreignKey: "subscriptionId",
+  as: "alertsSent",
+});
+ArticleAlertSent.belongsTo(EmailSubscription, {
+  foreignKey: "subscriptionId",
+  as: "subscription",
+});
+
 Article.hasMany(GuestLike, { foreignKey: "articleId", as: "likes" });
 GuestLike.belongsTo(Article, { foreignKey: "articleId", as: "article" });
 
@@ -192,6 +211,7 @@ export {
   AdminSession,
   AdminUser,
   Article,
+  ArticleAlertSent,
   ArticleTag,
   AuditLog,
   Category,
@@ -216,6 +236,7 @@ export const models = {
   AdminSession,
   AdminUser,
   Article,
+  ArticleAlertSent,
   ArticleTag,
   AuditLog,
   Category,

@@ -50,6 +50,7 @@ export const siteConfig = {
       links: [
         { href: "/about", label: "About" },
         { href: "/contact", label: "Contact" },
+        { href: "/subscribe", label: "Subscribe" },
         { href: "/admin/login", label: "Staff sign-in" },
       ],
     },
