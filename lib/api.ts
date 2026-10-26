@@ -6,6 +6,8 @@
  * Server Components and are never called with credentials or admin tokens.
  */
 
+import { cacheLife, cacheTag } from "next/cache";
+
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api"
 ).replace(/\/+$/, "");
@@ -287,6 +289,10 @@ export interface PublicMagazine {
  * Returns an empty array when the API is unavailable.
  */
 export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
+  "use cache";
+  cacheLife("days");
+  cacheTag("magazines");
+
   try {
     return await apiFetch<PublicMagazine[]>("/magazines", {
       next: { tags: ["magazines"] },
