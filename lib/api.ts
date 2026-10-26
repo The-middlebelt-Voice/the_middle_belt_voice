@@ -258,3 +258,63 @@ export function formatUpdatedDate(iso: string): string {
     year: "numeric",
   });
 }
+
+// ─── Public magazines ──────────────────────────────────────────────────────────
+
+export interface PublicMagazineMedia {
+  id: string;
+  mimeType: string;
+  kind: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface PublicMagazine {
+  id: string;
+  title: string;
+  slug: string;
+  editionNumber: string | null;
+  description: string | null;
+  coverMedia: PublicMagazineMedia | null;
+  fileMedia: PublicMagazineMedia | null;
+  downloadEnabled: boolean;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+/**
+ * Fetch all published magazine editions ordered by publication date descending.
+ * Returns an empty array when the API is unavailable.
+ */
+export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
+  try {
+    return await apiFetch<PublicMagazine[]>("/magazines", {
+      next: { tags: ["magazines"] },
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 503) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
+ * Fetch a single published magazine by slug.
+ * Returns null when the magazine does not exist (404).
+ */
+export async function fetchPublicMagazineBySlug(
+  slug: string,
+): Promise<PublicMagazine | null> {
+  try {
+    return await apiFetch<PublicMagazine>(
+      `/magazines/${encodeURIComponent(slug)}`,
+      { next: { tags: ["magazines", `magazine:${slug}`] } },
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}

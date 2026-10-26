@@ -156,6 +156,12 @@ export default function AdminHomePage() {
           >
             Categories
           </Link>
+          <Link
+            href="/admin/content/magazines"
+            className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Magazines
+          </Link>
           <button
             type="button"
             onClick={handleLogout}

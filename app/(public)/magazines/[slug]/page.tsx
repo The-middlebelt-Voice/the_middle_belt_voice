@@ -1,0 +1,129 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  fetchPublicMagazineBySlug,
+  formatPublishedDate,
+} from "@/lib/api";
+import { siteConfig, siteUrl } from "@/lib/site";
+import { MagazineReader } from "./_reader";
+
+interface MagazineDetailPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: MagazineDetailPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const magazine = await fetchPublicMagazineBySlug(slug).catch(() => null);
+
+  if (!magazine) {
+    return { title: "Magazine not found" };
+  }
+
+  const title = `${magazine.title} — ${siteConfig.name}`;
+  const description =
+    magazine.description ??
+    `Read ${magazine.title} from ${siteConfig.name}.`;
+  const canonical = `/magazines/${slug}`;
+  const absoluteCanonical = `${siteUrl}/magazines/${slug}`;
+
+  return {
+    title: magazine.title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      locale: "en_NG",
+      siteName: siteConfig.name,
+      title,
+      description,
+      url: absoluteCanonical,
+      publishedTime: magazine.publishedAt ?? undefined,
+    },
+  };
+}
+
+export default async function MagazineDetailPage({
+  params,
+}: MagazineDetailPageProps) {
+  const { slug } = await params;
+  const magazine = await fetchPublicMagazineBySlug(slug).catch(() => null);
+
+  if (!magazine) {
+    notFound();
+  }
+
+  const publishedDate = magazine.publishedAt
+    ? formatPublishedDate(magazine.publishedAt)
+    : null;
+
+  return (
+    <>
+      {/* Header */}
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <nav aria-label="Magazine location" className="mb-6">
+            <Link
+              href="/magazines"
+              className="text-sm font-semibold text-slate-muted hover:text-midnight focus-visible:rounded-sm"
+            >
+              &larr; All magazines
+            </Link>
+          </nav>
+
+          <div className="grid gap-8 sm:grid-cols-[200px_1fr] sm:items-start">
+            {/* Cover thumbnail */}
+            <div className="aspect-[3/4] overflow-hidden rounded-xl bg-midnight">
+              {magazine.coverMedia && magazine.coverMedia.kind === "image" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/api/placeholder"
+                  alt={`Cover of ${magazine.title}`}
+                  width={magazine.coverMedia.width ?? 600}
+                  height={magazine.coverMedia.height ?? 800}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center p-4 text-center">
+                  <span className="font-editorial text-lg font-semibold text-white/60">
+                    {magazine.title}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Title block */}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
+                {magazine.editionNumber ?? "Digital edition"}
+              </p>
+              <h1 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-[1.1] text-midnight sm:text-4xl lg:text-5xl">
+                {magazine.title}
+              </h1>
+              {magazine.description ? (
+                <p className="mt-4 max-w-2xl text-pretty leading-relaxed text-slate-muted">
+                  {magazine.description}
+                </p>
+              ) : null}
+              {publishedDate ? (
+                <time
+                  dateTime={magazine.publishedAt ?? undefined}
+                  className="mt-4 block text-sm text-slate-muted"
+                >
+                  Published {publishedDate}
+                </time>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Reader / file area */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <MagazineReader magazine={magazine} />
+      </section>
+    </>
+  );
+}

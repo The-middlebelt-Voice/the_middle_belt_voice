@@ -2,8 +2,13 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
-const tagSchema =
-  /^(?:articles|categories|article:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|category:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const uuidPattern =
+  "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+
+const tagSchema = new RegExp(
+  `^(?:articles|categories|magazines|article:${uuidPattern}|category:${uuidPattern}|magazine:${uuidPattern})$`,
+  "i",
+);
 
 function secretsMatch(provided: string, expected: string): boolean {
   const providedBuffer = Buffer.from(provided, "utf8");

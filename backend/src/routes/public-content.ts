@@ -10,13 +10,19 @@ import {
   listPublicArticles,
 } from "../content/article-service.js";
 import {
+  getPublicMagazineBySlug,
+  listPublicMagazines,
+} from "../content/magazine-service.js";
+import {
   serializePublicArticle,
   serializePublicCategory,
 } from "../content/serializers.js";
+import { serializePublicMagazine } from "../content/magazine-serializers.js";
 import {
   articleSlugParamsSchema,
   categorySlugParamsSchema,
 } from "../content/validation.js";
+import { magazineSlugParamsSchema } from "../content/magazine-validation.js";
 import { parseInput } from "../auth/validation.js";
 
 export function createPublicContentRouter(): Router {
@@ -63,6 +69,27 @@ export function createPublicContentRouter(): Router {
     response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     response.status(200).json({
       data: serializePublicCategory(category, articleCount),
+    });
+  });
+
+  // ── Magazines ────────────────────────────────────────────────────────────────
+
+  router.get("/magazines", async (_request, response) => {
+    const magazines = await listPublicMagazines();
+
+    response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    response.status(200).json({
+      data: magazines.map(serializePublicMagazine),
+    });
+  });
+
+  router.get("/magazines/:slug", async (request, response) => {
+    const params = parseInput(magazineSlugParamsSchema, request.params);
+    const magazine = await getPublicMagazineBySlug(params.slug);
+
+    response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    response.status(200).json({
+      data: serializePublicMagazine(magazine),
     });
   });
 

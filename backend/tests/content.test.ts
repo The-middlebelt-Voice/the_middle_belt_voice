@@ -722,5 +722,188 @@ describeContent("editorial content management", () => {
       where: { categoryId: category.id, status: "published" },
     });
     expect(categoryCount).toBe(0);
+
+  // ── Magazine tests ──────────────────────────────────────────────────────────
+
+  async function createMagazine(
+    overrides: Record<string, unknown> = {},
+  ) {
+    const suffix = randomUUID().slice(0, 8);
+    const response = await adminLogin.agent
+      .post("/api/admin/magazines")
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: `Magazine ${suffix}`,
+        slug: `magazine-${suffix}`,
+        description: "A test edition.",
+        ...overrides,
+      });
+
+    return response;
+  }
+
+  async function createMediaAsset(
+    overrides: Record<string, unknown> = {},
+  ) {
+    return MediaAssetModel.create({
+      storageProvider: "test",
+      objectKey: `test/${randomUUID()}.pdf`,
+      originalName: "edition.pdf",
+      mimeType: "application/pdf",
+      byteSize: "2048",
+      kind: "document",
+      visibility: "public",
+      uploadedById: administrator.id,
+      ...overrides,
+    });
+  }
+
+  it("protects magazine administration and enforces permissions", async () => {
+    await request(app).get("/api/admin/magazines").expect(401);
+    await request(app).get("/api/magazines").expect(404);
+
+    const moderatorMagazines = await moderatorLogin.agent.get(
+      "/api/admin/magazines",
+    );
+    expect(moderatorMagazines.status).toBe(403);
+    expect(moderatorMagazines.body.error.code).toBe("FORBIDDEN");
+
+    const editorMagazines = await editorLogin.agent.get(
+      "/api/admin/magazines",
+    );
+    expect(editorMagazines.status).toBe(200);
+  });
+
+  it("creates, updates, publishes, and archives magazines", async () => {
+    const created = await createMagazine();
+    expect(created.status).toBe(201);
+    expect(created.body.data.status).toBe("draft");
+    expect(created.body.data.title).toBeTruthy();
+    expect(created.body.data.slug).toBeTruthy();
+
+    // Duplicate slug
+    const duplicate = await createMagazine({
+      slug: created.body.data.slug,
+    });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("MAGAZINE_SLUG_EXISTS");
+
+    // Update
+    const updated = await adminLogin.agent
+      .patch(`/api/admin/magazines/${created.body.data.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({
+        title: "Updated Magazine Title",
+        editionNumber: "Issue 1",
+        downloadEnabled: true,
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.title).toBe("Updated Magazine Title");
+    expect(updated.body.data.editionNumber).toBe("Issue 1");
+    expect(updated.body.data.downloadEnabled).toBe(true);
+
+    // Cannot publish without a file
+    const noFile = await adminLogin.agent
+      .post(`/api/admin/magazines/${created.body.data.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(noFile.status).toBe(409);
+    expect(noFile.body.error.code).toBe("MAGAZINE_NOT_READY");
+
+    // Create a media asset and attach it
+    const media = await createMediaAsset();
+
+    const withFile = await adminLogin.agent
+      .patch(`/api/admin/magazines/${created.body.data.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({ fileMediaId: media.id });
+    expect(withFile.status).toBe(200);
+
+    // Publish
+    revalidationCalls.length = 0;
+    const published = await adminLogin.agent
+      .post(`/api/admin/magazines/${created.body.data.id}/publish`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(published.status).toBe(200);
+    expect(published.body.data.status).toBe("published");
+    expect(published.body.data.publishedAt).toBeTruthy();
+    expect(
+      revalidationCalls.some((tags) => tags.includes("magazines")),
+    ).toBe(true);
+
+    // Should appear in public list
+    const publicList = await request(app).get("/api/magazines");
+    expect(publicList.status).toBe(200);
+    expect(
+      publicList.body.data.some(
+        (item: { id: string }) => item.id === created.body.data.id,
+      ),
+    ).toBe(true);
+
+    // Should appear at public slug
+    const publicMag = await request(app).get(
+      `/api/magazines/${created.body.data.slug}`,
+    );
+    expect(publicMag.status).toBe(200);
+    expect(publicMag.body.data.id).toBe(created.body.data.id);
+    expect(publicMag.body.data).not.toHaveProperty("status");
+    expect(publicMag.body.data).not.toHaveProperty("createdBy");
+
+    // Archive
+    const archived = await adminLogin.agent
+      .post(`/api/admin/magazines/${created.body.data.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(archived.status).toBe(200);
+    expect(archived.body.data.status).toBe("archived");
+
+    // Should no longer appear in public list
+    const publicListAfter = await request(app).get("/api/magazines");
+    expect(
+      publicListAfter.body.data.some(
+        (item: { id: string }) => item.id === created.body.data.id,
+      ),
+    ).toBe(false);
+
+    // Should 404 at public slug
+    await request(app)
+      .get(`/api/magazines/${created.body.data.slug}`)
+      .expect(404);
+
+    // Cannot edit archived magazine
+    const editArchived = await adminLogin.agent
+      .patch(`/api/admin/magazines/${created.body.data.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf)
+      .send({ title: "Cannot edit" });
+    expect(editArchived.status).toBe(409);
+    expect(editArchived.body.error.code).toBe("MAGAZINE_ARCHIVED");
+
+    // Restore
+    const restored = await adminLogin.agent
+      .post(`/api/admin/magazines/${created.body.data.id}/restore`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(restored.status).toBe(200);
+    expect(restored.body.data.status).toBe("draft");
+  });
+
+  it("keeps draft and archived magazines out of public APIs", async () => {
+    const draft = await createMagazine();
+    expect(draft.body.data.status).toBe("draft");
+
+    const archived = await createMagazine();
+    const archiveResponse = await adminLogin.agent
+      .post(`/api/admin/magazines/${archived.body.data.id}/archive`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(archiveResponse.status).toBe(200);
+
+    for (const magazine of [draft.body.data, archived.body.data]) {
+      await request(app).get(`/api/magazines/${magazine.slug}`).expect(404);
+    }
+
+    const publicList = await request(app).get("/api/magazines");
+    const publicIds = new Set(
+      publicList.body.data.map((item: { id: string }) => item.id),
+    );
+    expect(publicIds.has(draft.body.data.id)).toBe(false);
+    expect(publicIds.has(archived.body.data.id)).toBe(false);
+  });
   });
 });

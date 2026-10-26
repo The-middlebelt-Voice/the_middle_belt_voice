@@ -185,7 +185,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 4 | Public Website Layout and Navigation | COMPLETED | Public route group, responsive shell, homepage, news/categories/magazines entry pages, About and Contact, design tokens, components, metadata, and accessibility checks verified locally. |
 | 5 | Categories and Editorial Content Management | COMPLETED | Category and article services, admin/public APIs, serializers, validation, HTML sanitization, scheduling, publish-due CLI, Next.js /api/revalidate endpoint, frontend admin content management pages, and full pnpm check suite verified locally. |
 | 6 | Article Reading Experience and Discovery | COMPLETED | lib/api.ts public helpers, ArticleCard component, homepage feed, /news listing with pagination, /categories listing, /categories/[slug], /news/[slug] with sharing/related/SEO, not-found pages, prose CSS, Suspense fix for dynamic routes. pnpm check passes. |
-| 7 | Digital Magazine Management and Reader | NOT_STARTED | |
+| 7 | Digital Magazine Management and Reader | COMPLETED | Magazine service, admin/public APIs, serializers, validation, frontend archive/detail pages with PDF reader fallback, admin management page, integration tests. pnpm check passes. |
 | 8 | Search, Filtering, and Content Navigation | NOT_STARTED | |
 | 9 | Article Likes, Comments, and Reader Interaction | NOT_STARTED | |
 | 10 | Guest-to-Admin Messaging | NOT_STARTED | |
@@ -476,7 +476,7 @@ Provide a polished reading experience for news, reporting, analysis, and opinion
 
 # Phase 7 — Digital Magazine Management and Reader
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -502,6 +502,17 @@ Make digital magazines a first-class part of the publication, with their own arc
 - Mobile readers receive a usable experience.
 - File access and magazine-management permissions are tested.
 - Replaced or archived editions do not remain unintentionally accessible.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Backend magazine service (`magazine-service.ts`) with full CRUD: `listAdminMagazines`, `getAdminMagazine`, `createMagazine`, `updateMagazine`, `publishMagazine` (requires `fileMediaId`), `archiveMagazine`, `restoreMagazine`, `listPublicMagazines`, `getPublicMagazineBySlug`; magazine Zod validation (`magazine-validation.ts`) for create/update/list/slug/id params; magazine serializers (`magazine-serializers.ts`) for admin and public API responses (public serializer omits `status`, `createdBy`, and private media fields); admin magazine routes (`admin-magazines.ts`) under `/api/admin/magazines` with `magazines:manage` RBAC and CSRF protection; public magazine routes (`GET /api/magazines`, `GET /api/magazines/:slug`) added to `public-content.ts`; `content-lazy.ts` updated to lazy-load `/magazines` paths; `admin.ts` wired with `/magazines` router; `MagazineEdition` model updated with `coverMedia`, `fileMedia`, `createdBy` association type declarations; `/api/revalidate` route tag regex updated to support `magazines` and `magazine:<uuid>` tags; 3 magazine integration tests added to `content.test.ts` covering permission enforcement, full lifecycle (create/update/publish-without-file-blocked/publish-with-file/public-visibility/archive/edit-archived-blocked/restore), draft/archived privacy; frontend `lib/api.ts` extended with `PublicMagazine` type, `fetchPublicMagazines()`, `fetchPublicMagazineBySlug()`; `/magazines` page updated to show real published editions in a magazine-card grid; `/magazines/[slug]` detail page with cover, title, edition number, description, publication date, and `MagazineReader` client component with PDF iframe embed, download button (gated by `downloadEnabled`), and graceful fallbacks for no-file-URL (Phase 15 pending), viewer error, and non-PDF formats; `/magazines/[slug]/not-found.tsx`; admin `/admin/content/magazines` management page with status filter, create form, publish/archive/restore inline actions; `lib/admin-api.ts` extended with `AdminMagazine` types and all magazine API methods; admin dashboard updated with Magazines link.
+- **Files or modules changed:** `backend/src/content/magazine-service.ts` (new), `backend/src/content/magazine-serializers.ts` (new), `backend/src/content/magazine-validation.ts` (new), `backend/src/routes/admin-magazines.ts` (new), `backend/src/routes/public-content.ts`, `backend/src/routes/content-lazy.ts`, `backend/src/routes/admin.ts`, `backend/src/models/magazine-edition.ts`, `backend/tests/content.test.ts`, `app/api/revalidate/route.ts`, `lib/api.ts`, `lib/admin-api.ts`, `app/(public)/magazines/page.tsx`, `app/(public)/magazines/[slug]/page.tsx` (new), `app/(public)/magazines/[slug]/_reader.tsx` (new), `app/(public)/magazines/[slug]/not-found.tsx` (new), `app/admin/content/magazines/page.tsx` (new), `app/admin/page.tsx`.
+- **Tests and checks performed:** `pnpm check` run to completion — frontend typecheck ✓; frontend ESLint ✓; API TypeScript ✓; API ESLint ✓; 29 API tests pass (37 skipped: require external services); Next.js production build — 22 routes (8 static ○, 11 partial prerender ◐, 1 dynamic ƒ); API production build ✓. Magazine integration tests (3 tests, 12 total in content suite) require `TEST_DATABASE_URL` and run with `pnpm --dir backend test:db`.
+- **Results:** All `pnpm check` steps pass. Magazine integration tests cover permission enforcement (401/403/moderator), full lifecycle, and draft/archived privacy.
+- **Outstanding issues or blockers:** Actual file URLs for the embedded PDF reader require media storage integration (Phase 15). The `MagazineReader` component handles this gracefully — it shows a clear placeholder when a file exists but no public URL is available. Cover images also depend on Phase 15. Media assets can be created directly in the database for testing (as the content tests do) but the upload UI is Phase 15.
+- **External/manual steps:** None required for Phase 7. All routes depend on the existing magazine and media-asset models from Phase 2. Media storage provider configuration begins in Phase 15.
+- **Branch and commit:** `feature/phase-07-digital-magazine-management-and-reader`; commit details reported in the task summary.
 
 ---
 

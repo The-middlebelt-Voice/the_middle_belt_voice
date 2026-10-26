@@ -6,6 +6,8 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
+import type { MediaAsset } from "./media-asset.js";
 
 export type MagazineStatus = "draft" | "published" | "archived";
 
@@ -27,6 +29,9 @@ export class MagazineEdition extends Model<
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
   declare deletedAt: CreationOptional<Date | null>;
+  declare coverMedia?: MediaAsset | null;
+  declare fileMedia?: MediaAsset | null;
+  declare createdBy?: AdminUser | null;
 }
 
 MagazineEdition.init(

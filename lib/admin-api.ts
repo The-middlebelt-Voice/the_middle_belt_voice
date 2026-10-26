@@ -171,6 +171,62 @@ export interface UpdateArticleInput {
   canonicalUrl?: string | null;
 }
 
+// ─── Magazine types ────────────────────────────────────────────────────────────
+
+export type MagazineStatus = "draft" | "published" | "archived";
+
+export interface AdminMagazineMedia {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  kind: string;
+  visibility: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface AdminMagazine {
+  id: string;
+  title: string;
+  slug: string;
+  editionNumber: string | null;
+  description: string | null;
+  status: MagazineStatus;
+  coverMedia: AdminMagazineMedia | null;
+  fileMedia: AdminMagazineMedia | null;
+  downloadEnabled: boolean;
+  publishedAt: string | null;
+  createdBy: { id: string; displayName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminMagazineListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CreateMagazineInput {
+  title: string;
+  slug?: string;
+  editionNumber?: string | null;
+  description?: string | null;
+  coverMediaId?: string | null;
+  fileMediaId?: string | null;
+  downloadEnabled?: boolean;
+}
+
+export interface UpdateMagazineInput {
+  title?: string;
+  slug?: string;
+  editionNumber?: string | null;
+  description?: string | null;
+  coverMediaId?: string | null;
+  fileMediaId?: string | null;
+  downloadEnabled?: boolean;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -488,6 +544,76 @@ export const adminApi = {
   archiveArticle(id: string, csrfToken: string): Promise<AdminArticle> {
     return request<AdminArticle>(
       `/admin/articles/${id}/archive`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  // ── Magazines ───────────────────────────────────────────────────────────────
+
+  listMagazines(params?: {
+    status?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminMagazine[]; meta: AdminMagazineListMeta }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminMagazine>(
+      `/admin/magazines${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getMagazine(id: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(`/admin/magazines/${id}`);
+  },
+
+  createMagazine(
+    input: CreateMagazineInput,
+    csrfToken: string,
+  ): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      "/admin/magazines",
+      { method: "POST", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  updateMagazine(
+    id: string,
+    input: UpdateMagazineInput,
+    csrfToken: string,
+  ): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  publishMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/publish`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  archiveMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/archive`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  restoreMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/restore`,
       { method: "POST" },
       csrfToken,
     );

@@ -10,9 +10,27 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 6 — Article Reading Experience and Discovery.**
+**Phase 7 — Digital Magazine Management and Reader.**
 
-Phases 1–5 established the full backend and editorial management foundation. Phase 6 delivers the public reading experience:
+Phases 1–6 established the full backend, editorial management, and public
+reading experience. Phase 7 makes digital magazines a first-class part of the
+publication:
+
+- Magazine archive page listing published editions with cover, issue number,
+  description, and publication date.
+- Individual magazine edition detail pages with an embedded PDF reader,
+  download option, and graceful fallback for unsupported devices.
+- Magazine CRUD with full lifecycle: draft → published → archived, with
+  restore.
+- Publish requires an attached file; archived editions are hidden from public
+  APIs.
+- Admin magazine management at `/admin/content/magazines` with status
+  filtering and inline publish/archive/restore actions.
+- Public APIs (`/api/magazines`, `/api/magazines/:slug`) exposing only
+  published editions; drafts and archived editions return 404.
+- Audit records for all magazine actions.
+- On-demand cache revalidation after publication changes.
+- Magazine integration tests covering permissions, lifecycle, and visibility.
 
 - Category creation, editing, reordering, archiving, and restoring.
 - Article creation and editing with title, slug, excerpt, HTML body, byline,
@@ -296,6 +314,7 @@ Public routes live under `app/(public)/` and share the site frame in
 | `/categories` | Public topic/category index with article counts |
 | `/categories/[slug]` | Category landing with article listing |
 | `/magazines` | Digital magazine edition index |
+| `/magazines/[slug]` | Individual magazine edition detail and reader |
 | `/about` | Publication purpose, coverage, and editorial approach |
 | `/contact` | Approved public contact channel and messaging status |
 
@@ -535,5 +554,5 @@ are not yet part of the default validation suite.
 
 ## Next phase
 
-Phase 7 introduces digital magazine management and the reader experience.
+Phase 8 introduces search, filtering, and content navigation.
 Do not add future-phase business features without explicit approval.
