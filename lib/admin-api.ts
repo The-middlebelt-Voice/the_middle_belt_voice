@@ -18,8 +18,224 @@ export interface AdminSessionData {
   csrfToken: string;
 }
 
+// ─── Category types ──────────────────────────────────────────────────────────
+
+export interface AdminCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  slug?: string;
+  description?: string | null;
+  sortOrder?: number;
+}
+
+export interface UpdateCategoryInput {
+  name?: string;
+  slug?: string;
+  description?: string | null;
+  sortOrder?: number;
+}
+
+export interface ReorderCategoryItem {
+  id: string;
+  sortOrder: number;
+}
+
+// ─── Article types ────────────────────────────────────────────────────────────
+
+export type ArticleStatus =
+  | "draft"
+  | "review"
+  | "scheduled"
+  | "published"
+  | "archived";
+
+export type ArticleFormat =
+  | "news"
+  | "feature"
+  | "opinion"
+  | "analysis"
+  | "interview"
+  | "sponsored";
+
+export interface ArticleTag {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface ArticleMedia {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  kind: string;
+  visibility: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface ArticleCategory {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+}
+
+export interface ArticleAuthor {
+  id: string;
+  displayName: string;
+}
+
+export interface SourceReference {
+  title: string;
+  url: string | null;
+  publisher: string | null;
+}
+
+export interface AdminArticle {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  body: string;
+  status: ArticleStatus;
+  format: ArticleFormat;
+  category: ArticleCategory | null;
+  author: ArticleAuthor | null;
+  byline: string | null;
+  tags: ArticleTag[];
+  featuredMedia: ArticleMedia | null;
+  editorialNotes: string | null;
+  sourceReferences: SourceReference[];
+  seoTitle: string | null;
+  seoDescription: string | null;
+  canonicalUrl: string | null;
+  publishedAt: string | null;
+  scheduledFor: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminArticleListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminArticleList {
+  items: AdminArticle[];
+  meta: AdminArticleListMeta;
+}
+
+export interface CreateArticleInput {
+  title: string;
+  slug?: string;
+  excerpt?: string | null;
+  body: string;
+  format: ArticleFormat;
+  categoryId: string;
+  byline?: string | null;
+  tags?: string[];
+  featuredMediaId?: string | null;
+  editorialNotes?: string | null;
+  sourceReferences?: SourceReference[];
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  canonicalUrl?: string | null;
+}
+
+export interface UpdateArticleInput {
+  title?: string;
+  slug?: string;
+  excerpt?: string | null;
+  body?: string;
+  format?: ArticleFormat;
+  categoryId?: string;
+  byline?: string | null;
+  tags?: string[];
+  featuredMediaId?: string | null;
+  editorialNotes?: string | null;
+  sourceReferences?: SourceReference[];
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  canonicalUrl?: string | null;
+}
+
+// ─── Magazine types ────────────────────────────────────────────────────────────
+
+export type MagazineStatus = "draft" | "published" | "archived";
+
+export interface AdminMagazineMedia {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  kind: string;
+  visibility: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface AdminMagazine {
+  id: string;
+  title: string;
+  slug: string;
+  editionNumber: string | null;
+  description: string | null;
+  status: MagazineStatus;
+  coverMedia: AdminMagazineMedia | null;
+  fileMedia: AdminMagazineMedia | null;
+  downloadEnabled: boolean;
+  publishedAt: string | null;
+  createdBy: { id: string; displayName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminMagazineListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CreateMagazineInput {
+  title: string;
+  slug?: string;
+  editionNumber?: string | null;
+  description?: string | null;
+  coverMediaId?: string | null;
+  fileMediaId?: string | null;
+  downloadEnabled?: boolean;
+}
+
+export interface UpdateMagazineInput {
+  title?: string;
+  slug?: string;
+  editionNumber?: string | null;
+  description?: string | null;
+  coverMediaId?: string | null;
+  fileMediaId?: string | null;
+  downloadEnabled?: boolean;
+}
+
+// ─── Internal helpers ─────────────────────────────────────────────────────────
+
 interface ApiEnvelope<T> {
   data: T;
+}
+
+interface ApiListEnvelope<T> {
+  data: T[];
+  meta: AdminArticleListMeta;
 }
 
 interface ApiErrorBody {
@@ -106,7 +322,43 @@ async function request<T>(
   return (body as ApiEnvelope<T>).data;
 }
 
+async function requestList<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T[]; meta: AdminArticleListMeta }> {
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  let body: unknown;
+
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok) {
+    const errorBody = body as ApiErrorBody | null;
+    throw new AdminApiError(
+      response.status,
+      errorBody?.error?.code ?? "REQUEST_FAILED",
+      errorBody?.error?.message ?? "The request could not be completed.",
+    );
+  }
+
+  return body as ApiListEnvelope<T>;
+}
+
 export const adminApi = {
+  // ── Authentication ──────────────────────────────────────────────────────────
+
   login(email: string, password: string): Promise<AdminSessionData> {
     return request<AdminSessionData>("/admin/auth/login", {
       method: "POST",
@@ -142,5 +394,228 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ token, password }),
     });
+  },
+
+  // ── Categories ──────────────────────────────────────────────────────────────
+
+  listCategories(): Promise<AdminCategory[]> {
+    return request<AdminCategory[]>("/admin/categories");
+  },
+
+  getCategory(id: string): Promise<AdminCategory> {
+    return request<AdminCategory>(`/admin/categories/${id}`);
+  },
+
+  createCategory(
+    input: CreateCategoryInput,
+    csrfToken: string,
+  ): Promise<AdminCategory> {
+    return request<AdminCategory>(
+      "/admin/categories",
+      { method: "POST", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  updateCategory(
+    id: string,
+    input: UpdateCategoryInput,
+    csrfToken: string,
+  ): Promise<AdminCategory> {
+    return request<AdminCategory>(
+      `/admin/categories/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  reorderCategories(
+    items: ReorderCategoryItem[],
+    csrfToken: string,
+  ): Promise<AdminCategory[]> {
+    return request<AdminCategory[]>(
+      "/admin/categories/reorder",
+      { method: "PATCH", body: JSON.stringify({ items }) },
+      csrfToken,
+    );
+  },
+
+  archiveCategory(id: string, csrfToken: string): Promise<AdminCategory> {
+    return request<AdminCategory>(
+      `/admin/categories/${id}/archive`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  restoreCategory(id: string, csrfToken: string): Promise<AdminCategory> {
+    return request<AdminCategory>(
+      `/admin/categories/${id}/restore`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  // ── Articles ────────────────────────────────────────────────────────────────
+
+  listArticles(params?: {
+    status?: ArticleStatus;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminArticle[]; meta: AdminArticleListMeta }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminArticle>(
+      `/admin/articles${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getArticle(id: string): Promise<AdminArticle> {
+    return request<AdminArticle>(`/admin/articles/${id}`);
+  },
+
+  createArticle(
+    input: CreateArticleInput,
+    csrfToken: string,
+  ): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      "/admin/articles",
+      { method: "POST", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  updateArticle(
+    id: string,
+    input: UpdateArticleInput,
+    csrfToken: string,
+  ): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  submitArticleForReview(
+    id: string,
+    csrfToken: string,
+  ): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}/submit-review`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  scheduleArticle(
+    id: string,
+    scheduledFor: string,
+    csrfToken: string,
+  ): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}/schedule`,
+      { method: "POST", body: JSON.stringify({ scheduledFor }) },
+      csrfToken,
+    );
+  },
+
+  publishArticle(id: string, csrfToken: string): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}/publish`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  unpublishArticle(id: string, csrfToken: string): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}/unpublish`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  archiveArticle(id: string, csrfToken: string): Promise<AdminArticle> {
+    return request<AdminArticle>(
+      `/admin/articles/${id}/archive`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  // ── Magazines ───────────────────────────────────────────────────────────────
+
+  listMagazines(params?: {
+    status?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminMagazine[]; meta: AdminMagazineListMeta }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminMagazine>(
+      `/admin/magazines${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getMagazine(id: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(`/admin/magazines/${id}`);
+  },
+
+  createMagazine(
+    input: CreateMagazineInput,
+    csrfToken: string,
+  ): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      "/admin/magazines",
+      { method: "POST", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  updateMagazine(
+    id: string,
+    input: UpdateMagazineInput,
+    csrfToken: string,
+  ): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  publishMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/publish`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  archiveMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/archive`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  restoreMagazine(id: string, csrfToken: string): Promise<AdminMagazine> {
+    return request<AdminMagazine>(
+      `/admin/magazines/${id}/restore`,
+      { method: "POST" },
+      csrfToken,
+    );
   },
 };

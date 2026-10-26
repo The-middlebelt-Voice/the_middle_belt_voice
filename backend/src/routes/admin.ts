@@ -1,12 +1,16 @@
 import "../models/index.js";
 import { Router } from "express";
+import type { ContentRouterOptions } from "../content/router-options.js";
+import { createAdminArticlesRouter } from "./admin-articles.js";
 import { createAdminAuditRouter } from "./admin-audit.js";
+import { createAdminCategoriesRouter } from "./admin-categories.js";
+import { createAdminMagazinesRouter } from "./admin-magazines.js";
 import {
   createAdminAuthRouter,
   type AdminAuthRouterOptions,
 } from "./admin-auth.js";
 
-export type AdminRouterOptions = AdminAuthRouterOptions;
+export type AdminRouterOptions = AdminAuthRouterOptions & ContentRouterOptions;
 
 export function createAdminRouter(
   options: AdminRouterOptions = {},
@@ -15,6 +19,9 @@ export function createAdminRouter(
 
   router.use("/auth", createAdminAuthRouter(options));
   router.use("/audit-logs", createAdminAuditRouter());
+  router.use("/categories", createAdminCategoriesRouter(options));
+  router.use("/articles", createAdminArticlesRouter(options));
+  router.use("/magazines", createAdminMagazinesRouter(options));
 
   return router;
 }

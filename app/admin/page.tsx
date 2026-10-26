@@ -131,8 +131,7 @@ export default function AdminHomePage() {
           .
         </p>
         <p className="mt-2 text-sm text-stone-500">
-          Editorial dashboards and content tools are introduced in later
-          phases.
+          Manage editorial content using the tools below.
         </p>
 
         {error ? (
@@ -145,11 +144,29 @@ export default function AdminHomePage() {
         ) : null}
 
         <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            href="/admin/content/articles"
+            className="inline-flex items-center justify-center rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Articles
+          </Link>
+          <Link
+            href="/admin/content/categories"
+            className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Categories
+          </Link>
+          <Link
+            href="/admin/content/magazines"
+            className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Magazines
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
             disabled={isSigningOut}
-            className="inline-flex items-center justify-center rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+            className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-400 disabled:text-white"
           >
             {isSigningOut ? "Signing out…" : "Sign out"}
           </button>

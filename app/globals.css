@@ -1,1 +1,201 @@
 @import "tailwindcss";
+
+@theme {
+  --color-midnight: #142b45;
+  --color-midnight-deep: #0a1b2c;
+  --color-midnight-soft: #23415f;
+  --color-gold: #b88a35;
+  --color-gold-ink: #8a641f;
+  --color-gold-soft: #e8d6ae;
+  --color-mist: #f3f5f7;
+  --color-charcoal: #252b33;
+  --color-slate-muted: #5b6672;
+  --color-line: #e1e6ec;
+  --color-breaking: #b42318;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
+    Palatino, Georgia, "Times New Roman", serif;
+
+  --shadow-card: 0 1px 2px rgb(20 43 69 / 0.04),
+    0 10px 30px rgb(20 43 69 / 0.06);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-gold-soft);
+    color: var(--color-midnight-deep);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Article body typography ────────────────────────────────────────────────── */
+.prose-article {
+  color: var(--color-charcoal);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  max-width: 68ch;
+}
+
+.prose-article > * + * {
+  margin-top: 1.25em;
+}
+
+.prose-article h2 {
+  font-family: var(--font-editorial);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-midnight);
+  margin-top: 2em;
+  margin-bottom: 0.5em;
+}
+
+.prose-article h3 {
+  font-family: var(--font-editorial);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-midnight);
+  margin-top: 1.75em;
+  margin-bottom: 0.5em;
+}
+
+.prose-article h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-midnight);
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.prose-article p {
+  margin-top: 1.25em;
+}
+
+.prose-article a {
+  color: var(--color-midnight);
+  text-decoration: underline;
+  text-decoration-color: var(--color-gold);
+  text-underline-offset: 3px;
+}
+
+.prose-article a:hover {
+  text-decoration-color: var(--color-midnight);
+}
+
+.prose-article strong,
+.prose-article b {
+  font-weight: 600;
+  color: var(--color-midnight);
+}
+
+.prose-article em,
+.prose-article i {
+  font-style: italic;
+}
+
+.prose-article blockquote {
+  border-left: 3px solid var(--color-gold);
+  padding-left: 1.25rem;
+  margin-left: 0;
+  color: var(--color-slate-muted);
+  font-style: italic;
+}
+
+.prose-article ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+}
+
+.prose-article ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+}
+
+.prose-article li + li {
+  margin-top: 0.35em;
+}
+
+.prose-article hr {
+  border: none;
+  border-top: 1px solid var(--color-line);
+  margin: 2em 0;
+}
+
+.prose-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.prose-article figure {
+  margin: 1.5em 0;
+}
+
+.prose-article figcaption {
+  margin-top: 0.5em;
+  font-size: 0.8125rem;
+  color: var(--color-slate-muted);
+  text-align: center;
+}
+
+.prose-article code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--color-mist);
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+}
+
+.prose-article pre {
+  background: var(--color-midnight);
+  color: #f3f5f7;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+
+.prose-article pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.prose-article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375em;
+  overflow-x: auto;
+  display: block;
+}
+
+.prose-article th,
+.prose-article td {
+  border: 1px solid var(--color-line);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.prose-article th {
+  background: var(--color-mist);
+  font-weight: 600;
+  color: var(--color-midnight);
+}

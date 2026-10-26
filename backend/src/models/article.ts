@@ -6,6 +6,10 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
+import type { Category } from "./category.js";
+import type { MediaAsset } from "./media-asset.js";
+import type { Tag } from "./tag.js";
 
 export type ArticleStatus =
   | "draft"
@@ -48,6 +52,10 @@ export class Article extends Model<
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
   declare deletedAt: CreationOptional<Date | null>;
+  declare category?: Category;
+  declare author?: AdminUser | null;
+  declare featuredMedia?: MediaAsset | null;
+  declare tags?: Tag[];
 }
 
 Article.init(

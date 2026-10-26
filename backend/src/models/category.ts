@@ -16,6 +16,7 @@ export class Category extends Model<
   declare slug: string;
   declare description: CreationOptional<string | null>;
   declare isActive: CreationOptional<boolean>;
+  declare sortOrder: CreationOptional<number>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
 }
@@ -45,6 +46,11 @@ Category.init(
       allowNull: false,
       defaultValue: true,
     },
+    sortOrder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,
@@ -60,5 +66,11 @@ Category.init(
     modelName: "Category",
     underscored: true,
     timestamps: true,
+    indexes: [
+      {
+        name: "idx_categories_active_sort_order",
+        fields: ["is_active", "sort_order", "name"],
+      },
+    ],
   },
 );
