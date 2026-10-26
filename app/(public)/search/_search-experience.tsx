@@ -606,17 +606,17 @@ function SearchFailure({
   );
 }
 
-export async function SearchExperience({
-  searchParams,
-}: {
-  searchParams: Promise<RawSearchParams>;
-}) {
-  const state = normalizeSearchState(await searchParams);
-  const [categories, tags] = await Promise.all([
-    fetchPublicCategories().catch(() => []),
-    fetchPublicTags().catch(() => []),
-  ]);
+type SearchOutcome =
+  | {
+      mode: "all";
+      articleResult: PublicArticleListResult;
+      magazineResult: PublicMagazineListResult;
+    }
+  | { mode: "articles"; articleResult: PublicArticleListResult }
+  | { mode: "magazines"; magazineResult: PublicMagazineListResult }
+  | { mode: "error"; error: unknown };
 
+async function loadSearchOutcome(state: SearchState): Promise<SearchOutcome> {
   try {
     if (state.type === "all") {
       const [articleResult, magazineResult] = await Promise.all([
@@ -637,24 +637,7 @@ export async function SearchExperience({
         }),
       ]);
 
-      return (
-        <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <SearchForm state={state} categories={categories} tags={tags} />
-          <div className="mt-10">
-            <ResultHeading
-              state={state}
-              storyCount={articleResult.meta.total}
-              magazineCount={magazineResult.meta.total}
-              showBoth
-            />
-            <CombinedResults
-              state={state}
-              articleResult={articleResult}
-              magazineResult={magazineResult}
-            />
-          </div>
-        </section>
-      );
+      return { mode: "all", articleResult, magazineResult };
     }
 
     if (state.type === "articles") {
@@ -668,20 +651,7 @@ export async function SearchExperience({
         limit: PAGE_SIZE,
       });
 
-      return (
-        <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <SearchForm state={state} categories={categories} tags={tags} />
-          <div className="mt-10">
-            <ResultHeading
-              state={state}
-              storyCount={articleResult.meta.total}
-              magazineCount={0}
-              showBoth={false}
-            />
-            <ArticleResults state={state} result={articleResult} />
-          </div>
-        </section>
-      );
+      return { mode: "articles", articleResult };
     }
 
     const magazineResult = await fetchMagazineList({
@@ -691,30 +661,77 @@ export async function SearchExperience({
       limit: PAGE_SIZE,
     });
 
-    return (
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <SearchForm state={state} categories={categories} tags={tags} />
-        <div className="mt-10">
-          <ResultHeading
-            state={state}
-            storyCount={0}
-            magazineCount={magazineResult.meta.total}
-            showBoth={false}
-          />
-          <MagazineResults state={state} result={magazineResult} />
-        </div>
-      </section>
-    );
+    return { mode: "magazines", magazineResult };
   } catch (error) {
+    return { mode: "error", error };
+  }
+}
+
+export async function SearchExperience({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const state = normalizeSearchState(await searchParams);
+  const [categories, tags] = await Promise.all([
+    fetchPublicCategories().catch(() => []),
+    fetchPublicTags().catch(() => []),
+  ]);
+  const outcome = await loadSearchOutcome(state);
+
+  if (outcome.mode === "error") {
     return (
       <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <SearchFailure
           state={state}
           categories={categories}
           tags={tags}
-          error={error}
+          error={outcome.error}
         />
       </section>
     );
   }
+
+  return (
+    <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <SearchForm state={state} categories={categories} tags={tags} />
+      <div className="mt-10">
+        {outcome.mode === "all" ? (
+          <>
+            <ResultHeading
+              state={state}
+              storyCount={outcome.articleResult.meta.total}
+              magazineCount={outcome.magazineResult.meta.total}
+              showBoth
+            />
+            <CombinedResults
+              state={state}
+              articleResult={outcome.articleResult}
+              magazineResult={outcome.magazineResult}
+            />
+          </>
+        ) : outcome.mode === "articles" ? (
+          <>
+            <ResultHeading
+              state={state}
+              storyCount={outcome.articleResult.meta.total}
+              magazineCount={0}
+              showBoth={false}
+            />
+            <ArticleResults state={state} result={outcome.articleResult} />
+          </>
+        ) : (
+          <>
+            <ResultHeading
+              state={state}
+              storyCount={0}
+              magazineCount={outcome.magazineResult.meta.total}
+              showBoth={false}
+            />
+            <MagazineResults state={state} result={outcome.magazineResult} />
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
