@@ -5,7 +5,7 @@ export function Skeleton({ className, ...props }: ComponentProps<"div">) {
     <div
       aria-hidden="true"
       className={[
-        "rounded-md bg-line motion-safe:animate-pulse",
+        "rounded-md skeleton-shimmer",
         className,
       ]
         .filter(Boolean)

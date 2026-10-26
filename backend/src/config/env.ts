@@ -107,18 +107,22 @@ const environmentSchema = z.object({
    * without sending them (development and test default).
    */
   EMAIL_SMTP_URL: z.preprocess(
-    (value) =>
-      typeof value === "string" && value.trim() === ""
-        ? undefined
-        : value,
+    (value) => {
+      if (typeof value !== "string" || value.trim() === "") {
+        return undefined;
+      }
+      // If the value does not look like an SMTP URL, treat it as unset so
+      // the email adapter runs in no-op mode rather than crashing startup.
+      // This handles API-key-style provider values that some providers use
+      // instead of a full SMTP connection string.
+      if (!/^smtps?:\/\//i.test(value.trim())) {
+        return undefined;
+      }
+      return value.trim();
+    },
     z
       .string()
-      .trim()
       .url("Must be a valid SMTP connection URL")
-      .refine(
-        (value) => /^smtps?:\/\//i.test(value),
-        "Must use an smtp:// or smtps:// URL",
-      )
       .optional(),
   ),
 

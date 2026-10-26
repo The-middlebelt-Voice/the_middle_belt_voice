@@ -1,39 +1,82 @@
 @import "tailwindcss";
 
 @theme {
-  --color-midnight: #142b45;
-  --color-midnight-deep: #0a1b2c;
-  --color-midnight-soft: #23415f;
+  /* ── Brand palette ─────────────────────────────────────────────────── */
+  --color-midnight: #14243a;
+  --color-midnight-deep: #0c1a2c;
+  --color-midnight-soft: #1e3655;
+  --color-midnight-muted: #203a59;
+
   --color-gold: #b88a35;
   --color-gold-ink: #8a641f;
   --color-gold-soft: #e8d6ae;
-  --color-mist: #f3f5f7;
-  --color-charcoal: #252b33;
-  --color-slate-muted: #5b6672;
-  --color-line: #e1e6ec;
-  --color-breaking: #b42318;
+  --color-gold-light: #f5edd8;
 
+  --color-accent: #c84536;
+  --color-accent-dark: #a3301e;
+  --color-accent-soft: #fce8e5;
+
+  --color-mist: #f3f5f7;
+  --color-mist-dark: #e8ecf0;
+  --color-charcoal: #1e2530;
+  --color-slate-muted: #5b6672;
+  --color-slate-light: #8496a8;
+  --color-line: #dde2e9;
+  --color-line-dark: #c9d0d9;
+
+  --color-success: #247a4b;
+  --color-success-soft: #d1fae5;
+  --color-warning: #a86512;
+  --color-warning-soft: #fef3c7;
+  --color-error: #b42318;
+  --color-error-soft: #fee2e2;
+
+  /* ── Typography ────────────────────────────────────────────────────── */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
     Palatino, Georgia, "Times New Roman", serif;
 
-  --shadow-card: 0 1px 2px rgb(20 43 69 / 0.04),
-    0 10px 30px rgb(20 43 69 / 0.06);
+  /* ── Shadows ───────────────────────────────────────────────────────── */
+  --shadow-card: 0 1px 3px rgb(20 36 58 / 0.05),
+    0 4px 16px rgb(20 36 58 / 0.07);
+  --shadow-card-hover: 0 2px 6px rgb(20 36 58 / 0.08),
+    0 12px 32px rgb(20 36 58 / 0.12);
+  --shadow-header: 0 1px 0 rgb(20 36 58 / 0.08);
+
+  /* ── Motion tokens ─────────────────────────────────────────────────── */
+  --motion-fast: 150ms;
+  --motion-normal: 220ms;
+  --motion-slow: 320ms;
+  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
+/* ── Base resets ──────────────────────────────────────────────────────────── */
 @layer base {
   :focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
+    border-radius: 3px;
   }
 
   ::selection {
     background: var(--color-gold-soft);
     color: var(--color-midnight-deep);
   }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
+/* ── Reduced-motion ────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -45,11 +88,137 @@
   }
 }
 
+/* ── Animation keyframes ───────────────────────────────────────────────────── */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* ── Utility animation classes ─────────────────────────────────────────────── */
+.animate-fade-in {
+  animation: fade-in var(--motion-normal) var(--motion-ease-standard) both;
+}
+
+.animate-fade-up {
+  animation: fade-up var(--motion-slow) var(--motion-ease-enter) both;
+}
+
+.animate-fade-down {
+  animation: fade-down var(--motion-normal) var(--motion-ease-enter) both;
+}
+
+.animate-scale-in {
+  animation: scale-in var(--motion-normal) var(--motion-ease-enter) both;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right var(--motion-normal) var(--motion-ease-enter) both;
+}
+
+/* Stagger delay utilities */
+.animation-delay-100 {
+  animation-delay: 100ms;
+}
+.animation-delay-200 {
+  animation-delay: 200ms;
+}
+.animation-delay-300 {
+  animation-delay: 300ms;
+}
+
+/* ── Skeleton shimmer ──────────────────────────────────────────────────────── */
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-line) 25%,
+    var(--color-mist-dark) 50%,
+    var(--color-line) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
 /* ── Article body typography ────────────────────────────────────────────────── */
 .prose-article {
   color: var(--color-charcoal);
   font-size: 1.0625rem;
-  line-height: 1.75;
+  line-height: 1.8;
   max-width: 68ch;
 }
 
@@ -94,6 +263,7 @@
   text-decoration: underline;
   text-decoration-color: var(--color-gold);
   text-underline-offset: 3px;
+  transition: text-decoration-color var(--motion-fast) var(--motion-ease-standard);
 }
 
 .prose-article a:hover {
@@ -117,6 +287,8 @@
   margin-left: 0;
   color: var(--color-slate-muted);
   font-style: italic;
+  font-family: var(--font-editorial);
+  font-size: 1.1em;
 }
 
 .prose-article ul {
@@ -142,7 +314,7 @@
 .prose-article img {
   max-width: 100%;
   height: auto;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
 }
 
 .prose-article figure {
@@ -168,7 +340,7 @@
   background: var(--color-midnight);
   color: #f3f5f7;
   padding: 1rem 1.25rem;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   overflow-x: auto;
   font-size: 0.875em;
   line-height: 1.6;
@@ -198,4 +370,70 @@
   background: var(--color-mist);
   font-weight: 600;
   color: var(--color-midnight);
+}
+
+/* ── Card hover effect ─────────────────────────────────────────────────────── */
+.card-hover {
+  transition:
+    box-shadow var(--motion-normal) var(--motion-ease-standard),
+    border-color var(--motion-normal) var(--motion-ease-standard),
+    transform var(--motion-normal) var(--motion-ease-standard);
+}
+
+.card-hover:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: rgb(20 36 58 / 0.15);
+}
+
+/* ── Breaking news ticker ─────────────────────────────────────────────────── */
+.ticker-track {
+  display: flex;
+  gap: 3rem;
+  animation: ticker-scroll 40s linear infinite;
+  white-space: nowrap;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* ── Stretched link helper ─────────────────────────────────────────────────── */
+.stretched-link::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+}
+
+/* ── Nav underline indicator ─────────────────────────────────────────────────── */
+.nav-indicator {
+  position: relative;
+}
+
+.nav-indicator::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0.75rem;
+  right: 0.75rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transition: transform var(--motion-fast) var(--motion-ease-standard);
+}
+
+.nav-indicator[aria-current="page"]::after,
+.nav-indicator:hover::after {
+  transform: scaleX(1);
+}
+
+/* ── Focus ring improvements ─────────────────────────────────────────────── */
+.focus-ring {
+  transition: outline-offset var(--motion-fast) var(--motion-ease-standard);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
 }

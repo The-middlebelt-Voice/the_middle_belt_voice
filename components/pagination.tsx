@@ -41,19 +41,19 @@ export function Pagination({
           <Link
             href={hrefForPage(safePage - 1)}
             rel="prev"
-            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition hover:border-midnight/30 hover:bg-mist focus-visible:outline-gold"
+            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition-all duration-150 hover:border-midnight/30 hover:bg-mist focus-ring"
           >
             &larr; Previous
           </Link>
         ) : null}
-        <span className="inline-flex min-h-10 items-center rounded-full bg-mist px-4 py-2 text-sm font-medium text-slate-muted">
+        <span className="inline-flex min-h-10 items-center rounded-full bg-midnight px-4 py-2 text-sm font-medium text-white">
           Page {safePage} of {totalPages}
         </span>
         {safePage < totalPages ? (
           <Link
             href={hrefForPage(safePage + 1)}
             rel="next"
-            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition hover:border-midnight/30 hover:bg-mist focus-visible:outline-gold"
+            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition-all duration-150 hover:border-midnight/30 hover:bg-mist focus-ring"
           >
             Next &rarr;
           </Link>

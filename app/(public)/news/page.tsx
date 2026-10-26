@@ -32,7 +32,7 @@ async function NewsResults({ searchParams }: NewsPageProps) {
 
   if (!result) {
     return (
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <Notice title="News is temporarily unavailable.">
           <p>
             The content service could not be reached. Try again shortly or
@@ -56,7 +56,7 @@ async function NewsResults({ searchParams }: NewsPageProps) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
       {meta.total === 0 ? (
         <EmptyState
           eyebrow="News archive"
@@ -93,7 +93,7 @@ async function NewsResults({ searchParams }: NewsPageProps) {
 function NewsResultsFallback() {
   return (
     <section
-      className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
+      className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
       aria-busy="true"
       aria-label="Loading news"
     >

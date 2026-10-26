@@ -82,7 +82,7 @@ export default function AdminLoginPage() {
             </label>
             <Link
               href="/admin/forgot-password"
-              className="rounded-sm text-sm font-medium text-emerald-800 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+              className="text-sm font-medium text-midnight underline decoration-line underline-offset-4 transition-colors duration-150 hover:text-midnight-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
             >
               Forgot password?
             </Link>

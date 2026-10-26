@@ -773,6 +773,48 @@ Deliver transactional emails and category-based article alerts reliably.
 
 ---
 
+# Frontend Redesign — Editorial Design System and Animation Polish
+
+**Status:** COMPLETED
+
+## Objective
+
+Redesign the public website and admin interface to match a modern, professional editorial news publication while adding purposeful animations and interactions, without breaking any existing backend functionality.
+
+## Scope
+
+- Refined global design tokens (color system, motion tokens, animation keyframes).
+- Deep navy header with gold accent bar and improved navigation.
+- Breaking-news strip showing latest published articles (degrades gracefully).
+- Three-column editorial hero on homepage (publication statement, featured article, secondary stories).
+- Category navigation strip on homepage from real API data.
+- Featured articles grid (4-column) and latest news section (3-column).
+- Magazine highlights section with dark navy surface and `dark` prop support.
+- Newsletter/subscribe CTA section.
+- CSS animations: `fade-in`, `fade-up`, `scale-in`, `slide-in-right`, `ticker-scroll`, `skeleton-shimmer`.
+- Reduced-motion support via `prefers-reduced-motion` media query.
+- Card hover effects: image scale, shadow elevation, border transition.
+- Improved ArticleCard, MagazineCard, Pagination, Skeleton, Notice, SectionHeading, PageIntro, Dialog, Button.
+- Mobile navigation converted from `<dialog>` to slide-in panel with backdrop.
+- News listing, categories listing, magazines listing pages improved.
+- Admin header aligned to brand design system (midnight/gold, no emerald).
+- Admin dashboard redesigned with card grid layout.
+- AuthShell and login page updated to brand tokens.
+- Footer: copyright year is static to avoid Next.js prerender error.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Full frontend redesign across public and admin pages. All animations use pure CSS (no new dependencies). Reduced-motion respected throughout.
+- **Files or modules changed:** `app/globals.css`, `components/layout/site-header.tsx`, `components/layout/mobile-navigation.tsx`, `components/layout/site-footer.tsx`, `components/layout/public-frame.tsx`, `components/layout/breaking-news-strip.tsx` (new), `app/(public)/page.tsx`, `app/(public)/news/page.tsx`, `app/(public)/categories/page.tsx`, `app/(public)/magazines/page.tsx`, `components/article-card.tsx`, `components/magazine-card.tsx`, `components/pagination.tsx`, `components/section-heading.tsx`, `components/page-intro.tsx`, `components/ui/button.tsx`, `components/ui/dialog.tsx`, `components/ui/notice.tsx`, `components/ui/skeleton.tsx`, `app/admin/page.tsx`, `app/admin/_components/admin-header.tsx`, `app/admin/_components/auth-shell.tsx`, `app/admin/login/page.tsx`.
+- **Tests and checks performed:** `pnpm typecheck` ✓, `pnpm lint` ✓ (0 errors, 0 warnings after fixing unused imports), `pnpm build` ✓ — all 30 routes static-prerendered or partially prerendered successfully.
+- **Results:** All checks pass. One regression fixed: `new Date()` in `SiteFooter` replaced with static constant to satisfy Next.js prerender constraints.
+- **Outstanding issues or blockers:** Article and magazine images still use `/api/placeholder` — actual image URLs require Phase 15 media storage. The breaking-news strip uses published article data (real data); it is hidden when no articles are available.
+- **External/manual steps:** None.
+- **Branch and commit:** `feature/phase-13-transactional-email-and-article-alerts` (no new branch created per project scope; all changes are frontend-only and non-breaking).
+
+---
+
 # Phase 14 — Administrative Content Management Dashboard
 
 **Status:** NOT_STARTED
