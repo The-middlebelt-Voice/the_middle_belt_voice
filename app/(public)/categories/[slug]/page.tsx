@@ -1,17 +1,22 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { ArticleCard } from "@/components/article-card";
 import { PageIntro } from "@/components/page-intro";
+import { Pagination } from "@/components/pagination";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
 import {
+  fetchArticleList,
   fetchPublicCategoryBySlug,
-  fetchArticlesByCategory,
 } from "@/lib/api";
 import { siteConfig } from "@/lib/site";
 
+const PAGE_SIZE = 12;
+
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string }>;
 }
 
 export async function generateMetadata({
@@ -48,16 +53,29 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({ params }: CategoryPageProps) {
-  const { slug } = await params;
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: CategoryPageProps) {
+  const [{ slug }, { page: pageParam }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const page = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
 
-  const [category, articles] = await Promise.all([
+  const [category, result] = await Promise.all([
     fetchPublicCategoryBySlug(slug).catch(() => null),
-    fetchArticlesByCategory(slug).catch(() => []),
+    fetchArticleList({ category: slug, page, limit: PAGE_SIZE }).catch(
+      () => null,
+    ),
   ]);
 
   if (!category) {
     notFound();
+  }
+
+  if (result && result.meta.total > 0 && page > result.meta.totalPages) {
+    redirect(`/categories/${slug}?page=${result.meta.totalPages}`);
   }
 
   return (
@@ -76,7 +94,17 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
       </PageIntro>
 
       <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        {articles.length === 0 ? (
+        {!result ? (
+          <Notice title="Stories are temporarily unavailable.">
+            <p>
+              The content service could not be reached. Try again shortly or
+              browse other categories.
+            </p>
+            <div className="mt-4">
+              <ButtonLink href={`/categories/${slug}`}>Try again</ButtonLink>
+            </div>
+          </Notice>
+        ) : result.meta.total === 0 ? (
           <EmptyState
             eyebrow={category.name}
             title="No published articles in this category yet."
@@ -90,16 +118,28 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         ) : (
           <>
             <p className="mb-8 text-sm text-slate-muted">
-              {articles.length}{" "}
-              {articles.length === 1 ? "article" : "articles"} in this category
+              {result.meta.total}{" "}
+              {result.meta.total === 1 ? "article" : "articles"} in this
+              category
             </p>
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {articles.map((article) => (
+              {result.articles.map((article) => (
                 <li key={article.id}>
                   <ArticleCard article={article} />
                 </li>
               ))}
             </ul>
+            <Pagination
+              page={result.meta.page}
+              totalPages={result.meta.totalPages}
+              total={result.meta.total}
+              pageSize={result.meta.pageSize}
+              itemLabel="article"
+              label={`${category.name} pagination`}
+              hrefForPage={(nextPage) =>
+                `/categories/${slug}?page=${nextPage}`
+              }
+            />
           </>
         )}
       </section>

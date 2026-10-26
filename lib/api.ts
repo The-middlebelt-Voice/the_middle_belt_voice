@@ -77,6 +77,39 @@ export interface PublicCategory {
   articleCount: number;
 }
 
+export type PublicContentSort = "newest" | "oldest" | "relevance";
+
+export interface PublicListMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  sort: PublicContentSort;
+  query: string | null;
+}
+
+export interface PublicTag {
+  id: string;
+  name: string;
+  slug: string;
+  articleCount: number;
+}
+
+export interface PublicArticleListParams {
+  q?: string;
+  category?: string;
+  tag?: string;
+  format?: ArticleFormat;
+  sort?: PublicContentSort;
+  page?: number;
+  limit?: number;
+}
+
+export interface PublicArticleListResult {
+  articles: PublicArticle[];
+  meta: PublicListMeta;
+}
+
 // ─── Error handling ───────────────────────────────────────────────────────────
 
 export class ApiError extends Error {
@@ -95,7 +128,7 @@ interface ApiErrorBody {
   error?: { code?: string; message?: string };
 }
 
-async function apiFetch<T>(
+async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
@@ -123,7 +156,37 @@ async function apiFetch<T>(
     );
   }
 
-  return (body as { data: T }).data;
+  return body as T;
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const body = await apiRequest<{ data: T }>(path, options);
+  return body.data;
+}
+
+async function apiFetchWithMeta<T, M>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T; meta: M }> {
+  return apiRequest<{ data: T; meta: M }>(path, options);
+}
+
+function buildListQuery(
+  params: Record<string, string | number | undefined>,
+): string {
+  const search = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+
+  const query = search.toString();
+  return query ? `?${query}` : "";
 }
 
 // ─── Public articles ──────────────────────────────────────────────────────────
@@ -144,6 +207,27 @@ export async function fetchPublishedArticles(): Promise<PublicArticle[]> {
     }
     throw error;
   }
+}
+
+export async function fetchArticleList(
+  params: PublicArticleListParams = {},
+): Promise<PublicArticleListResult> {
+  const query = buildListQuery({
+    q: params.q,
+    category: params.category,
+    tag: params.tag,
+    format: params.format,
+    sort: params.sort,
+    page: params.page,
+    limit: params.limit,
+  });
+
+  const result = await apiFetchWithMeta<PublicArticle[], PublicListMeta>(
+    `/articles${query}`,
+    { next: { tags: ["articles"] } },
+  );
+
+  return { articles: result.data, meta: result.meta };
 }
 
 /**
@@ -206,18 +290,20 @@ export async function fetchPublicCategoryBySlug(
 }
 
 /**
- * Fetch published articles belonging to a specific category.
- * The backend currently returns all published articles in one call, so we
- * filter by category slug client-side. When the API gains a category filter
- * parameter this helper can be updated without changing callers.
+ * Fetch active topics used by published articles.
+ * Returns an empty array when the API is unavailable.
  */
-export async function fetchArticlesByCategory(
-  categorySlug: string,
-): Promise<PublicArticle[]> {
-  const all = await fetchPublishedArticles();
-  return all.filter(
-    (article) => article.category?.slug === categorySlug,
-  );
+export async function fetchPublicTags(): Promise<PublicTag[]> {
+  try {
+    return await apiFetch<PublicTag[]>("/tags", {
+      next: { tags: ["articles"] },
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 503) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
@@ -284,8 +370,38 @@ export interface PublicMagazine {
   updatedAt: string;
 }
 
+export interface PublicMagazineListParams {
+  q?: string;
+  sort?: PublicContentSort;
+  page?: number;
+  limit?: number;
+}
+
+export interface PublicMagazineListResult {
+  magazines: PublicMagazine[];
+  meta: PublicListMeta;
+}
+
+export async function fetchMagazineList(
+  params: PublicMagazineListParams = {},
+): Promise<PublicMagazineListResult> {
+  const query = buildListQuery({
+    q: params.q,
+    sort: params.sort,
+    page: params.page,
+    limit: params.limit,
+  });
+
+  const result = await apiFetchWithMeta<PublicMagazine[], PublicListMeta>(
+    `/magazines${query}`,
+    { next: { tags: ["magazines"] } },
+  );
+
+  return { magazines: result.data, meta: result.meta };
+}
+
 /**
- * Fetch all published magazine editions ordered by publication date descending.
+ * Fetch published magazine editions ordered by publication date descending.
  * Returns an empty array when the API is unavailable.
  */
 export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
@@ -294,9 +410,8 @@ export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
   cacheTag("magazines");
 
   try {
-    return await apiFetch<PublicMagazine[]>("/magazines", {
-      next: { tags: ["magazines"] },
-    });
+    const result = await fetchMagazineList({ limit: 50 });
+    return result.magazines;
   } catch (error) {
     if (error instanceof ApiError && error.status === 503) {
       return [];

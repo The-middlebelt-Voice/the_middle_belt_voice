@@ -18,22 +18,46 @@ import {
   serializePublicCategory,
 } from "../content/serializers.js";
 import { serializePublicMagazine } from "../content/magazine-serializers.js";
+import { listPublicTags } from "../content/tag-service.js";
 import {
   articleSlugParamsSchema,
   categorySlugParamsSchema,
+  publicArticleListQuerySchema,
 } from "../content/validation.js";
-import { magazineSlugParamsSchema } from "../content/magazine-validation.js";
+import {
+  magazineSlugParamsSchema,
+  publicMagazineListQuerySchema,
+} from "../content/magazine-validation.js";
 import { parseInput } from "../auth/validation.js";
+
+function listMeta(
+  page: number,
+  pageSize: number,
+  total: number,
+  sort: string,
+  query: string | undefined,
+) {
+  return {
+    page,
+    pageSize,
+    total,
+    totalPages: total === 0 ? 0 : Math.ceil(total / pageSize),
+    sort,
+    query: query ?? null,
+  };
+}
 
 export function createPublicContentRouter(): Router {
   const router = Router();
 
-  router.get("/articles", async (_request, response) => {
-    const articles = await listPublicArticles();
+  router.get("/articles", async (request, response) => {
+    const query = parseInput(publicArticleListQuerySchema, request.query);
+    const { articles, total, sort } = await listPublicArticles(query);
 
     response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     response.status(200).json({
       data: articles.map(serializePublicArticle),
+      meta: listMeta(query.page, query.limit, total, sort, query.q),
     });
   });
 
@@ -74,12 +98,14 @@ export function createPublicContentRouter(): Router {
 
   // ── Magazines ────────────────────────────────────────────────────────────────
 
-  router.get("/magazines", async (_request, response) => {
-    const magazines = await listPublicMagazines();
+  router.get("/magazines", async (request, response) => {
+    const query = parseInput(publicMagazineListQuerySchema, request.query);
+    const { magazines, total, sort } = await listPublicMagazines(query);
 
     response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     response.status(200).json({
       data: magazines.map(serializePublicMagazine),
+      meta: listMeta(query.page, query.limit, total, sort, query.q),
     });
   });
 
@@ -90,6 +116,17 @@ export function createPublicContentRouter(): Router {
     response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     response.status(200).json({
       data: serializePublicMagazine(magazine),
+    });
+  });
+
+  // ── Topics ──────────────────────────────────────────────────────────────────
+
+  router.get("/tags", async (_request, response) => {
+    const tags = await listPublicTags();
+
+    response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    response.status(200).json({
+      data: tags,
     });
   });
 

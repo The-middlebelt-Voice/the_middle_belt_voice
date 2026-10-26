@@ -133,6 +133,32 @@ export const articleListQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
 
+const publicSearchQuerySchema = z
+  .string()
+  .trim()
+  .max(120, "Search terms must be 120 characters or fewer.")
+  .transform((value) => (value.length > 0 ? value : undefined))
+  .optional();
+
+export const publicArticleListQuerySchema = z.object({
+  q: publicSearchQuerySchema,
+  category: slugSchema(140).optional(),
+  tag: slugSchema(100).optional(),
+  format: z
+    .enum([
+      "news",
+      "feature",
+      "opinion",
+      "analysis",
+      "interview",
+      "sponsored",
+    ])
+    .optional(),
+  sort: z.enum(["newest", "oldest", "relevance"]).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 export const createCategorySchema = z
   .object({
     name: z.string().trim().min(1).max(120),

@@ -1,5 +1,12 @@
 import "../models/index.js";
-import { Op, type Includeable, type Transaction } from "sequelize";
+import {
+  literal,
+  Op,
+  type Includeable,
+  type Order,
+  type Transaction,
+  type WhereOptions,
+} from "sequelize";
 import type { z } from "zod";
 import { recordAuditEvent } from "../auth/audit-service.js";
 import { getSequelize } from "../database/sequelize.js";
@@ -35,6 +42,21 @@ export interface AdminMagazineListQuery {
   offset: number;
 }
 
+export type PublicMagazineSort = "newest" | "oldest" | "relevance";
+
+export interface PublicMagazineListQuery {
+  q?: string;
+  sort?: PublicMagazineSort;
+  page: number;
+  limit: number;
+}
+
+export interface PublicMagazineListResult {
+  magazines: MagazineEdition[];
+  total: number;
+  sort: PublicMagazineSort;
+}
+
 const adminMagazineIncludes: Includeable[] = [
   {
     model: MediaAsset,
@@ -66,6 +88,71 @@ const publicMagazineIncludes: Includeable[] = [
     required: false,
   },
 ];
+
+const MAGAZINE_SEARCH_VECTOR_SQL = `(
+  setweight(to_tsvector('english', coalesce("MagazineEdition"."title", '')), 'A') ||
+  setweight(to_tsvector('english', coalesce("MagazineEdition"."edition_number", '')), 'B') ||
+  setweight(to_tsvector('english', coalesce("MagazineEdition"."description", '')), 'C')
+)`;
+
+function resolvePublicMagazineSort(
+  query: PublicMagazineListQuery,
+): PublicMagazineSort {
+  if (query.sort === "relevance") {
+    return query.q ? "relevance" : "newest";
+  }
+
+  return query.sort ?? (query.q ? "relevance" : "newest");
+}
+
+function buildPublicMagazineWhere(
+  query: PublicMagazineListQuery,
+): WhereOptions<MagazineEdition>[] {
+  const conditions: WhereOptions<MagazineEdition>[] = [
+    {
+      status: "published",
+      publishedAt: { [Op.lte]: new Date() },
+    },
+  ];
+
+  if (query.q) {
+    const escapedQuery = getSequelize().escape(query.q);
+
+    conditions.push(
+      literal(
+        `${MAGAZINE_SEARCH_VECTOR_SQL} @@ websearch_to_tsquery('english', ${escapedQuery})`,
+      ),
+    );
+  }
+
+  return conditions;
+}
+
+function buildPublicMagazineOrder(
+  query: PublicMagazineListQuery,
+  sort: PublicMagazineSort,
+): Order {
+  const order: Order = [];
+
+  if (sort === "relevance" && query.q) {
+    const escapedQuery = getSequelize().escape(query.q);
+
+    order.push([
+      literal(
+        `ts_rank(${MAGAZINE_SEARCH_VECTOR_SQL}, websearch_to_tsquery('english', ${escapedQuery}))`,
+      ),
+      "DESC",
+    ]);
+  }
+
+  if (sort === "oldest") {
+    order.push(["publishedAt", "ASC"], ["id", "ASC"]);
+  } else {
+    order.push(["publishedAt", "DESC"], ["id", "DESC"]);
+  }
+
+  return order;
+}
 
 function magazineRevalidationTags(
   magazineId: string | undefined,
@@ -515,19 +602,24 @@ export async function restoreMagazine(
 
 // ── Public queries ────────────────────────────────────────────────────────────
 
-export async function listPublicMagazines(): Promise<MagazineEdition[]> {
-  return MagazineEdition.findAll({
-    where: {
-      status: "published",
-      publishedAt: { [Op.lte]: new Date() },
-    },
+export async function listPublicMagazines(
+  query: PublicMagazineListQuery,
+): Promise<PublicMagazineListResult> {
+  const sort = resolvePublicMagazineSort(query);
+  const { rows, count } = await MagazineEdition.findAndCountAll({
+    where: { [Op.and]: buildPublicMagazineWhere(query) },
     include: publicMagazineIncludes,
-    order: [
-      ["publishedAt", "DESC"],
-      ["id", "DESC"],
-    ],
-    limit: 50,
+    order: buildPublicMagazineOrder(query, sort),
+    limit: query.limit,
+    offset: (query.page - 1) * query.limit,
+    distinct: true,
   });
+
+  return {
+    magazines: rows,
+    total: count,
+    sort,
+  };
 }
 
 export async function getPublicMagazineBySlug(

@@ -62,3 +62,14 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
     />
   );
 }
+
+export function Select({ className, ...props }: ComponentProps<"select">) {
+  return (
+    <select
+      className={[controlClassName, "appearance-none pr-9", className]
+        .filter(Boolean)
+        .join(" ")}
+      {...props}
+    />
+  );
+}

@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  fetchArticleList,
   fetchPublishedArticleBySlug,
-  fetchPublishedArticles,
   formatLabel,
   formatPublishedDate,
   formatUpdatedDate,
@@ -58,14 +58,18 @@ export async function generateMetadata({
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
 
-  const [article, allArticles] = await Promise.all([
-    fetchPublishedArticleBySlug(slug).catch(() => null),
-    fetchPublishedArticles().catch(() => []),
-  ]);
+  const article = await fetchPublishedArticleBySlug(slug).catch(() => null);
 
   if (!article) {
     notFound();
   }
+
+  const relatedResult = article.category
+    ? await fetchArticleList({
+        category: article.category.slug,
+        limit: 4,
+      }).catch(() => null)
+    : null;
 
   const publishedDate = article.publishedAt
     ? formatPublishedDate(article.publishedAt)
@@ -79,13 +83,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const hasLabel = isLabelledFormat(article.format);
   const articleUrl = `${siteUrl}/news/${slug}`;
 
-  // Related: up to 3 articles from the same category, excluding this one
-  const related = allArticles
-    .filter(
-      (a) =>
-        a.id !== article.id &&
-        a.category?.slug === article.category?.slug,
-    )
+  const related = (relatedResult?.articles ?? [])
+    .filter((relatedArticle) => relatedArticle.id !== article.id)
     .slice(0, 3);
 
   return (
@@ -215,12 +214,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             {article.tags.length > 0 ? (
               <div className="mt-8 flex flex-wrap gap-2">
                 {article.tags.map((tag) => (
-                  <span
+                  <Link
                     key={tag.id}
-                    className="rounded-full border border-line bg-mist px-3 py-1 text-xs font-medium text-slate-muted"
+                    href={`/search?type=articles&tag=${encodeURIComponent(tag.slug)}`}
+                    className="rounded-full border border-line bg-mist px-3 py-1 text-xs font-medium text-slate-muted transition-colors hover:border-midnight/30 hover:text-midnight"
                   >
                     {tag.name}
-                  </span>
+                  </Link>
                 ))}
               </div>
             ) : null}

@@ -1,11 +1,18 @@
 import "../models/index.js";
-import { Op, type Includeable, type Transaction } from "sequelize";
+import {
+  literal,
+  Op,
+  type Includeable,
+  type Order,
+  type Transaction,
+  type WhereOptions,
+} from "sequelize";
 import type { z } from "zod";
 import { recordAuditEvent } from "../auth/audit-service.js";
 import { getSequelize } from "../database/sequelize.js";
 import { ApiError } from "../errors/api-error.js";
 import { AdminUser } from "../models/admin-user.js";
-import { Article } from "../models/article.js";
+import { Article, type ArticleFormat } from "../models/article.js";
 import { ArticleTag } from "../models/article-tag.js";
 import { Category } from "../models/category.js";
 import { MediaAsset } from "../models/media-asset.js";
@@ -44,6 +51,24 @@ export interface AdminArticleListQuery {
   offset: number;
 }
 
+export type PublicArticleSort = "newest" | "oldest" | "relevance";
+
+export interface PublicArticleListQuery {
+  q?: string;
+  category?: string;
+  tag?: string;
+  format?: ArticleFormat;
+  sort?: PublicArticleSort;
+  page: number;
+  limit: number;
+}
+
+export interface PublicArticleListResult {
+  articles: Article[];
+  total: number;
+  sort: PublicArticleSort;
+}
+
 const adminArticleIncludes: Includeable[] = [
   {
     model: Category,
@@ -69,26 +94,121 @@ const adminArticleIncludes: Includeable[] = [
   },
 ];
 
-const publicArticleIncludes: Includeable[] = [
-  {
-    model: Category,
-    as: "category",
-    required: true,
-    where: { isActive: true },
-    attributes: ["id", "name", "slug"],
-  },
-  {
-    model: MediaAsset,
-    as: "featuredMedia",
-    required: false,
-  },
-  {
-    model: Tag,
-    as: "tags",
-    through: { attributes: [] },
-    required: false,
-  },
-];
+const ARTICLE_SEARCH_VECTOR_SQL = `(
+  setweight(to_tsvector('english', coalesce("Article"."title", '')), 'A') ||
+  setweight(to_tsvector('english', coalesce("Article"."excerpt", '')), 'B') ||
+  setweight(to_tsvector('english', coalesce("Article"."body", '')), 'C')
+)`;
+
+function buildPublicArticleIncludes(categorySlug?: string): Includeable[] {
+  return [
+    {
+      model: Category,
+      as: "category",
+      required: true,
+      where: {
+        isActive: true,
+        ...(categorySlug ? { slug: categorySlug } : {}),
+      },
+      attributes: ["id", "name", "slug"],
+    },
+    {
+      model: MediaAsset,
+      as: "featuredMedia",
+      required: false,
+    },
+    {
+      model: Tag,
+      as: "tags",
+      through: { attributes: [] },
+      required: false,
+    },
+  ];
+}
+
+const publicArticleIncludes = buildPublicArticleIncludes();
+
+function resolvePublicArticleSort(
+  query: PublicArticleListQuery,
+): PublicArticleSort {
+  if (query.sort === "relevance") {
+    return query.q ? "relevance" : "newest";
+  }
+
+  return query.sort ?? (query.q ? "relevance" : "newest");
+}
+
+function buildPublicArticleWhere(
+  query: PublicArticleListQuery,
+): WhereOptions<Article>[] {
+  const sequelize = getSequelize();
+  const conditions: WhereOptions<Article>[] = [
+    {
+      status: "published",
+      archivedAt: null,
+      publishedAt: { [Op.lte]: new Date() },
+    },
+  ];
+
+  if (query.format) {
+    conditions.push({ format: query.format });
+  }
+
+  if (query.q) {
+    const escapedQuery = sequelize.escape(query.q);
+
+    conditions.push(
+      literal(
+        `${ARTICLE_SEARCH_VECTOR_SQL} @@ websearch_to_tsquery('english', ${escapedQuery})`,
+      ),
+    );
+  }
+
+  if (query.tag) {
+    const escapedTag = sequelize.escape(query.tag);
+
+    conditions.push(
+      literal(
+        `EXISTS (
+          SELECT 1
+          FROM "article_tags" AS "filter_article_tags"
+          INNER JOIN "tags" AS "filter_tags"
+            ON "filter_tags"."id" = "filter_article_tags"."tag_id"
+          WHERE "filter_article_tags"."article_id" = "Article"."id"
+            AND "filter_tags"."slug" = ${escapedTag}
+        )`,
+      ),
+    );
+  }
+
+  return conditions;
+}
+
+function buildPublicArticleOrder(
+  query: PublicArticleListQuery,
+  sort: PublicArticleSort,
+): Order {
+  const order: Order = [];
+
+  if (sort === "relevance" && query.q) {
+    const escapedQuery = getSequelize().escape(query.q);
+
+    order.push([
+      literal(
+        `ts_rank(${ARTICLE_SEARCH_VECTOR_SQL}, websearch_to_tsquery('english', ${escapedQuery}))`,
+      ),
+      "DESC",
+    ]);
+  }
+
+  if (sort === "oldest") {
+    order.push(["publishedAt", "ASC"], ["id", "ASC"]);
+  } else {
+    order.push(["publishedAt", "DESC"], ["id", "DESC"]);
+  }
+
+  return order;
+}
 
 export function articleRevalidationTags(
   articleId: string,
@@ -858,20 +978,24 @@ export async function archiveArticle(
   return loadAdminArticle(result.articleId);
 }
 
-export async function listPublicArticles(): Promise<Article[]> {
-  return Article.findAll({
-    where: {
-      status: "published",
-      archivedAt: null,
-      publishedAt: { [Op.lte]: new Date() },
-    },
-    include: publicArticleIncludes,
-    order: [
-      ["publishedAt", "DESC"],
-      ["id", "DESC"],
-    ],
-    limit: 20,
+export async function listPublicArticles(
+  query: PublicArticleListQuery,
+): Promise<PublicArticleListResult> {
+  const sort = resolvePublicArticleSort(query);
+  const { rows, count } = await Article.findAndCountAll({
+    where: { [Op.and]: buildPublicArticleWhere(query) },
+    include: buildPublicArticleIncludes(query.category),
+    order: buildPublicArticleOrder(query, sort),
+    limit: query.limit,
+    offset: (query.page - 1) * query.limit,
+    distinct: true,
   });
+
+  return {
+    articles: rows,
+    total: count,
+    sort,
+  };
 }
 
 export async function getPublicArticleBySlug(
