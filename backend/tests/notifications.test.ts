@@ -744,12 +744,11 @@ describeNotifications("real-time notifications", () => {
 
   // ── Notification triggers ─────────────────────────────────────────────────
 
-  it("creating a guest conversation creates notifications for messages:manage staff", async () => {
-    // administrator role has all permissions including messages:manage.
-    const messagesManageAdminIds = await notificationService.findAdminIdsByPermission(
-      "messages:manage",
-    );
-    expect(messagesManageAdminIds).toContain(adminUser.id);
+  it("creating a guest conversation creates notifications for all active admins", async () => {
+    // All active admins should receive a notification.
+    const allAdminIds = await notificationService.findAllActiveAdminIds();
+    expect(allAdminIds).toContain(adminUser.id);
+    expect(allAdminIds).toContain(moderatorUser.id);
 
     const subject = `Test subject ${randomUUID().slice(0, 8)}`;
     const response = await request(app)
@@ -779,5 +778,15 @@ describeNotifications("real-time notifications", () => {
     expect(conversationNotification!.type).toBe("new_conversation");
     // The notification must not contain message body text.
     expect(conversationNotification!.body).not.toContain("A test message");
+
+    // Moderator also receives a notification (all admins fan-out).
+    const { notifications: modNotifs } = await notificationService.listNotifications(
+      moderatorUser.id,
+      { limit: 25, offset: 0 },
+    );
+    const modConversationNotification = modNotifs.find(
+      (n) => n.entityId === (response.body.data.id as string),
+    );
+    expect(modConversationNotification).toBeTruthy();
   });
 });

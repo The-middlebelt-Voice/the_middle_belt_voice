@@ -22,7 +22,7 @@ import {
 } from "../middleware/rate-limit.js";
 import {
   NOTIFICATION_TYPES,
-  notifyStaffByPermission,
+  notifyAllActiveAdmins,
   countUnreadNotifications,
   serializeNotification,
 } from "../notifications/service.js";
@@ -107,9 +107,9 @@ export function createPublicMessageRouter(
         },
       });
 
-      // Fan out notifications to all staff with messages:manage — fire and
-      // forget so the guest response is not delayed.
-      notifyStaffByPermission("messages:manage", {
+      // Fan out notifications to all active admin users — fire and forget so
+      // the guest response is not delayed.
+      notifyAllActiveAdmins({
         type: NOTIFICATION_TYPES.NEW_CONVERSATION,
         title: "New conversation",
         body: `A new conversation was started: ${result.conversation.subject}`,
@@ -195,9 +195,9 @@ export function createPublicMessageRouter(
         },
       });
 
-      // Notify staff with messages:manage about the new guest reply. Deduped
-      // per conversation per hour so a burst of messages produces one notification.
-      notifyStaffByPermission("messages:manage", {
+      // Notify all active admins about the new guest reply. Deduped per
+      // conversation per hour so a burst of messages produces one notification.
+      notifyAllActiveAdmins({
         type: NOTIFICATION_TYPES.NEW_GUEST_MESSAGE,
         title: "New reply from guest",
         body: "A guest sent a new message in an existing conversation.",

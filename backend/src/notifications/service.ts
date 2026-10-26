@@ -251,3 +251,55 @@ export async function notifyStaffByPermission(
       r.notification !== null,
   );
 }
+
+/**
+ * Returns all active admin user IDs regardless of role or permissions.
+ * Used when a notification is relevant to every member of the team.
+ */
+export async function findAllActiveAdminIds(): Promise<string[]> {
+  const users = await AdminUser.findAll({
+    where: { isActive: true },
+    attributes: ["id"],
+  });
+
+  return users.map((user) => user.id);
+}
+
+/**
+ * Creates notifications for every active admin user, using a shared dedupeKey
+ * to prevent duplicate notifications within an hourly window.
+ */
+export async function notifyAllActiveAdmins(
+  input: Omit<CreateNotificationInput, "recipientId" | "dedupeKey"> & {
+    baseDedupeKey?: string;
+  },
+): Promise<Array<{ recipientId: string; notification: Notification }>> {
+  const recipientIds = await findAllActiveAdminIds();
+
+  if (recipientIds.length === 0) {
+    return [];
+  }
+
+  const hourBucket = Math.floor(Date.now() / (60 * 60_000));
+
+  const results = await Promise.all(
+    recipientIds.map(async (recipientId) => {
+      const dedupeKey = input.baseDedupeKey
+        ? `${input.baseDedupeKey}:${hourBucket}:${recipientId}`
+        : null;
+
+      const notification = await createNotification({
+        ...input,
+        recipientId,
+        dedupeKey,
+      });
+
+      return { recipientId, notification };
+    }),
+  );
+
+  return results.filter(
+    (r): r is { recipientId: string; notification: Notification } =>
+      r.notification !== null,
+  );
+}
