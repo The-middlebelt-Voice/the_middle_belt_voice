@@ -5,6 +5,11 @@ import { findSessionByToken } from "../auth/admin-auth-service.js";
 import { SESSION_COOKIE_NAME } from "../auth/cookies.js";
 import { getPermissionsForRole } from "../auth/permissions.js";
 import { env, resolveCorsOrigins } from "../config/env.js";
+import {
+  NOTIFICATION_EVENTS,
+  adminNotificationRoom,
+  notificationsRealtime,
+} from "../notifications/realtime.js";
 import { guestCanAccessConversation } from "./service.js";
 import {
   ADMIN_MESSAGES_ROOM,
@@ -134,6 +139,12 @@ export function attachMessagingSocket(httpServer: HttpServer) {
       socket.join(ADMIN_MESSAGES_ROOM);
     }
 
+    // Every authenticated staff member joins their personal notification room
+    // regardless of which specific permissions they hold.
+    if (admin) {
+      socket.join(adminNotificationRoom(admin.userId));
+    }
+
     socket.on(
       MESSAGING_EVENTS.SUBSCRIBE,
       async (payload: unknown, ack?: SubscriptionAck) => {
@@ -252,10 +263,42 @@ export function attachMessagingSocket(httpServer: HttpServer) {
     );
   });
 
+  const unsubscribeNotifications = notificationsRealtime.subscribe((event) => {
+    const room = adminNotificationRoom(event.recipientId);
+
+    if (event.type === "new") {
+      io.to(room).emit(NOTIFICATION_EVENTS.NEW, {
+        notification: event.notification,
+        unreadCount: event.unreadCount,
+      });
+      io.to(room).emit(NOTIFICATION_EVENTS.COUNT, {
+        unreadCount: event.unreadCount,
+      });
+      return;
+    }
+
+    if (event.type === "read") {
+      io.to(room).emit(NOTIFICATION_EVENTS.READ, {
+        notificationId: event.notificationId,
+        unreadCount: event.unreadCount,
+      });
+      io.to(room).emit(NOTIFICATION_EVENTS.COUNT, {
+        unreadCount: event.unreadCount,
+      });
+      return;
+    }
+
+    // count-only event
+    io.to(room).emit(NOTIFICATION_EVENTS.COUNT, {
+      unreadCount: event.unreadCount,
+    });
+  });
+
   return {
     io,
     async close(): Promise<void> {
       unsubscribeRealtime();
+      unsubscribeNotifications();
       io.disconnectSockets(true);
       await new Promise<void>((resolve) => {
         io.close(() => resolve());

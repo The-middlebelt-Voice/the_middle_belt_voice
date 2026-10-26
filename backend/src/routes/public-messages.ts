@@ -20,6 +20,15 @@ import {
   createGuestMessageRateLimiter,
   type RateLimitStoreFactory,
 } from "../middleware/rate-limit.js";
+import {
+  NOTIFICATION_TYPES,
+  notifyStaffByPermission,
+  countUnreadNotifications,
+  serializeNotification,
+} from "../notifications/service.js";
+import {
+  notificationsRealtime,
+} from "../notifications/realtime.js";
 
 const receivedMessage =
   "Your message was received. Keep this browser to continue the conversation.";
@@ -98,6 +107,34 @@ export function createPublicMessageRouter(
         },
       });
 
+      // Fan out notifications to all staff with messages:manage — fire and
+      // forget so the guest response is not delayed.
+      notifyStaffByPermission("messages:manage", {
+        type: NOTIFICATION_TYPES.NEW_CONVERSATION,
+        title: "New conversation",
+        body: `A new conversation was started: ${result.conversation.subject}`,
+        entityType: "conversation",
+        entityId: result.conversation.id,
+        baseDedupeKey: `new_conversation:${result.conversation.id}`,
+      })
+        .then(async (created) => {
+          // Emit per-user realtime events for each staff member who received a
+          // new notification. Best-effort — REST API is the source of truth.
+          for (const { recipientId, notification } of created) {
+            const unreadCount = await countUnreadNotifications(recipientId);
+
+            notificationsRealtime.publish({
+              type: "new",
+              recipientId,
+              notification: serializeNotification(notification),
+              unreadCount,
+            });
+          }
+        })
+        .catch(() => {
+          // Notification fan-out errors must not affect the guest response.
+        });
+
       response.status(201).json({
         data: {
           id: result.conversation.id,
@@ -157,6 +194,32 @@ export function createPublicMessageRouter(
           conversationId: result.conversation.id,
         },
       });
+
+      // Notify staff with messages:manage about the new guest reply. Deduped
+      // per conversation per hour so a burst of messages produces one notification.
+      notifyStaffByPermission("messages:manage", {
+        type: NOTIFICATION_TYPES.NEW_GUEST_MESSAGE,
+        title: "New reply from guest",
+        body: "A guest sent a new message in an existing conversation.",
+        entityType: "conversation",
+        entityId: result.conversation.id,
+        baseDedupeKey: `new_guest_message:${result.conversation.id}`,
+      })
+        .then(async (created) => {
+          for (const { recipientId, notification } of created) {
+            const unreadCount = await countUnreadNotifications(recipientId);
+
+            notificationsRealtime.publish({
+              type: "new",
+              recipientId,
+              notification: serializeNotification(notification),
+              unreadCount,
+            });
+          }
+        })
+        .catch(() => {
+          // Best-effort — do not affect the guest response.
+        });
 
       response.status(201).json({
         data: {

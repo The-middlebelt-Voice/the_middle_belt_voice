@@ -293,6 +293,26 @@ export interface AdminConversationListMeta {
   offset: number;
 }
 
+// ─── Notification types ───────────────────────────────────────────────────────
+
+export interface AdminNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminNotificationListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -794,6 +814,71 @@ export const adminApi = {
     }>(
       `/admin/messages/${id}`,
       { method: "PATCH", body: JSON.stringify({ status }) },
+      csrfToken,
+    );
+  },
+
+  // ── Notifications ───────────────────────────────────────────────────────────
+
+  listNotifications(params?: {
+    limit?: number;
+    offset?: number;
+    unread?: boolean;
+  }): Promise<{
+    data: AdminNotification[];
+    meta: { total: number; limit: number; offset: number };
+  }> {
+    const query = new URLSearchParams();
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    if (params?.unread !== undefined)
+      query.set("unread", String(params.unread));
+    const qs = query.toString();
+
+    return fetch(`${API_BASE_URL}/admin/notifications${qs ? `?${qs}` : ""}`, {
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    }).then(async (res) => {
+      const body = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        const errorBody = body as
+          | { error?: { code?: string; message?: string } }
+          | null;
+        throw new AdminApiError(
+          res.status,
+          errorBody?.error?.code ?? "REQUEST_FAILED",
+          errorBody?.error?.message ?? "The request could not be completed.",
+        );
+      }
+
+      return body as {
+        data: AdminNotification[];
+        meta: { total: number; limit: number; offset: number };
+      };
+    });
+  },
+
+  getUnreadNotificationCount(): Promise<{ count: number }> {
+    return request<{ count: number }>("/admin/notifications/unread-count");
+  },
+
+  markNotificationRead(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/notifications/${id}/read`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  markAllNotificationsRead(
+    csrfToken: string,
+  ): Promise<{ count: number }> {
+    return request<{ count: number }>(
+      "/admin/notifications/read-all",
+      { method: "POST" },
       csrfToken,
     );
   },

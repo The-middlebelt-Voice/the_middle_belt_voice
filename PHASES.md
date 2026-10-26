@@ -189,7 +189,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 8 | Search, Filtering, and Content Navigation | COMPLETED | Full-text article and magazine search, category/topic/format filters, sorting, pagination, public tag discovery, search page, GIN indexes, and integration tests. All `pnpm check` steps and 39 database/API integration tests pass. |
 | 9 | Article Likes, Comments, and Reader Interaction | COMPLETED | Anonymous likes and moderated comments with guest cookie identity, rate limits, honeypot, duplicate prevention, and comment moderation UI. All pnpm check steps and 46 database integration tests pass. |
 | 10 | Guest-to-Admin Messaging | COMPLETED | Guest conversation creation with 90-day access tokens, persistent message history, admin inbox with status filters and replies, Socket.IO live updates, rate limits, honeypot, and duplicate-submission protection. All pnpm check steps pass (25 routes, 29 API tests). |
-| 11 | Real-Time Notifications | NOT_STARTED | |
+| 11 | Real-Time Notifications | COMPLETED | Notification persistence, Socket.IO per-user rooms, admin bell with unread badge, mark-read/mark-all-read, dedup protection, full-page notifications view. All pnpm check steps pass (26 routes, 29 API tests). |
 | 12 | Category-Based Email Subscriptions | NOT_STARTED | |
 | 13 | Transactional Email and Automated Article Alerts | NOT_STARTED | |
 | 14 | Administrative Content Management Dashboard | NOT_STARTED | |
@@ -643,7 +643,7 @@ Allow readers to contact the publication without creating an account.
 
 # Phase 11 — Real-Time Notifications
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -669,6 +669,17 @@ Provide live updates for relevant administrative activities without requiring a 
 - Read states persist in the database.
 - Socket events do not expose private data to unauthorized clients.
 - Duplicate event delivery does not corrupt notification state.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Notification persistence using the existing `notifications` table (from Phase 2); three notification types: `new_conversation`, `new_guest_message`, `new_comment`; `createNotification()` with `UniqueConstraintError` catch for dedup on `(recipient_id, dedupe_key)` unique index; `listNotifications()` with newest-first ordering, unread filter, and offset pagination; `countUnreadNotifications()`; `markNotificationRead()` scoped to recipient (idempotent); `markAllNotificationsRead()`; `findAdminIdsByPermission()` queries all active admin users with a given permission; `notifyStaffByPermission()` fan-out with per-recipient hourly dedup key. Notifications are triggered for all `messages:manage` staff when a guest creates a conversation or sends a message — fire-and-forget so guest responses are not delayed. Socket.IO integration: the existing `attachMessagingSocket` extended to also join every authenticated staff socket into their `admin:notifications:<userId>` room; `notificationsRealtime` event bus emits `notification:new`, `notification:read`, and `notification:count` events to the per-user room. REST endpoints under `/api/admin/notifications`: `GET /` (list, pagination, unread filter), `GET /unread-count`, `POST /read-all` (CSRF), `POST /:id/read` (CSRF, 404 for unowned notifications). All responses `Cache-Control: no-store`. Admin header component (`app/admin/_components/admin-header.tsx`) with sticky navigation, permission-gated links, and notification bell. `NotificationBell` client component with unread badge (max 99+), dropdown panel showing last 25 notifications, mark-all-read, entity links, relative timestamps, empty state, and loading/error states. Notifications recovered from REST API on panel open and after socket reconnect. Full-page notifications list at `/admin/notifications` with unread-only filter toggle, pagination, and mark-all-read. Admin dashboard and notifications page use `AdminHeader`. Socket instances use `useState(() => createMessagingSocket())` to avoid reading `ref.current` during render. Notification payloads reference entity IDs and types but do not contain message body text.
+- **Files or modules changed:** `backend/src/notifications/validation.ts` (new), `backend/src/notifications/realtime.ts` (new), `backend/src/notifications/service.ts` (new), `backend/src/routes/admin-notifications.ts` (new), `backend/src/messaging/socket.ts` (extended), `backend/src/routes/public-messages.ts` (notification fan-out on new conversation/guest message), `backend/src/routes/admin.ts` (mount `/notifications` router), `backend/package.json` (add `notifications.test.ts` to `test:db` script), `backend/tests/notifications.test.ts` (new, 19 tests), `lib/admin-api.ts` (AdminNotification types, listNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead), `lib/messaging-socket.ts` (NOTIFICATION_EVENTS, notification payload types), `app/admin/_components/admin-header.tsx` (new), `app/admin/_components/notification-bell.tsx` (new), `app/admin/notifications/page.tsx` (new), `app/admin/page.tsx` (uses AdminHeader, useState socket).
+- **Tests and checks performed:** `pnpm check` run to completion — frontend `next typegen` + TypeScript ✓; frontend ESLint ✓; API TypeScript ✓; API ESLint ✓; 29 API tests pass (74 skipped including 19 notification integration tests requiring `TEST_DATABASE_URL`); Next.js production build ✓ — 26 routes including `/admin/notifications`; API production build ✓. Notification integration tests (19 tests in `notifications.test.ts`) run with `pnpm --dir backend test:db` and cover: service CRUD, dedup, unread count, mark-read idempotency, authorization isolation, unread filter, REST auth/CSRF/ownership, Socket.IO room membership, realtime event delivery, cross-user isolation, count event on mark-all-read, and notification triggers on new guest conversations.
+- **Results:** All `pnpm check` steps pass. Lint fixes applied: `refreshCount()` in `useEffect` wrapped in `void Promise.resolve().then(refreshCount)`; socket instances use `useState` lazy initializer instead of `useRef` to avoid the `react-hooks/refs` rule; `setIsLoading(true)` removed from effect body; TypeScript optional chaining on array element access in tests.
+- **Outstanding issues or blockers:** Notification integration tests require a disposable PostgreSQL test database (`TEST_DATABASE_URL`). The `new_comment` notification type is defined but not yet triggered — comment submission is by anonymous readers without staff recipients at this stage. Notification triggers for other admin events (article publication, comment moderation) are deferred to future phases.
+- **External/manual steps:** No new database migration is required; the `notifications` table (including the `dedupe_key` unique index on `(recipient_id, dedupe_key)`) was created in Phase 2 migration `20261025140400-create-guests-and-interactions`. The Socket.IO notification rooms share the same server instance as messaging — no separate deployment configuration is needed.
+- **Branch and commit:** `feature/phase-11-real-time-notifications`; commit details reported in the task summary.
 
 ---
 

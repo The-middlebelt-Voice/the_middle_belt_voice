@@ -12,6 +12,12 @@ export const MESSAGING_EVENTS = {
   ERROR: "conversation:error",
 } as const;
 
+export const NOTIFICATION_EVENTS = {
+  NEW: "notification:new",
+  READ: "notification:read",
+  COUNT: "notification:count",
+} as const;
+
 export interface RealtimeConversationMessage {
   id: string;
   conversationId: string;
@@ -36,6 +42,32 @@ export interface ConversationUpdatedPayload {
 export interface ConversationErrorPayload {
   code: string;
   message: string;
+}
+
+export interface NotificationPayload {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationNewEventPayload {
+  notification: NotificationPayload;
+  unreadCount: number;
+}
+
+export interface NotificationReadEventPayload {
+  notificationId: string;
+  unreadCount: number;
+}
+
+export interface NotificationCountEventPayload {
+  unreadCount: number;
 }
 
 function socketBaseUrl(): string {
