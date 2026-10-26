@@ -13,6 +13,9 @@ async function main(): Promise<void> {
   console.info(
     `Removed ${result.deletedGuests} expired anonymous reader identit${result.deletedGuests === 1 ? "y" : "ies"}.`,
   );
+  console.info(
+    `Removed ${result.deletedSubscriptionTokens} expired or used subscription token(s).`,
+  );
 }
 
 main()

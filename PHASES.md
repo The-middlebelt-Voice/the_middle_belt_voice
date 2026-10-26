@@ -190,7 +190,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 9 | Article Likes, Comments, and Reader Interaction | COMPLETED | Anonymous likes and moderated comments with guest cookie identity, rate limits, honeypot, duplicate prevention, and comment moderation UI. All pnpm check steps and 46 database integration tests pass. |
 | 10 | Guest-to-Admin Messaging | COMPLETED | Guest conversation creation with 90-day access tokens, persistent message history, admin inbox with status filters and replies, Socket.IO live updates, rate limits, honeypot, and duplicate-submission protection. All pnpm check steps pass (25 routes, 29 API tests). |
 | 11 | Real-Time Notifications | COMPLETED | Notification persistence, Socket.IO per-user rooms, admin bell with unread badge, mark-read/mark-all-read, dedup protection, full-page notifications view. All pnpm check steps pass (26 routes, 29 API tests). |
-| 12 | Category-Based Email Subscriptions | NOT_STARTED | |
+| 12 | Category-Based Email Subscriptions | COMPLETED | Subscribe form with double opt-in, token verification, preference management, unsubscribe with suppression, cleanup integration. All pnpm check steps pass (30 routes, 29 API tests). |
 | 13 | Transactional Email and Automated Article Alerts | NOT_STARTED | |
 | 14 | Administrative Content Management Dashboard | NOT_STARTED | |
 | 15 | Media Uploads and File Security | NOT_STARTED | |
@@ -685,7 +685,7 @@ Provide live updates for relevant administrative activities without requiring a 
 
 # Phase 12 — Category-Based Email Subscriptions
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -713,6 +713,17 @@ Allow readers to follow selected categories and receive email updates without cr
 - Preference changes and unsubscribe work correctly.
 - Unsubscribed readers do not receive future category alerts.
 - Verification tokens cannot be reused after successful consumption.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** `backend/src/subscriptions/service.ts` — `subscribe()` with normalised email, active-category validation, suppression check (silently succeeds to prevent email enumeration), pending re-subscription (re-issues verify token and updates categories), active re-subscription (issues manage token), new subscription in a transaction; `verifySubscription()` consumes the verify token, sets `status=active` and `verifiedAt`, issues a manage token; `loadPreferences()` and `updatePreferences()` use a non-consuming manage token; `loadUnsubscribeContext()` returns a masked email; `confirmUnsubscribe()` consumes the token, sets `status=unsubscribed`, and upserts an `email_suppressions` record; `cleanupExpiredSubscriptionTokens()` deletes expired and used tokens. Token TTLs: verify 48 hours, manage 7 days, unsubscribe 90 days. `backend/src/subscriptions/validation.ts` — Zod schemas for all six endpoints. `backend/src/routes/public-subscriptions.ts` — `POST /api/subscribe` (honeypot, rate-limit, dev returns raw token), `GET /api/subscribe/verify`, `GET /api/subscribe/manage`, `PATCH /api/subscribe/manage`, `GET /api/subscribe/unsubscribe`, `POST /api/subscribe/unsubscribe`; all `Cache-Control: no-store`. Routes added to `content-lazy.ts` and `public-content.ts`. `createSubscriptionRateLimiter` (10 per hour) added to `rate-limit.ts`. `cleanup-service.ts` extended to delete expired subscription tokens (now returns `deletedSubscriptionTokens`); `cleanup-auth-cli.ts` updated to print the count. Frontend: four public pages each split into a Server Component `page.tsx` (metadata + static shell) and a Client Component `_client.tsx` (interactive logic): `/subscribe` (email + category checkboxes, honeypot); `/subscribe/verify` (token from query string, verify on mount, manage-token link on success); `/subscribe/manage` (token from query string, load prefs + categories in parallel, checkbox update form, link to unsubscribe); `/subscribe/unsubscribe` (token from query string, masked email, confirm button, suppression on confirm). `fetchCategoriesForSubscription()` added to `lib/reader-api.ts` for client-side category fetching (avoids importing server-only `lib/api.ts` in Client Components). `SubscriptionToken` model updated with `subscription?` association property. Subscribe link added to footer Publication section in `lib/site.ts`. `backend/tests/subscriptions.test.ts` — 18 integration tests covering the full flow.
+- **Files or modules changed:** `backend/src/subscriptions/validation.ts` (new), `backend/src/subscriptions/service.ts` (new), `backend/src/routes/public-subscriptions.ts` (new), `backend/src/routes/public-content.ts`, `backend/src/routes/content-lazy.ts`, `backend/src/middleware/rate-limit.ts`, `backend/src/auth/cleanup-service.ts`, `backend/src/auth/cleanup-auth-cli.ts`, `backend/src/models/subscription-token.ts`, `backend/package.json`, `backend/tests/subscriptions.test.ts` (new), `lib/reader-api.ts`, `lib/site.ts`, `app/(public)/subscribe/page.tsx` (new), `app/(public)/subscribe/_client.tsx` (new), `app/(public)/subscribe/verify/page.tsx` (new), `app/(public)/subscribe/verify/_client.tsx` (new), `app/(public)/subscribe/manage/page.tsx` (new), `app/(public)/subscribe/manage/_client.tsx` (new), `app/(public)/subscribe/unsubscribe/page.tsx` (new), `app/(public)/subscribe/unsubscribe/_client.tsx` (new).
+- **Tests and checks performed:** `pnpm check` run to completion — frontend `next typegen` + TypeScript ✓; frontend ESLint ✓; API TypeScript ✓; API ESLint ✓; 29 API tests pass (92 skipped including 18 subscription integration tests requiring `TEST_DATABASE_URL`); Next.js production build ✓ — 30 routes including all four `/subscribe` pages; API production build ✓. Subscription integration tests run with `TEST_DATABASE_URL=... pnpm --dir backend test:db`.
+- **Results:** All `pnpm check` steps pass. Fixes applied during development: `Notice tone` changed from unsupported `"success"` to `"info"`; `ButtonLink variant` changed from unsupported `"outline"` to `"secondary"`; pages split into Server/Client components to prevent `metadata` export from Client Components and avoid importing `next/cache` (server-only) from Client Components; `SubscriptionToken.subscription` association property declared; `destroy()` return type corrected (plain number, not tuple).
+- **Outstanding issues or blockers:** Actual email delivery (verification links, manage links, unsubscribe links) is deferred to Phase 13. In `NODE_ENV !== 'production'`, the raw verification token is included in the `POST /api/subscribe` response so the flow can be exercised without an email provider. Subscription integration tests require a disposable PostgreSQL test database.
+- **External/manual steps:** No new migration is required — the `email_subscriptions`, `subscription_categories`, `subscription_tokens`, and `email_suppressions` tables were created in Phase 2 migration `20261025140700-create-subscriptions.ts`. Schedule `pnpm --dir backend auth:cleanup:deploy` to also remove expired subscription tokens.
+- **Branch and commit:** `feature/phase-12-category-email-subscriptions`; commit details reported in the task summary.
 
 ---
 

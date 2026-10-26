@@ -1,0 +1,28 @@
+import { PageIntro } from "@/components/page-intro";
+import { createPageMetadata } from "@/lib/metadata";
+import { SubscribeForm } from "./_client";
+
+export const metadata = createPageMetadata({
+  title: "Subscribe",
+  description:
+    "Receive email updates from The Middle Belt Voice for the topics you care about.",
+  path: "/subscribe",
+});
+
+export default function SubscribePage() {
+  return (
+    <>
+      <PageIntro
+        eyebrow="Subscribe"
+        title="Stay informed on the topics you choose"
+        description="Select the categories you want to follow and enter your email. You will receive a confirmation link before any newsletters are sent."
+      />
+
+      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="max-w-xl">
+          <SubscribeForm />
+        </div>
+      </section>
+    </>
+  );
+}

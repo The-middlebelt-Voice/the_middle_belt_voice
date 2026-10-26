@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "test": "REDIS_URL= NODE_ENV=test vitest run",
     "test:watch": "REDIS_URL= NODE_ENV=test vitest",
-    "test:db": "REDIS_URL= NODE_ENV=test vitest run tests/database.test.ts tests/auth.test.ts tests/content.test.ts tests/interactions.test.ts tests/messages.test.ts tests/notifications.test.ts",
+    "test:db": "REDIS_URL= NODE_ENV=test vitest run tests/database.test.ts tests/auth.test.ts tests/content.test.ts tests/interactions.test.ts tests/messages.test.ts tests/notifications.test.ts tests/subscriptions.test.ts",
     "test:redis": "REDIS_URL= NODE_ENV=test vitest run tests/rate-limit-redis.test.ts",
     "db:migrate": "tsx src/database/cli.ts up",
     "db:migrate:deploy": "node dist/database/cli.js up",

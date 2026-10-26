@@ -248,3 +248,103 @@ export function markGuestConversationRead(
     headers: conversationHeaders(accessToken),
   });
 }
+
+// ─── Email subscriptions ──────────────────────────────────────────────────────
+
+export interface PublicCategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  articleCount: number;
+}
+
+/**
+ * Fetches the list of active public categories. Safe to call from Client
+ * Components — uses the reader-API fetch helper (no server-only imports).
+ */
+export function fetchCategoriesForSubscription(): Promise<PublicCategoryItem[]> {
+  return request<PublicCategoryItem[]>("/categories");
+}
+
+export interface SubscriptionData {
+  id: string;
+  status: "pending" | "active" | "unsubscribed";
+  categoryIds: string[];
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface SubscribeResult {
+  message: string;
+  /** Development-only: raw verification token (omitted in production). */
+  verificationToken?: string;
+}
+
+export interface VerifyResult extends SubscriptionData {
+  /** Development-only: raw manage-preferences token (omitted in production). */
+  manageToken?: string;
+}
+
+export interface ManageResult extends SubscriptionData {
+  message?: string;
+}
+
+export interface UnsubscribeContext {
+  maskedEmail: string;
+}
+
+export interface UnsubscribeResult {
+  maskedEmail: string;
+  message: string;
+}
+
+export function subscribeToCategories(input: {
+  email: string;
+  categoryIds: string[];
+  website?: string;
+}): Promise<SubscribeResult> {
+  return request<SubscribeResult>("/subscribe", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function verifySubscription(token: string): Promise<VerifyResult> {
+  return request<VerifyResult>(
+    `/subscribe/verify?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function loadSubscriptionPreferences(
+  token: string,
+): Promise<ManageResult> {
+  return request<ManageResult>(
+    `/subscribe/manage?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function updateSubscriptionPreferences(
+  token: string,
+  categoryIds: string[],
+): Promise<ManageResult> {
+  return request<ManageResult>("/subscribe/manage", {
+    method: "PATCH",
+    body: JSON.stringify({ token, categoryIds }),
+  });
+}
+
+export function loadUnsubscribeContext(
+  token: string,
+): Promise<UnsubscribeContext> {
+  return request<UnsubscribeContext>(
+    `/subscribe/unsubscribe?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function confirmUnsubscribe(token: string): Promise<UnsubscribeResult> {
+  return request<UnsubscribeResult>("/subscribe/unsubscribe", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
