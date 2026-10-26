@@ -61,7 +61,6 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
             <Link
               href={`/categories/${article.category.slug}`}
               className="text-[0.68rem] font-semibold uppercase tracking-widest text-gold-ink hover:text-gold focus-visible:rounded-sm"
-              onClick={(e) => e.stopPropagation()}
             >
               {article.category.name}
             </Link>

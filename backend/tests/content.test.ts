@@ -43,6 +43,7 @@ describeContent("editorial content management", () => {
   let AuditLogModel: typeof import("../src/models/audit-log.js").AuditLog;
   let ArticleModel: typeof import("../src/models/article.js").Article;
   let MediaAssetModel: typeof import("../src/models/media-asset.js").MediaAsset;
+  let MagazineEditionModel: typeof import("../src/models/magazine-edition.js").MagazineEdition;
   let closeDatabase: () => Promise<void>;
   let publishDueScheduledArticles: typeof import("../src/content/scheduled-publication.js").publishDueScheduledArticles;
   let hashPassword: (password: string) => Promise<string>;
@@ -180,6 +181,7 @@ describeContent("editorial content management", () => {
     AuditLogModel = modelsModule.AuditLog;
     ArticleModel = modelsModule.Article;
     MediaAssetModel = modelsModule.MediaAsset;
+    MagazineEditionModel = modelsModule.MagazineEdition;
     publishDueScheduledArticles =
       scheduledModule.publishDueScheduledArticles;
     hashPassword = passwordModule.hashPassword;
@@ -722,6 +724,7 @@ describeContent("editorial content management", () => {
       where: { categoryId: category.id, status: "published" },
     });
     expect(categoryCount).toBe(0);
+  });
 
   // ── Magazine tests ──────────────────────────────────────────────────────────
 
@@ -758,9 +761,270 @@ describeContent("editorial content management", () => {
     });
   }
 
+  it("searches, filters, sorts, and paginates published articles", async () => {
+    const token = `search${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    const draftToken = `draft${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    const categoryA = await createCategory({ name: `Search A ${token}` });
+    const categoryB = await createCategory({ name: `Search B ${token}` });
+    const topicName = `Topic ${token}`;
+
+    const first = await createArticle(categoryA.id, {
+      title: `First ${token} report`,
+      body: `<p>The ${token} economy is changing.</p>`,
+      format: "news",
+      tags: [topicName],
+    });
+    const second = await createArticle(categoryA.id, {
+      title: `Second ${token} analysis`,
+      body: `<p>Analysis of the ${token} economy.</p>`,
+      format: "analysis",
+      tags: ["Middle Belt"],
+    });
+    const third = await createArticle(categoryB.id, {
+      title: `Third ${token} interview`,
+      body: `<p>An interview about ${token}.</p>`,
+      format: "interview",
+      tags: ["Middle Belt"],
+    });
+    const draft = await createArticle(categoryA.id, {
+      title: `Draft ${draftToken} report`,
+      body: `<p>Unpublished ${draftToken} notes.</p>`,
+      tags: [`Draft topic ${draftToken}`],
+    });
+
+    for (const article of [first, second, third]) {
+      const published = await adminLogin.agent
+        .post(`/api/admin/articles/${article.id}/publish`)
+        .set("X-CSRF-Token", adminLogin.csrf);
+      expect(published.status).toBe(200);
+    }
+
+    await ArticleModel.update(
+      { publishedAt: new Date("2024-01-01T00:00:00.000Z") },
+      { where: { id: first.id } },
+    );
+    await ArticleModel.update(
+      { publishedAt: new Date("2024-02-01T00:00:00.000Z") },
+      { where: { id: second.id } },
+    );
+    await ArticleModel.update(
+      { publishedAt: new Date("2024-03-01T00:00:00.000Z") },
+      { where: { id: third.id } },
+    );
+
+    const search = await request(app).get("/api/articles").query({ q: token });
+    expect(search.status).toBe(200);
+    const searchIds = search.body.data.map(
+      (article: { id: string }) => article.id,
+    );
+    expect(searchIds.sort()).toEqual([first.id, second.id, third.id].sort());
+    expect(searchIds).not.toContain(draft.id);
+    expect(search.body.meta).toMatchObject({
+      page: 1,
+      pageSize: 20,
+      total: 3,
+      totalPages: 1,
+      sort: "relevance",
+      query: token,
+    });
+    expect(search.body.data[0]).not.toHaveProperty("editorialNotes");
+    expect(search.body.data[0]).not.toHaveProperty("status");
+
+    const firstPage = await request(app)
+      .get("/api/articles")
+      .query({ q: token, limit: 2, page: 1 });
+    const secondPage = await request(app)
+      .get("/api/articles")
+      .query({ q: token, limit: 2, page: 2 });
+    expect(firstPage.body.data).toHaveLength(2);
+    expect(secondPage.body.data).toHaveLength(1);
+    expect(firstPage.body.meta).toMatchObject({
+      page: 1,
+      pageSize: 2,
+      total: 3,
+      totalPages: 2,
+    });
+    expect(secondPage.body.meta).toMatchObject({
+      page: 2,
+      pageSize: 2,
+      total: 3,
+      totalPages: 2,
+    });
+
+    const categoryFilter = await request(app)
+      .get("/api/articles")
+      .query({ q: token, category: categoryA.slug });
+    expect(categoryFilter.body.meta.total).toBe(2);
+    expect(
+      categoryFilter.body.data.map((article: { id: string }) => article.id).sort(),
+    ).toEqual([first.id, second.id].sort());
+
+    const tagFilter = await request(app)
+      .get("/api/articles")
+      .query({ q: token, tag: first.tags[0]!.slug });
+    expect(tagFilter.body.meta.total).toBe(1);
+    expect(tagFilter.body.data[0].id).toBe(first.id);
+
+    const formatFilter = await request(app)
+      .get("/api/articles")
+      .query({ q: token, format: "analysis" });
+    expect(formatFilter.body.meta.total).toBe(1);
+    expect(formatFilter.body.data[0].id).toBe(second.id);
+
+    const oldest = await request(app)
+      .get("/api/articles")
+      .query({ q: token, sort: "oldest" });
+    expect(oldest.body.data[0].id).toBe(first.id);
+    expect(oldest.body.meta.sort).toBe("oldest");
+
+    const newest = await request(app)
+      .get("/api/articles")
+      .query({ q: token, sort: "newest" });
+    expect(newest.body.data[0].id).toBe(third.id);
+
+    const onlyDraft = await request(app)
+      .get("/api/articles")
+      .query({ q: draftToken });
+    expect(onlyDraft.body.meta.total).toBe(0);
+    expect(onlyDraft.body.data).toEqual([]);
+
+    const tags = await request(app).get("/api/tags");
+    expect(tags.status).toBe(200);
+    const publicTopic = tags.body.data.find(
+      (tag: { slug: string }) => tag.slug === first.tags[0]!.slug,
+    );
+    expect(publicTopic.articleCount).toBeGreaterThanOrEqual(1);
+    expect(
+      tags.body.data.some(
+        (tag: { slug: string }) => tag.slug === draft.tags[0]!.slug,
+      ),
+    ).toBe(false);
+
+    for (const query of [
+      { page: 0 },
+      { limit: 51 },
+      { sort: "unsupported" },
+      { category: "Not_A_Slug" },
+    ]) {
+      const invalid = await request(app).get("/api/articles").query(query);
+      expect(invalid.status).toBe(400);
+      expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("searches and paginates published magazines without exposing drafts", async () => {
+    const token = `edition${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    const draftToken = `draft${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    const media = await createMediaAsset();
+
+    const first = await createMagazine({
+      title: `First ${token} edition`,
+      description: `The first ${token} edition.`,
+      fileMediaId: media.id,
+    });
+    const second = await createMagazine({
+      title: `Second ${token} edition`,
+      description: `The second ${token} edition.`,
+      fileMediaId: media.id,
+    });
+    const third = await createMagazine({
+      title: `Third ${token} edition`,
+      description: `The third ${token} edition.`,
+      fileMediaId: media.id,
+    });
+    const draft = await createMagazine({
+      title: `Draft ${draftToken} edition`,
+      description: `Unpublished ${draftToken} edition.`,
+      fileMediaId: media.id,
+    });
+
+    for (const magazine of [first, second, third]) {
+      const published = await adminLogin.agent
+        .post(`/api/admin/magazines/${magazine.body.data.id}/publish`)
+        .set("X-CSRF-Token", adminLogin.csrf);
+      expect(published.status).toBe(200);
+    }
+
+    await MagazineEditionModel.update(
+      { publishedAt: new Date("2024-04-01T00:00:00.000Z") },
+      { where: { id: first.body.data.id } },
+    );
+    await MagazineEditionModel.update(
+      { publishedAt: new Date("2024-05-01T00:00:00.000Z") },
+      { where: { id: second.body.data.id } },
+    );
+    await MagazineEditionModel.update(
+      { publishedAt: new Date("2024-06-01T00:00:00.000Z") },
+      { where: { id: third.body.data.id } },
+    );
+
+    const search = await request(app)
+      .get("/api/magazines")
+      .query({ q: token });
+    expect(search.status).toBe(200);
+    const searchIds = search.body.data.map(
+      (magazine: { id: string }) => magazine.id,
+    );
+    expect(searchIds.sort()).toEqual(
+      [
+        first.body.data.id,
+        second.body.data.id,
+        third.body.data.id,
+      ].sort(),
+    );
+    expect(searchIds).not.toContain(draft.body.data.id);
+    expect(search.body.meta).toMatchObject({
+      total: 3,
+      totalPages: 1,
+      sort: "relevance",
+      query: token,
+    });
+    expect(search.body.data[0]).not.toHaveProperty("status");
+    expect(search.body.data[0]).not.toHaveProperty("createdBy");
+
+    const paged = await request(app)
+      .get("/api/magazines")
+      .query({ q: token, page: 2, limit: 2 });
+    expect(paged.body.data).toHaveLength(1);
+    expect(paged.body.meta).toMatchObject({
+      page: 2,
+      pageSize: 2,
+      total: 3,
+      totalPages: 2,
+    });
+
+    const oldest = await request(app)
+      .get("/api/magazines")
+      .query({ q: token, sort: "oldest" });
+    expect(oldest.body.data[0].id).toBe(first.body.data.id);
+
+    const newest = await request(app)
+      .get("/api/magazines")
+      .query({ q: token, sort: "newest" });
+    expect(newest.body.data[0].id).toBe(third.body.data.id);
+
+    const onlyDraft = await request(app)
+      .get("/api/magazines")
+      .query({ q: draftToken });
+    expect(onlyDraft.body.meta.total).toBe(0);
+
+    for (const query of [
+      { page: 0 },
+      { limit: 51 },
+      { sort: "unsupported" },
+    ]) {
+      const invalid = await request(app).get("/api/magazines").query(query);
+      expect(invalid.status).toBe(400);
+      expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
   it("protects magazine administration and enforces permissions", async () => {
     await request(app).get("/api/admin/magazines").expect(401);
-    await request(app).get("/api/magazines").expect(404);
+    const publicMagazines = await request(app)
+      .get("/api/magazines")
+      .expect(200);
+    expect(Array.isArray(publicMagazines.body.data)).toBe(true);
 
     const moderatorMagazines = await moderatorLogin.agent.get(
       "/api/admin/magazines",
@@ -904,6 +1168,5 @@ describeContent("editorial content management", () => {
     );
     expect(publicIds.has(draft.body.data.id)).toBe(false);
     expect(publicIds.has(archived.body.data.id)).toBe(false);
-  });
   });
 });

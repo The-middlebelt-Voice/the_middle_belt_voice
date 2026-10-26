@@ -186,7 +186,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 5 | Categories and Editorial Content Management | COMPLETED | Category and article services, admin/public APIs, serializers, validation, HTML sanitization, scheduling, publish-due CLI, Next.js /api/revalidate endpoint, frontend admin content management pages, and full pnpm check suite verified locally. |
 | 6 | Article Reading Experience and Discovery | COMPLETED | lib/api.ts public helpers, ArticleCard component, homepage feed, /news listing with pagination, /categories listing, /categories/[slug], /news/[slug] with sharing/related/SEO, not-found pages, prose CSS, Suspense fix for dynamic routes. pnpm check passes. |
 | 7 | Digital Magazine Management and Reader | COMPLETED | Magazine service, admin/public APIs, serializers, validation, frontend archive/detail pages with PDF reader fallback, admin management page, integration tests. pnpm check passes. |
-| 8 | Search, Filtering, and Content Navigation | NOT_STARTED | |
+| 8 | Search, Filtering, and Content Navigation | COMPLETED | Full-text article and magazine search, category/topic/format filters, sorting, pagination, public tag discovery, search page, GIN indexes, and integration tests. All `pnpm check` steps and 39 database/API integration tests pass. |
 | 9 | Article Likes, Comments, and Reader Interaction | NOT_STARTED | |
 | 10 | Guest-to-Admin Messaging | NOT_STARTED | |
 | 11 | Real-Time Notifications | NOT_STARTED | |
@@ -518,7 +518,7 @@ Make digital magazines a first-class part of the publication, with their own arc
 
 # Phase 8 — Search, Filtering, and Content Navigation
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -543,6 +543,17 @@ Help readers find relevant articles and magazines.
 - Draft content never appears publicly.
 - Invalid parameters are handled safely.
 - Search works on mobile and is keyboard accessible.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** PostgreSQL full-text search for published articles and magazines using `websearch_to_tsquery('english', ...)` and `ts_rank`; article search covers titles, excerpts, and body text, while magazine search covers titles and descriptions. Added GIN expression indexes in migration `20261026120000-add-public-search-indexes.ts`. Public article listing accepts `q`, `category`, `tag`, `format`, `sort` (`relevance`, `newest`, `oldest`), `page`, and `limit`; magazine listing accepts `q`, `sort`, `page`, and `limit`. Category/tag/format filters use published and active-category predicates and `EXISTS` joins with escaped values. Responses include pagination metadata (`page`, `pageSize`, `total`, `totalPages`, `sort`, `query`) and never expose drafts, archived, review, or scheduled content or internal editorial fields. Added `GET /api/tags` with counts limited to published articles. Added strict Zod query validation for page limits, sort values, slug shapes, and query length. Frontend adds `/search` with shareable GET URLs, content-type tabs, category/topic/format filters, sorting, combined preview results, paginated story/magazine result modes, empty/loading/error states, and noindex metadata. Added `Select`, `Pagination`, and extracted `MagazineCard`; `/news` and category pages now use server-side pagination; article tags link into search; Search was added to primary navigation and footer Explore links. Fixed the latent malformed test nesting in `content.test.ts` and corrected a stale public magazine assertion so the full database suite executes.
+- **Files or modules changed:** `backend/src/content/validation.ts`, `backend/src/content/magazine-validation.ts`, `backend/src/content/article-service.ts`, `backend/src/content/magazine-service.ts`, `backend/src/content/tag-service.ts` (new), `backend/src/routes/public-content.ts`, `backend/src/routes/content-lazy.ts`, `backend/src/database/migrations/20261026120000-add-public-search-indexes.ts` (new), `backend/tests/content.test.ts`, `lib/api.ts`, `components/ui/form-controls.tsx`, `components/pagination.tsx` (new), `components/magazine-card.tsx` (new), `components/article-card.tsx` (event-handler fix), `lib/site.ts`, `app/(public)/search/page.tsx` (new), `app/(public)/search/_search-experience.tsx` (new), `app/(public)/news/page.tsx`, `app/(public)/categories/[slug]/page.tsx`, `app/(public)/news/[slug]/page.tsx`, `app/(public)/magazines/page.tsx`, `README.md`.
+- **Tests and checks performed:** Frontend `next typegen` + TypeScript ✓; frontend ESLint ✓; API TypeScript ✓; API ESLint ✓; API tests 29 passed (42 skipped external-service tests). Database/API integration suite run against local PostgreSQL: 39 passed, including the two new Phase 8 tests for article and magazine search/filter/sort/pagination and draft exclusion. Next.js production build ✓ — 23 routes (7 static, 10 partial prerender, 1 dynamic); API production build ✓. Browser verification at `localhost:3000`: `/search?q=agriculture` rendered two stories and one magazine; format filter submitted shareable query parameters; article tag linked to `/search?type=articles&tag=agriculture`; `/news`, category, magazines, and article detail routes rendered without Next.js MCP runtime errors; mobile viewport 390px had no horizontal overflow.
+- **Results:** All Phase 8 acceptance criteria verified locally. Search, filters, sorting, pagination, draft exclusion, invalid-parameter handling, tag discovery, lint, type checks, production builds, and mobile layout pass.
+- **Outstanding issues or blockers:** Production media URLs remain deferred to Phase 15. Search indexes must be applied through the deployment migration workflow.
+- **External/manual steps:** Apply migration `20261026120000-add-public-search-indexes` through the normal migration workflow when deploying. Database integration tests require `TEST_DATABASE_URL`.
+- **Branch and commit:** `feature/phase-08-search-filtering-and-content-navigation`; commit details reported in the task summary.
 
 ---
 
