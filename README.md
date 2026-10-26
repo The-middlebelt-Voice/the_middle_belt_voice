@@ -10,11 +10,32 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 8 — Search, Filtering, and Content Navigation.**
+**Phase 9 — Article Likes, Comments, and Reader Interaction.**
 
-Phases 1–7 established the backend, editorial management, public reading
-experience, and digital magazines. Phase 8 helps readers find published
-content:
+Phases 1–8 established the backend, editorial management, public reading
+experience, digital magazines, and content discovery. Phase 9 adds anonymous
+reader interaction:
+
+- Article likes and unlikes backed by a server-issued, HttpOnly reader cookie;
+  guest tokens are stored only as SHA-256 hashes.
+- Duplicate-like prevention, accurate live counts, and concurrent-like handling
+  through a unique database constraint.
+- Anonymous comments with display-name and body validation, a hidden honeypot
+  field, duplicate-submission checks, and pre-moderation.
+- Approval-based comment visibility: only approved comments appear publicly;
+  pending, rejected, and spam comments remain private.
+- Protected comment moderation at `/admin/comments` with status filters,
+  internal notes, approve/reject/spam actions, and permanent deletion.
+- Separate rate limits for likes and comments, optional shared Redis-backed
+  counters, `no-store` responses, and CSRF protection for administrative
+  moderation actions.
+- Comments are rendered as plain text, so submitted markup is never interpreted
+  as HTML.
+- Expired anonymous reader identities are removed by the existing maintenance
+  cleanup, while published comments retain their content without the guest
+  reference.
+
+Phase 8 also helps readers find published content:
 
 - Shareable `/search` page with content-type tabs, category, topic, and story
   format filters, sorting, loading/empty/error states, and mobile-friendly
@@ -83,18 +104,18 @@ Administrative foundations include:
   generic responses and optional shared Redis-backed counters.
 - Single-use, expiring, hashed password reset tokens and a trusted reset-link CLI.
 - Administrator-only audit-log access and audit records for sensitive actions.
-- An idempotent maintenance CLI for removing expired/revoked sessions and
-  expired/used reset tokens.
+- An idempotent maintenance CLI for removing expired/revoked sessions,
+  expired/used reset tokens, and expired guest identities.
 - Protected administrative pages at `/admin`.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
 - Structured request logging, security headers, CORS allowlisting, request body
   limits, and graceful API shutdown.
 
-Reader-interaction APIs, guest messaging, subscriptions, and full
-administration dashboards belong to later phases. Email delivery for password
-recovery is pending the email-subscription phase; use the trusted reset-link CLI
-in the meantime. Editorial policy, corrections, privacy, and terms pages remain
+Guest messaging, subscriptions, notifications, and full administration
+dashboards belong to later phases. Email delivery for password recovery is
+pending the email-subscription phase; use the trusted reset-link CLI in the
+meantime. Editorial policy, corrections, privacy, and terms pages remain
 unpublished until their content is approved. Secure guest messaging remains part
 of Phase 10.
 
@@ -281,18 +302,22 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/middle_belt_voice_te
 The integration tests run all migrations down and up, then verify required
 tables, relationships, uniqueness, cascades, check constraints, transaction
 rollback behavior, login/logout, session expiry and revocation, CSRF rejection,
-role boundaries, password reset single use, token hashing, rate limits, and
-expired/revoked authentication-record cleanup. They are skipped by the normal API
-test command when `TEST_DATABASE_URL` is not set.
+role boundaries, password reset single use, token hashing, rate limits, expired
+authentication-record cleanup, anonymous likes, comment moderation, guest
+privacy, XSS-as-text handling, duplicate prevention, and interaction rate
+limits. They are skipped by the normal API test command when
+`TEST_DATABASE_URL` is not set.
 
 ## Shared rate limiting
 
-Login, recovery, and reset endpoints use per-process memory counters when
-`REDIS_URL` is unset outside production. Set `REDIS_URL` to a shared Redis
-instance to keep counters consistent across API processes and restarts. The API
-requires `REDIS_URL` in production and refuses to start if the Redis connection
-cannot be established. If Redis becomes unavailable while running, protected
-requests fail closed rather than bypassing the limits.
+Login, password recovery, password reset, article-like, and comment endpoints
+use per-process memory counters when `REDIS_URL` is unset outside production.
+Set `REDIS_URL` to a shared Redis instance to keep counters consistent across
+API processes and restarts. The API requires `REDIS_URL` in production and
+refuses to start if the Redis connection cannot be established. If Redis becomes
+unavailable while running, protected requests fail closed rather than bypassing
+the limits. Likes allow 120 requests per ten minutes per client; comments allow
+12 submissions per fifteen minutes per client.
 
 Run the Redis integration tests against a disposable Redis instance:
 
@@ -325,8 +350,10 @@ Public routes live under `app/(public)/` and share the site frame in
 The shared design tokens are defined in `app/globals.css`. Article body
 typography uses the `.prose-article` CSS class. Public components belong in
 `components/`, while site configuration, metadata, navigation, and
-contact helpers live in `lib/`. Public API helpers for articles and categories
-live in `lib/api.ts`.
+contact helpers live in `lib/`. Server-side public API helpers for articles and
+categories live in `lib/api.ts`; browser interaction calls for likes and comments
+live in `lib/reader-api.ts` so client components do not import server-only cache
+helpers.
 
 The homepage and index pages deliberately use honest empty states because no
 editorial content has been published yet. Do not add invented headlines, dates,
@@ -388,16 +415,17 @@ The generated link points at the frontend origin from `CORS_ORIGINS`. The reset
 token is carried in the URL fragment, which browsers do not send to servers, and
 the reset page removes it from the address bar immediately.
 
-Remove expired or revoked administrator sessions and expired or used password
-reset tokens with the maintenance CLI:
+Remove expired or revoked administrator sessions, expired or used password reset
+tokens, and expired anonymous reader identities with the maintenance CLI:
 
 ```bash
 pnpm --dir backend auth:cleanup
 ```
 
 The command is idempotent, runs in a transaction, and prints only deletion
-counts. The API does not start a scheduler, so invoke the command from the
-deployment platform's scheduler or a trusted cron job. Use
+counts. Published comments are retained with their guest reference cleared.
+The API does not start a scheduler, so invoke the command from the deployment
+platform's scheduler or a trusted cron job. Use
 `pnpm --dir backend auth:cleanup:deploy` after building for a compiled runtime.
 Running it more often than daily is unnecessary for the default eight-hour
 session lifetime.
@@ -517,6 +545,12 @@ are not yet part of the default validation suite.
   `POST /login`, `POST /logout`, `POST /logout-all`, `GET /me`,
   `POST /password/forgot`, and `POST /password/reset`.
 - `GET /api/admin/audit-logs` is restricted to the `audit:read` permission.
+- Anonymous reader interaction endpoints live under `/api/articles/:slug`:
+  `GET /interactions?page=&limit=`, `POST /likes`, `DELETE /likes`, and
+  `POST /comments`. They return `Cache-Control: no-store` and `Vary: Cookie`.
+- Comment moderation endpoints live under `/api/admin/comments`:
+  `GET /?status=&limit=&offset=`, `PATCH /:id`, and `DELETE /:id`. They require
+  the `comments:moderate` permission; mutations require CSRF protection.
 - Credential and recovery mutations require JSON, state-changing authenticated
   requests require a matching `X-CSRF-Token` header and CSRF cookie, and auth
   responses use `Cache-Control: no-store`.
@@ -552,11 +586,17 @@ are not yet part of the default validation suite.
   access logs.
 - Sensitive administrative actions are recorded in `audit_logs`; audit-log
   access requires the `audit:read` permission.
-- Guest interaction records avoid storing raw IP addresses or unnecessary
-  personal data.
+- Guest identity cookies are HttpOnly and SameSite-protected. Only SHA-256
+  token hashes are stored; guest records collect no email address, raw IP
+  address, or public account profile. Expired identities are removed by the
+  maintenance cleanup, and comments retain their content without the guest
+  reference.
+- Like and comment endpoints are rate-limited and return no-store responses.
+  Comments remain hidden until an authorized moderator approves them, and are
+  rendered as plain text rather than interpreted HTML.
 - Test database resets are refused unless the database name contains `test`.
 
 ## Next phase
 
-Phase 9 introduces article likes, comments, and reader interaction.
+Phase 10 introduces secure guest-to-admin messaging.
 Do not add future-phase business features without explicit approval.

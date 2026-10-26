@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { ArticleCard } from "@/components/article-card";
 import { ButtonLink } from "@/components/ui/button";
+import { ReaderInteractions } from "./_reader-interactions";
 import { ShareButton } from "./_share-button";
 import { siteConfig, siteUrl } from "@/lib/site";
 
@@ -273,6 +274,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           </aside>
         </div>
       </div>
+
+      <ReaderInteractions key={slug} articleSlug={slug} />
 
       {/* Related articles */}
       {related.length > 0 ? (

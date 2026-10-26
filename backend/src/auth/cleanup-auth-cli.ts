@@ -10,6 +10,9 @@ async function main(): Promise<void> {
   console.info(
     `Removed ${result.deletedPasswordResetTokens} expired or used password reset token(s).`,
   );
+  console.info(
+    `Removed ${result.deletedGuests} expired anonymous reader identit${result.deletedGuests === 1 ? "y" : "ies"}.`,
+  );
 }
 
 main()

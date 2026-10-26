@@ -29,6 +29,12 @@ import {
   publicMagazineListQuerySchema,
 } from "../content/magazine-validation.js";
 import { parseInput } from "../auth/validation.js";
+import type { RateLimitStoreFactory } from "../middleware/rate-limit.js";
+import { createPublicInteractionRouter } from "./public-interactions.js";
+
+interface PublicContentRouterOptions {
+  rateLimitStoreFactory?: RateLimitStoreFactory;
+}
 
 function listMeta(
   page: number,
@@ -47,8 +53,17 @@ function listMeta(
   };
 }
 
-export function createPublicContentRouter(): Router {
+export function createPublicContentRouter(
+  options: PublicContentRouterOptions = {},
+): Router {
   const router = Router();
+
+  router.use(
+    "/articles",
+    createPublicInteractionRouter({
+      rateLimitStoreFactory: options.rateLimitStoreFactory,
+    }),
+  );
 
   router.get("/articles", async (request, response) => {
     const query = parseInput(publicArticleListQuerySchema, request.query);

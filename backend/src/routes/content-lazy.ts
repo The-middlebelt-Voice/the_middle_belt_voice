@@ -1,8 +1,15 @@
 import { Router } from "express";
 import { isDatabaseConfigured } from "../database/sequelize.js";
 import { ApiError } from "../errors/api-error.js";
+import type { RateLimitStoreFactory } from "../middleware/rate-limit.js";
 
-export function createLazyPublicContentRouter(): Router {
+export interface LazyPublicContentRouterOptions {
+  rateLimitStoreFactory?: RateLimitStoreFactory;
+}
+
+export function createLazyPublicContentRouter(
+  options: LazyPublicContentRouterOptions = {},
+): Router {
   const router = Router();
   let loadedRouter: Router | undefined;
   let loadingRouter: Promise<Router> | undefined;
@@ -31,7 +38,9 @@ export function createLazyPublicContentRouter(): Router {
     }
 
     loadingRouter ??= import("./public-content.js").then((module) =>
-      module.createPublicContentRouter(),
+      module.createPublicContentRouter({
+        rateLimitStoreFactory: options.rateLimitStoreFactory,
+      }),
     );
 
     loadingRouter

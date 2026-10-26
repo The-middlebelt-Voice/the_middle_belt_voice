@@ -2,10 +2,12 @@ import { Op } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
 import { AdminPasswordResetToken } from "../models/admin-password-reset-token.js";
 import { AdminSession } from "../models/admin-session.js";
+import { Guest } from "../models/guest.js";
 
 export interface AuthCleanupResult {
   deletedSessions: number;
   deletedPasswordResetTokens: number;
+  deletedGuests: number;
 }
 
 export async function cleanupExpiredAuthRecords(
@@ -35,9 +37,15 @@ export async function cleanupExpiredAuthRecords(
         transaction,
       });
 
+    const deletedGuests = await Guest.destroy({
+      where: { expiresAt: { [Op.lte]: now } },
+      transaction,
+    });
+
     return {
       deletedSessions,
       deletedPasswordResetTokens,
+      deletedGuests,
     };
   });
 }

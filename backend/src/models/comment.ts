@@ -6,6 +6,8 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
+import type { Article } from "./article.js";
 
 export type CommentStatus = "pending" | "approved" | "rejected" | "spam";
 
@@ -24,6 +26,8 @@ export class Comment extends Model<
   declare moderationNote: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
+  declare article?: Article;
+  declare moderatedBy?: AdminUser | null;
 }
 
 Comment.init(
