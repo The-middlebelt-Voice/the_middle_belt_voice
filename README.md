@@ -257,6 +257,10 @@ approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
 | `REDIS_URL` | In production | None in development | Shared Redis rate-limit URL; use `rediss://` when TLS is required |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
 | `TEST_REDIS_URL` | No | None | Disposable Redis URL for rate-limit integration tests |
+| `EMAIL_SMTP_URL` | No | None | SMTP connection URL for the transactional email provider (e.g. `smtp://user:pass@host:587`). Omit to run in no-op mode (emails logged, not sent). |
+| `EMAIL_FROM` | Required with `EMAIL_SMTP_URL` | None | Sender address used in the `From` header (e.g. `"The Middle Belt Voice <noreply@example.com>"`). |
+| `EMAIL_SITE_BASE_URL` | No | First `CORS_ORIGINS` entry | Public website base URL used to build links in email templates (e.g. `https://www.example.com`). |
+| `EMAIL_WEBHOOK_SECRET` | No | None | HMAC-SHA256 secret (min 32 chars) for verifying incoming email-provider webhook payloads. When unset the `/api/webhooks/email` endpoint returns 501. |
 
 API environment values are validated at startup. Invalid configuration stops the
 process with a safe error message that does not echo secret values. Database and
@@ -359,6 +363,65 @@ The tests verify shared counters across separate Redis clients, fail-closed
 behavior after the connection closes, and safe startup failure. They are skipped
 by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
 scripts set `REDIS_URL=` so a real configured Redis is never contacted.
+
+## Transactional email
+
+The API uses a provider-agnostic email adapter. Set `EMAIL_SMTP_URL` and
+`EMAIL_FROM` to enable delivery. When `EMAIL_SMTP_URL` is unset the adapter runs
+in **no-op mode**: emails are logged at `info` level and never sent. This is the
+default for local development and tests.
+
+```bash
+# backend/.env — development example using Mailtrap sandbox
+EMAIL_SMTP_URL=smtp://username:password@sandbox.smtp.mailtrap.io:2525
+EMAIL_FROM=The Middle Belt Voice <noreply@example.com>
+EMAIL_SITE_BASE_URL=http://localhost:3000
+```
+
+### Email types
+
+| Email | Triggered by |
+| --- | --- |
+| Verification | `POST /api/subscribe` (production only; dev returns raw token in response) |
+| Manage-preferences | `GET /api/subscribe/verify` after successful verification |
+| Article alert | Article published via scheduler or admin publish action |
+
+### Article alerts
+
+When an article is published, `sendArticleAlerts` fans out emails to all active
+subscribers of the article's category. Deduplication uses the
+`article_alerts_sent` table (unique `(article_id, subscription_id)` constraint)
+so retries never cause duplicate sends. Each subscriber receives their own
+manage-preferences and unsubscribe links containing fresh tokens.
+
+### Webhook events
+
+The endpoint `POST /api/webhooks/email` processes provider events. Set
+`EMAIL_WEBHOOK_SECRET` (min 32 chars) to enable it. Requests must carry an
+`X-Email-Signature: <sha256-hex>` header containing an HMAC-SHA256 of the raw
+body signed with the secret.
+
+Supported event types (sent as JSON `{ "type": "...", "email": "..." }`):
+
+| Type | Action |
+| --- | --- |
+| `bounce` | Add to `email_suppressions`, mark subscription `unsubscribed` |
+| `complaint` | Add to `email_suppressions`, mark subscription `unsubscribed` |
+| `unsubscribe` | Add to `email_suppressions`, mark subscription `unsubscribed` |
+| `delivery` | Logged only, no database change |
+
+### SPF, DKIM, and DMARC
+
+Configure your sending domain DNS records before using a live provider:
+
+- **SPF** — add a `TXT` record to your domain authorising your provider's mail
+  servers to send on your behalf (e.g. `v=spf1 include:sendgrid.net ~all`).
+- **DKIM** — add the CNAME or `TXT` records supplied by your provider under
+  `<selector>._domainkey.yourdomain.com`.
+- **DMARC** — add `_dmarc.yourdomain.com TXT "v=DMARC1; p=quarantine; rua=mailto:dmarc@yourdomain.com"`.
+
+These records are required for reliable inbox delivery. Consult your provider's
+documentation for the exact values. Do not commit provider API keys or secrets.
 
 ## Public website
 

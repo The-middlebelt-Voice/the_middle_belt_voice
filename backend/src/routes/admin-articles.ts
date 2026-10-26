@@ -20,6 +20,8 @@ import {
   scheduleArticleSchema,
   updateArticleSchema,
 } from "../content/validation.js";
+import { sendArticleAlerts } from "../email/article-alerts.js";
+import { logger } from "../config/logger.js";
 import { getAuthContext } from "../middleware/auth.js";
 import {
   requireAuth,
@@ -149,6 +151,15 @@ export function createAdminArticlesRouter(
       const article = await publishArticle(params.id, {
         ...writeOptions(request),
         revalidator: options.revalidator,
+      });
+
+      // Fire-and-forget article alert fan-out. Errors must not affect the
+      // admin response.
+      void sendArticleAlerts(article.id).catch((error) => {
+        logger.error(
+          { err: error, articleId: article.id },
+          "Article alert fan-out failed for admin publish action",
+        );
       });
 
       response.status(200).json({

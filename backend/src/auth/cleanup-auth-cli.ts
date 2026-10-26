@@ -16,6 +16,9 @@ async function main(): Promise<void> {
   console.info(
     `Removed ${result.deletedSubscriptionTokens} expired or used subscription token(s).`,
   );
+  console.info(
+    `Removed ${result.deletedArticleAlerts} article alert record(s) older than 90 days.`,
+  );
 }
 
 main()

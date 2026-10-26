@@ -5,6 +5,7 @@ import { getSequelize } from "../database/sequelize.js";
 import { logger } from "../config/logger.js";
 import { ApiError } from "../errors/api-error.js";
 import { Article } from "../models/article.js";
+import { sendArticleAlerts } from "../email/article-alerts.js";
 import {
   articleRevalidationTags,
   assertArticleReadyForPublication,
@@ -111,6 +112,17 @@ export async function publishDueScheduledArticles(
     );
 
     await revalidateSafely(options.revalidator, tags);
+
+    // Fan out article-alert emails for each newly published article.
+    // Fire-and-forget so a failing email service does not block the scheduler.
+    for (const articleId of result.publishedArticleIds) {
+      void sendArticleAlerts(articleId).catch((error) => {
+        logger.error(
+          { err: error, articleId },
+          "Article alert fan-out failed for scheduled publication",
+        );
+      });
+    }
   }
 
   return {

@@ -1,7 +1,13 @@
 import { Router } from "express";
 import { parseInput } from "../auth/validation.js";
 import { env } from "../config/env.js";
+import { logger } from "../config/logger.js";
 import { requireJsonBody } from "../middleware/auth.js";
+import { Category } from "../models/category.js";
+import {
+  sendManageEmail,
+  sendVerificationEmail,
+} from "../email/service.js";
 import {
   confirmUnsubscribe,
   loadPreferences,
@@ -67,9 +73,47 @@ export function createPublicSubscriptionRouter(
         categoryIds: input.categoryIds,
       });
 
+      // Fire the verification/manage email. Errors are logged but must not
+      // affect the HTTP response — the generic message is always returned.
+      void (async () => {
+        try {
+          // Fetch category names for the email template.
+          const categories = await Category.findAll({
+            where: { id: input.categoryIds },
+            attributes: ["name"],
+          });
+          const categoryNames = categories.map((c) => c.name);
+
+          if (env.NODE_ENV === "production") {
+            // In production always send the email.
+            await sendVerificationEmail(
+              input.email,
+              result.verificationToken,
+              categoryNames,
+            );
+          } else {
+            // In development/test, log the token so the flow can be tested
+            // without an email provider.
+            logger.info(
+              {
+                to: input.email,
+                verificationToken: result.verificationToken,
+                categoryNames,
+              },
+              "[EMAIL DEV] Verification email — use verificationToken to test the flow",
+            );
+          }
+        } catch (error) {
+          logger.error(
+            { err: error, to: input.email },
+            "Failed to dispatch subscription verification email",
+          );
+        }
+      })();
+
       // In development, include the raw token in the response so the flow can
       // be exercised without an email provider. In production the token is
-      // omitted and the email delivery phase is responsible for sending it.
+      // omitted and the email has been sent.
       const devToken =
         env.NODE_ENV !== "production" ? result.verificationToken : undefined;
 
@@ -88,8 +132,17 @@ export function createPublicSubscriptionRouter(
     const query = parseInput(verifyTokenQuerySchema, request.query);
     const result = await verifySubscription(query.token);
 
-    // Issue a manage token for the response so the reader can immediately
-    // update preferences from the confirmation page.
+    // Fire the manage-preferences email (best-effort, non-blocking).
+    void sendManageEmail(result.subscription.email, result.manageToken).catch(
+      (error) => {
+        logger.error(
+          { err: error },
+          "Failed to dispatch manage-preferences email after verification",
+        );
+      },
+    );
+
+    // Issue a manage token in dev mode so the preferences page can be tested.
     const devManageToken =
       env.NODE_ENV !== "production" ? result.manageToken : undefined;
 

@@ -191,7 +191,7 @@ Update this tracker to reflect the repository's actual state before beginning wo
 | 10 | Guest-to-Admin Messaging | COMPLETED | Guest conversation creation with 90-day access tokens, persistent message history, admin inbox with status filters and replies, Socket.IO live updates, rate limits, honeypot, and duplicate-submission protection. All pnpm check steps pass (25 routes, 29 API tests). |
 | 11 | Real-Time Notifications | COMPLETED | Notification persistence, Socket.IO per-user rooms, admin bell with unread badge, mark-read/mark-all-read, dedup protection, full-page notifications view. All pnpm check steps pass (26 routes, 29 API tests). |
 | 12 | Category-Based Email Subscriptions | COMPLETED | Subscribe form with double opt-in, token verification, preference management, unsubscribe with suppression, cleanup integration. All pnpm check steps pass (30 routes, 29 API tests). |
-| 13 | Transactional Email and Automated Article Alerts | NOT_STARTED | |
+| 13 | Transactional Email and Automated Article Alerts | COMPLETED | nodemailer SMTP adapter, HTML+text templates, verification/manage/alert/unsubscribe emails, article alert fan-out with dedup, webhook endpoint, cleanup. pnpm check passes (29 tests, 30 routes). |
 | 14 | Administrative Content Management Dashboard | NOT_STARTED | |
 | 15 | Media Uploads and File Security | NOT_STARTED | |
 | 16 | Trust, Editorial Transparency, and Reader Safety | NOT_STARTED | |
