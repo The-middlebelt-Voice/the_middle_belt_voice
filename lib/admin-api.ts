@@ -256,6 +256,43 @@ export interface AdminCommentListMeta {
   offset: number;
 }
 
+export type ConversationStatus = "open" | "awaiting_response" | "closed";
+
+export interface AdminConversationSummary {
+  id: string;
+  subject: string;
+  contactName: string;
+  contactEmail: string;
+  status: ConversationStatus;
+  unreadCount: number;
+  assignedTo: { id: string; displayName: string } | null;
+  lastMessageAt: string | null;
+  tokenExpiresAt: string;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminConversationMessage {
+  id: string;
+  senderType: "guest" | "admin";
+  body: string;
+  createdAt: string;
+  senderAdmin: { id: string; displayName: string } | null;
+  readByAdminAt: string | null;
+  readByGuestAt: string | null;
+}
+
+export interface AdminConversationDetail extends AdminConversationSummary {
+  messages: AdminConversationMessage[];
+}
+
+export interface AdminConversationListMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -681,6 +718,82 @@ export const adminApi = {
     return request<void>(
       `/admin/comments/${id}`,
       { method: "DELETE" },
+      csrfToken,
+    );
+  },
+
+  listConversations(params?: {
+    status?: ConversationStatus;
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    data: AdminConversationSummary[];
+    meta: AdminConversationListMeta;
+  }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.limit !== undefined)
+      query.set("limit", String(params.limit));
+    if (params?.offset !== undefined)
+      query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminConversationSummary>(
+      `/admin/messages${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getConversation(id: string): Promise<AdminConversationDetail> {
+    return request<AdminConversationDetail>(`/admin/messages/${id}`);
+  },
+
+  markConversationRead(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/messages/${id}/read`,
+      { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  replyToConversation(
+    id: string,
+    body: string,
+    csrfToken: string,
+  ): Promise<{
+    message: AdminConversationMessage;
+    status: ConversationStatus;
+    lastMessageAt: string | null;
+  }> {
+    return request<{
+      message: AdminConversationMessage;
+      status: ConversationStatus;
+      lastMessageAt: string | null;
+    }>(
+      `/admin/messages/${id}/messages`,
+      { method: "POST", body: JSON.stringify({ body }) },
+      csrfToken,
+    );
+  },
+
+  updateConversationStatus(
+    id: string,
+    status: ConversationStatus,
+    csrfToken: string,
+  ): Promise<{
+    id: string;
+    status: ConversationStatus;
+    lastMessageAt: string | null;
+    closedAt: string | null;
+    updatedAt: string;
+  }> {
+    return request<{
+      id: string;
+      status: ConversationStatus;
+      lastMessageAt: string | null;
+      closedAt: string | null;
+      updatedAt: string;
+    }>(
+      `/admin/messages/${id}`,
+      { method: "PATCH", body: JSON.stringify({ status }) },
       csrfToken,
     );
   },

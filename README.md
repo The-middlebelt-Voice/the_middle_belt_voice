@@ -10,11 +10,35 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 9 — Article Likes, Comments, and Reader Interaction.**
+**Phase 10 — Guest-to-Admin Messaging.**
 
-Phases 1–8 established the backend, editorial management, public reading
-experience, digital magazines, and content discovery. Phase 9 adds anonymous
-reader interaction:
+Phases 1–9 established the backend, editorial management, public reading
+experience, digital magazines, content discovery, and anonymous reader
+interaction. Phase 10 adds private guest-to-staff conversations:
+
+- A private messaging form on `/contact` that creates a persistent conversation
+  without a reader account.
+- Unguessable 90-day conversation access tokens. The raw token is returned only
+  when the conversation is created, stored as a SHA-256 hash on the server, and
+  kept in the reader's browser for returning to the conversation. It is never
+  placed in a URL.
+- A protected admin inbox at `/admin/messages` for readers with the
+  `messages:manage` permission, with status filters, pagination, conversation
+  history, read/unread tracking, replies, assignment on first reply, and
+  confirmation before closing a conversation.
+- Conversation states (`open`, `awaiting_response`, `closed`), persisted
+  unread/read timestamps, duplicate-submission protection, and per-conversation
+  access checks.
+- Socket.IO live updates for authorized admins and guests, using session-cookie
+  authentication for staff and conversation-token authorization for guests. The
+  REST API and database remain the source of truth for message history.
+- Rate limits for new conversations and guest messages, honeypot protection,
+  strict message length limits, `no-store` responses, and CSRF protection for
+  staff mutations.
+- Message bodies are rendered as plain text and are not included in structured
+  audit metadata or request logs.
+
+Phase 9 continues to provide anonymous reader interaction:
 
 - Article likes and unlikes backed by a server-issued, HttpOnly reader cookie;
   guest tokens are stored only as SHA-256 hashes.
@@ -112,12 +136,11 @@ Administrative foundations include:
 - Structured request logging, security headers, CORS allowlisting, request body
   limits, and graceful API shutdown.
 
-Guest messaging, subscriptions, notifications, and full administration
-dashboards belong to later phases. Email delivery for password recovery is
-pending the email-subscription phase; use the trusted reset-link CLI in the
-meantime. Editorial policy, corrections, privacy, and terms pages remain
-unpublished until their content is approved. Secure guest messaging remains part
-of Phase 10.
+Subscriptions, notifications, and full administration dashboards belong to later
+phases. Email delivery for password recovery is pending the email-subscription
+phase; use the trusted reset-link CLI in the meantime. Editorial policy,
+corrections, privacy, and terms pages remain unpublished until their content is
+approved.
 
 ## Technology stack
 
@@ -126,7 +149,7 @@ of Phase 10.
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS v4 |
 | API | Node.js, Express, TypeScript |
 | Database | PostgreSQL, Sequelize, and Umzug migrations |
-| Realtime | Socket.IO (later phase) |
+| Realtime | Socket.IO |
 | Package manager | pnpm 10 |
 | API tests | Vitest, Supertest, and PostgreSQL integration tests |
 
@@ -144,7 +167,8 @@ of Phase 10.
 .
 ├── app/                  Next.js App Router pages, layout, and styles
 │   ├── (public)/         Public site frame and informational routes
-│   └── admin/            Administrative authentication pages
+│   └── admin/            Administrative authentication, content, comments, and
+│                         reader-message pages
 ├── components/
 │   ├── layout/           Public frame, header, footer, and mobile navigation
 │   └── ui/               Reusable buttons, cards, dialogs, and feedback states
@@ -156,6 +180,7 @@ of Phase 10.
 │   │   ├── config/       Environment validation and structured logger
 │   │   ├── database/     Sequelize connection, migrator, CLI, and migrations
 │   │   ├── errors/       Safe API error types
+│   │   ├── messaging/    Guest conversations, authorization, and live delivery
 │   │   ├── middleware/   Auth, CSRF, rate limits, logging, and errors
 │   │   ├── models/       Sequelize models and associations
 │   │   ├── routes/       API routes
@@ -304,20 +329,25 @@ tables, relationships, uniqueness, cascades, check constraints, transaction
 rollback behavior, login/logout, session expiry and revocation, CSRF rejection,
 role boundaries, password reset single use, token hashing, rate limits, expired
 authentication-record cleanup, anonymous likes, comment moderation, guest
-privacy, XSS-as-text handling, duplicate prevention, and interaction rate
-limits. They are skipped by the normal API test command when
-`TEST_DATABASE_URL` is not set.
+privacy, XSS-as-text handling, duplicate prevention, interaction rate limits,
+guest conversation persistence and token isolation, staff inbox authorization,
+read/unread state, conversation status changes, Socket.IO room authorization and
+reconnects, and messaging rate limits. They are skipped by the normal API test
+command when `TEST_DATABASE_URL` is not set.
 
 ## Shared rate limiting
 
-Login, password recovery, password reset, article-like, and comment endpoints
-use per-process memory counters when `REDIS_URL` is unset outside production.
+Login, password recovery, password reset, article-like, comment, new guest
+conversation, and guest message endpoints use per-process memory counters when
+`REDIS_URL` is unset outside production.
 Set `REDIS_URL` to a shared Redis instance to keep counters consistent across
 API processes and restarts. The API requires `REDIS_URL` in production and
 refuses to start if the Redis connection cannot be established. If Redis becomes
 unavailable while running, protected requests fail closed rather than bypassing
 the limits. Likes allow 120 requests per ten minutes per client; comments allow
-12 submissions per fifteen minutes per client.
+12 submissions per fifteen minutes per client; new guest conversations allow 5
+per hour per client; guest messages and read updates allow 20 per fifteen minutes
+per client.
 
 Run the Redis integration tests against a disposable Redis instance:
 
@@ -345,7 +375,7 @@ Public routes live under `app/(public)/` and share the site frame in
 | `/magazines` | Digital magazine edition index |
 | `/magazines/[slug]` | Individual magazine edition detail and reader |
 | `/about` | Publication purpose, coverage, and editorial approach |
-| `/contact` | Approved public contact channel and messaging status |
+| `/contact` | Approved public contact channel and private guest messaging |
 
 The shared design tokens are defined in `app/globals.css`. Article body
 typography uses the `.prose-article` CSS class. Public components belong in
@@ -551,6 +581,22 @@ are not yet part of the default validation suite.
 - Comment moderation endpoints live under `/api/admin/comments`:
   `GET /?status=&limit=&offset=`, `PATCH /:id`, and `DELETE /:id`. They require
   the `comments:moderate` permission; mutations require CSRF protection.
+- Guest conversation endpoints live under `/api/messages`: `POST /` creates a
+  conversation and returns its one-time access token; `GET /:id`,
+  `POST /:id/messages`, and `POST /:id/read` require
+  `Authorization: Bearer <conversation-token>` and return `no-store` responses.
+- Staff messaging endpoints live under `/api/admin/messages`: `GET /` lists
+  conversations with status, limit, and offset; `GET /:id` returns the history;
+  `POST /:id/read`, `POST /:id/messages`, and `PATCH /:id` handle reads, replies,
+  and status changes. They require the `messages:manage` permission, and
+  mutations require CSRF protection.
+- Socket.IO uses the same API origin as `NEXT_PUBLIC_API_BASE_URL`. Staff sockets
+  authenticate with the HttpOnly admin session cookie and automatically join the
+  authorized admin inbox room. Guests join a conversation room only after the
+  server verifies the conversation token. Supported events are
+  `conversation:subscribe`, `conversation:unsubscribe`,
+  `conversation:subscribed`, `conversation:message`, `conversation:updated`,
+  `conversation:read`, `conversation:inbox`, and `conversation:error`.
 - Credential and recovery mutations require JSON, state-changing authenticated
   requests require a matching `X-CSRF-Token` header and CSRF cookie, and auth
   responses use `Cache-Control: no-store`.
@@ -594,9 +640,18 @@ are not yet part of the default validation suite.
 - Like and comment endpoints are rate-limited and return no-store responses.
   Comments remain hidden until an authorized moderator approves them, and are
   rendered as plain text rather than interpreted HTML.
+- Guest conversation access tokens are 256-bit values stored as SHA-256 hashes.
+  The raw token is returned only once and stored in browser `localStorage` so a
+  reader can return to their conversation after a refresh; it is never included
+  in URLs. Conversation data is visible only to the token holder and staff with
+  `messages:manage`.
+- Guest messaging endpoints return no-store responses and do not log message
+  bodies or access tokens. The admin inbox uses server-side pagination and
+  authorization, and Socket.IO room membership is checked on the server rather
+  than trusted from client payloads.
 - Test database resets are refused unless the database name contains `test`.
 
 ## Next phase
 
-Phase 10 introduces secure guest-to-admin messaging.
+Phase 11 introduces persistent real-time notifications for authorized staff.
 Do not add future-phase business features without explicit approval.

@@ -6,6 +6,7 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { AdminUser } from "./admin-user.js";
 
 export type MessageSenderType = "guest" | "admin";
 
@@ -21,6 +22,7 @@ export class ConversationMessage extends Model<
   declare readByAdminAt: CreationOptional<Date | null>;
   declare readByGuestAt: CreationOptional<Date | null>;
   declare readonly createdAt: CreationOptional<Date>;
+  declare senderAdmin?: AdminUser | null;
 }
 
 ConversationMessage.init(

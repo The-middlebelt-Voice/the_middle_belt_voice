@@ -81,6 +81,10 @@ async function request<T>(
     body = null;
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   if (!response.ok) {
     const errorBody = body as ApiErrorBody | null;
     throw new ReaderApiError(
@@ -148,4 +152,99 @@ export function submitArticleComment(
       body: JSON.stringify(input),
     },
   );
+}
+
+
+export type ConversationStatus = "open" | "awaiting_response" | "closed";
+
+export interface GuestConversationMessage {
+  id: string;
+  senderType: "guest" | "admin";
+  body: string;
+  createdAt: string;
+}
+
+export interface GuestConversation {
+  id: string;
+  subject: string;
+  status: ConversationStatus;
+  tokenExpiresAt: string;
+  lastMessageAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages: GuestConversationMessage[];
+}
+
+export interface CreateGuestConversationResult {
+  id: string;
+  accessToken: string;
+  subject: string;
+  status: ConversationStatus;
+  tokenExpiresAt: string;
+  lastMessageAt: string | null;
+  createdAt: string;
+  message: string;
+}
+
+export interface GuestMessageResult {
+  message: GuestConversationMessage;
+  status: ConversationStatus;
+}
+
+function conversationHeaders(accessToken: string): HeadersInit {
+  return {
+    Authorization: `Bearer ${accessToken}`,
+  };
+}
+
+export function createGuestConversation(input: {
+  subject: string;
+  contactName: string;
+  contactEmail: string;
+  message: string;
+  website?: string;
+}): Promise<CreateGuestConversationResult> {
+  return request<CreateGuestConversationResult>("/messages", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchGuestConversation(
+  id: string,
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<GuestConversation> {
+  return request<GuestConversation>(
+    `/messages/${encodeURIComponent(id)}`,
+    {
+      headers: conversationHeaders(accessToken),
+      signal: options.signal,
+    },
+  );
+}
+
+export function sendGuestMessage(
+  id: string,
+  accessToken: string,
+  body: string,
+): Promise<GuestMessageResult> {
+  return request<GuestMessageResult>(
+    `/messages/${encodeURIComponent(id)}/messages`,
+    {
+      method: "POST",
+      headers: conversationHeaders(accessToken),
+      body: JSON.stringify({ body }),
+    },
+  );
+}
+
+export function markGuestConversationRead(
+  id: string,
+  accessToken: string,
+): Promise<void> {
+  return request<void>(`/messages/${encodeURIComponent(id)}/read`, {
+    method: "POST",
+    headers: conversationHeaders(accessToken),
+  });
 }

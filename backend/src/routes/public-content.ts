@@ -31,6 +31,7 @@ import {
 import { parseInput } from "../auth/validation.js";
 import type { RateLimitStoreFactory } from "../middleware/rate-limit.js";
 import { createPublicInteractionRouter } from "./public-interactions.js";
+import { createPublicMessageRouter } from "./public-messages.js";
 
 interface PublicContentRouterOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
@@ -61,6 +62,12 @@ export function createPublicContentRouter(
   router.use(
     "/articles",
     createPublicInteractionRouter({
+      rateLimitStoreFactory: options.rateLimitStoreFactory,
+    }),
+  );
+  router.use(
+    "/messages",
+    createPublicMessageRouter({
       rateLimitStoreFactory: options.rateLimitStoreFactory,
     }),
   );

@@ -260,13 +260,18 @@ export async function fetchPublicCategories(): Promise<PublicCategory[]> {
   "use cache";
   cacheLife("days");
   cacheTag("categories");
-  
+
   try {
     return await apiFetch<PublicCategory[]>("/categories", {
       next: { tags: ["categories"] },
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 503) {
+    // Return an empty array when the API is unavailable (network error, 503,
+    // or any other server error) so static generation degrades gracefully.
+    if (
+      error instanceof TypeError ||
+      (error instanceof ApiError && error.status >= 500)
+    ) {
       return [];
     }
     throw error;
@@ -417,7 +422,12 @@ export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
     const result = await fetchMagazineList({ limit: 50 });
     return result.magazines;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 503) {
+    // Return an empty array when the API is unavailable (network error, 503,
+    // or any other server error) so static generation degrades gracefully.
+    if (
+      error instanceof TypeError ||
+      (error instanceof ApiError && error.status >= 500)
+    ) {
       return [];
     }
     throw error;

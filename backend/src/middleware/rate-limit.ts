@@ -76,3 +76,25 @@ export function createCommentRateLimiter(
     store: storeFactory?.("article-comments"),
   });
 }
+
+export function createConversationRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 60 * 60_000,
+    limit: 5,
+    store: storeFactory?.("guest-conversations"),
+  });
+}
+
+export function createGuestMessageRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 15 * 60_000,
+    limit: 20,
+    store: storeFactory?.("guest-messages"),
+  });
+}
