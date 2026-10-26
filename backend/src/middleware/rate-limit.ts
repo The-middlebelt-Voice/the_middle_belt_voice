@@ -54,3 +54,25 @@ export function createPasswordResetRateLimiter(
     store: storeFactory?.("password-reset"),
   });
 }
+
+export function createLikeRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 10 * 60_000,
+    limit: 120,
+    store: storeFactory?.("article-likes"),
+  });
+}
+
+export function createCommentRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 15 * 60_000,
+    limit: 12,
+    store: storeFactory?.("article-comments"),
+  });
+}

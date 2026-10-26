@@ -45,6 +45,7 @@ describeAuthentication("administrative authentication", () => {
   let cleanupExpiredAuthRecords: (now?: Date) => Promise<{
     deletedSessions: number;
     deletedPasswordResetTokens: number;
+    deletedGuests: number;
   }>;
   let closeDatabase: () => Promise<void>;
 
@@ -500,6 +501,7 @@ describeAuthentication("administrative authentication", () => {
     await expect(cleanupExpiredAuthRecords(now)).resolves.toEqual({
       deletedSessions: 2,
       deletedPasswordResetTokens: 2,
+      deletedGuests: 0,
     });
 
     await expect(
@@ -524,6 +526,7 @@ describeAuthentication("administrative authentication", () => {
     await expect(cleanupExpiredAuthRecords(now)).resolves.toEqual({
       deletedSessions: 0,
       deletedPasswordResetTokens: 0,
+      deletedGuests: 0,
     });
   });
 

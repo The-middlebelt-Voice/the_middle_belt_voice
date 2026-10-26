@@ -74,7 +74,12 @@ export function createApp(options: AppOptions = {}) {
   app.use(cookieParser());
 
   app.use(env.API_PREFIX, healthRouter);
-  app.use(env.API_PREFIX, createLazyPublicContentRouter());
+  app.use(
+    env.API_PREFIX,
+    createLazyPublicContentRouter({
+      rateLimitStoreFactory: options.rateLimitStoreFactory,
+    }),
+  );
   app.use(
     `${env.API_PREFIX}/admin`,
     createLazyAdminRouter({
