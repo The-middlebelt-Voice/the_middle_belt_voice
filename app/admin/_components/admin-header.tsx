@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { Socket } from "socket.io-client";
 import type { AdminSessionData } from "@/lib/admin-api";
 import { NotificationBell } from "./notification-bell";
+import { MessageIcon } from "./message-icon";
 
 interface AdminHeaderProps {
   session: AdminSessionData;
@@ -93,6 +94,7 @@ export function AdminHeader({
 
         {/* Right side */}
         <div className="flex shrink-0 items-center gap-2">
+          <MessageIcon />
           <NotificationBell socket={socket} />
 
           {/* View public site */}

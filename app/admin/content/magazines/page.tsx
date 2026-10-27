@@ -9,7 +9,7 @@ import {
   type AdminMagazine,
   type MagazineStatus,
 } from "@/lib/admin-api";
-import { MediaPicker } from "./_media-picker";
+import { CreateMagazineModal } from "./_create-modal";
 
 const STATUS_LABELS: Record<MagazineStatus, string> = {
   draft: "Draft",
@@ -60,17 +60,7 @@ export default function MagazinesAdminPage() {
   const [actionError, setActionError] = useState("");
   const [actionPending, setActionPending] = useState<string | null>(null);
 
-  // Create form
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    slug: "",
-    editionNumber: "",
-    description: "",
-    fileMediaId: null as string | null,
-  });
-  const [formError, setFormError] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,44 +133,8 @@ export default function MagazinesAdminPage() {
     }
   }
 
-  async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError("");
-    setIsSaving(true);
-
-    const csrfToken = readCsrfToken();
-
-    if (!csrfToken) {
-      setFormError("Session expired. Please sign in again.");
-      setIsSaving(false);
-      return;
-    }
-
-    try {
-      const created = await adminApi.createMagazine(
-        {
-          title: form.title.trim(),
-          slug: form.slug.trim() || undefined,
-          editionNumber: form.editionNumber.trim() || null,
-          description: form.description.trim() || null,
-          fileMediaId: form.fileMediaId,
-        },
-        csrfToken,
-      );
-      setMagazines((prev) => [created, ...prev]);
-      setForm({ title: "", slug: "", editionNumber: "", description: "", fileMediaId: null });
-      setShowCreateForm(false);
-    } catch (error: unknown) {
-      if (error instanceof AdminApiError && error.status === 401) {
-        router.replace("/admin/login");
-        return;
-      }
-      setFormError(
-        error instanceof Error ? error.message : "Create failed.",
-      );
-    } finally {
-      setIsSaving(false);
-    }
+  async function handleCreate() {
+    setShowCreateModal(true);
   }
 
   return (
@@ -197,10 +151,10 @@ export default function MagazinesAdminPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setShowCreateForm((v) => !v)}
+            onClick={() => setShowCreateModal(true)}
             className="inline-flex items-center rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
-            {showCreateForm ? "Cancel" : "New magazine"}
+            New magazine
           </button>
           <a
             href="/admin/content/articles"
@@ -265,141 +219,7 @@ export default function MagazinesAdminPage() {
         </p>
       ) : null}
 
-      {/* Create form */}
-      {showCreateForm ? (
-        <form
-          onSubmit={handleCreate}
-          className="mb-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm"
-          noValidate
-        >
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500">
-            New magazine edition
-          </h2>
-
-          {formError ? (
-            <p
-              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-              role="alert"
-            >
-              {formError}
-            </p>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="mag-title"
-                className="mb-1.5 block text-xs font-semibold text-stone-700"
-              >
-                Title <span aria-hidden="true">*</span>
-              </label>
-              <input
-                id="mag-title"
-                type="text"
-                required
-                maxLength={300}
-                value={form.title}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    title: e.target.value,
-                    slug:
-                      prev.slug === slugify(prev.title)
-                        ? slugify(e.target.value)
-                        : prev.slug,
-                  }))
-                }
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
-                placeholder="e.g. October 2026 Edition"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="mag-slug"
-                className="mb-1.5 block text-xs font-semibold text-stone-700"
-              >
-                URL slug
-              </label>
-              <input
-                id="mag-slug"
-                type="text"
-                maxLength={320}
-                value={form.slug}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, slug: e.target.value }))
-                }
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
-                placeholder="auto-generated from title"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="mag-edition"
-                className="mb-1.5 block text-xs font-semibold text-stone-700"
-              >
-                Edition number
-              </label>
-              <input
-                id="mag-edition"
-                type="text"
-                maxLength={40}
-                value={form.editionNumber}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    editionNumber: e.target.value,
-                  }))
-                }
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
-                placeholder="e.g. Issue 5"
-              />
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <label
-              htmlFor="mag-description"
-              className="mb-1.5 block text-xs font-semibold text-stone-700"
-            >
-              Description
-            </label>
-            <textarea
-              id="mag-description"
-              rows={3}
-              maxLength={10000}
-              value={form.description}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  description: e.target.value,
-                }))
-              }
-              className="w-full resize-y rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
-              placeholder="Optional edition description"
-            />
-          </div>
-
-          <div className="mt-4">
-            <MediaPicker
-              label="Magazine file / cover media"
-              value={form.fileMediaId}
-              onChange={(val) => setForm((prev) => ({ ...prev, fileMediaId: val }))}
-            />
-          </div>
-
-          <div className="mt-6 flex gap-2">
-            <button
-              type="submit"
-              disabled={isSaving || !form.title.trim()}
-              className="flex-1 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-400"
-            >
-              {isSaving ? "Creating…" : "Create magazine"}
-            </button>
-          </div>
-        </form>
-      ) : null}
+      <CreateMagazineModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
 
       {/* Magazine list */}
       {isLoading ? (
@@ -550,6 +370,7 @@ export default function MagazinesAdminPage() {
           </table>
         </div>
       )}
+      <CreateMagazineModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
     </main>
   );
 }

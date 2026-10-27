@@ -9,6 +9,7 @@ import {
   type AdminArticle,
   type ArticleStatus,
 } from "@/lib/admin-api";
+import { CreateArticleModal } from "./new/_create-modal";
 
 const STATUS_LABELS: Record<ArticleStatus, string> = {
   draft: "Draft",
@@ -58,6 +59,7 @@ export default function ArticlesPage() {
   const [pageError, setPageError] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionPending, setActionPending] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Derived display values from currentParams
   const { status: statusFilter, offset } = currentParams;
@@ -156,12 +158,13 @@ export default function ArticlesPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a
-            href="/admin/content/articles/new"
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
             className="inline-flex items-center rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             New article
-          </a>
+          </button>
           <a
             href="/admin/content/categories"
             className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
@@ -423,6 +426,7 @@ export default function ArticlesPage() {
           )}
         </>
       )}
+      <CreateArticleModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
     </main>
   );
 }

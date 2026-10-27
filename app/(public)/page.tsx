@@ -6,7 +6,7 @@ import { SectionHeading } from "@/components/section-heading";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { siteConfig } from "@/lib/site";
-import { HomeHero } from "@/components/home/home-hero";
+import { HomeHeroNew } from "@/components/home/home-hero-new";
 import { EditorialCategories } from "@/components/editorial-categories";
 import { fetchPublishedArticles, fetchPublicCategories, fetchPublicMagazines } from "@/lib/api";
 
@@ -51,7 +51,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <HomeHero />
+      <HomeHeroNew />
       <EditorialCategories />
 
       {/* ── Category navigation ─────────────────────────────────────────── */}
