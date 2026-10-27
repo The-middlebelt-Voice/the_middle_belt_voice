@@ -28,7 +28,7 @@ export function HomeHero() {
   return (
     <section
       aria-labelledby="home-hero-heading"
-      className="border-b border-[#dde2e9] bg-white mt-6 lg:mt-10"
+      className="border-b border-[#dde2e9] bg-white"
     >
       <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 lg:grid-cols-[49%_51%]">
         {/* Left: Editorial Introduction */}
@@ -93,6 +93,7 @@ export function HomeHero() {
             className="object-contain object-center"
             sizes="(max-width: 1024px) 100vw, 51vw"
           />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_right,transparent_60%,white_95%)] pointer-events-none" />
         </div>
       </div>
     </section>

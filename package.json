@@ -23,6 +23,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
   },
   "dependencies": {
+    "motion": "^14.7.1",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",

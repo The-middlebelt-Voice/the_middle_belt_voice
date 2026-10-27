@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { siteConfig } from "@/lib/site";
 import { HomeHero } from "@/components/home/home-hero";
+import { EditorialCategories } from "@/components/editorial-categories";
 import { fetchPublishedArticles, fetchPublicCategories, fetchPublicMagazines } from "@/lib/api";
 
 /* §11 — small staggered reveal for the featured grid only (never long feeds). */
@@ -16,6 +17,9 @@ const CARD_REVEAL_DELAYS = [
   "animation-delay-150",
   "animation-delay-200",
 ];
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: { absolute: siteConfig.name },
@@ -48,6 +52,7 @@ export default async function HomePage() {
   return (
     <>
       <HomeHero />
+      <EditorialCategories />
 
       {/* ── Category navigation ─────────────────────────────────────────── */}
       {categories.length > 0 && (
@@ -112,10 +117,7 @@ export default async function HomePage() {
       )}
 
       {/* ── Latest news ─────────────────────────────────────────────────── */}
-      <section
-        aria-labelledby="latest-heading"
-        className="bg-white"
-      >
+      <section aria-labelledby="latest-heading" className="bg-white">
         <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <SectionHeading
             headingId="latest-heading"

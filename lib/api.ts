@@ -6,7 +6,7 @@
  * Server Components and are never called with credentials or admin tokens.
  */
 
-import { cacheLife, cacheTag } from "next/cache";
+
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 
@@ -198,7 +198,7 @@ function buildListQuery(
 export async function fetchPublishedArticles(): Promise<PublicArticle[]> {
   try {
     return await apiFetch<PublicArticle[]>("/articles", {
-      next: { tags: ["articles"] },
+      cache: "no-store",
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 503) {
@@ -239,7 +239,7 @@ export async function fetchPublishedArticleBySlug(
 ): Promise<PublicArticle | null> {
   try {
     return await apiFetch<PublicArticle>(`/articles/${encodeURIComponent(slug)}`, {
-      next: { tags: ["articles", `article:${slug}`] },
+      cache: "no-store",
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
@@ -256,13 +256,9 @@ export async function fetchPublishedArticleBySlug(
  * Returns an empty array when the API is unavailable.
  */
 export async function fetchPublicCategories(): Promise<PublicCategory[]> {
-  "use cache";
-  cacheLife("days");
-  cacheTag("categories");
-
   try {
     return await apiFetch<PublicCategory[]>("/categories", {
-      next: { tags: ["categories"] },
+      cache: "no-store",
     });
   } catch (error) {
     // Return an empty array when the API is unavailable (network error, 503,
@@ -287,7 +283,7 @@ export async function fetchPublicCategoryBySlug(
   try {
     return await apiFetch<PublicCategory>(
       `/categories/${encodeURIComponent(slug)}`,
-      { next: { tags: ["categories", `category:${slug}`] } },
+      { cache: "no-store" },
     );
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
@@ -414,13 +410,10 @@ export async function fetchMagazineList(
  * Returns an empty array when the API is unavailable.
  */
 export async function fetchPublicMagazines(): Promise<PublicMagazine[]> {
-  "use cache";
-  cacheLife("days");
-  cacheTag("magazines");
-
   try {
-    const result = await fetchMagazineList({ limit: 50 });
-    return result.magazines;
+    return await apiFetch<PublicMagazine[]>("/magazines", {
+      cache: "no-store",
+    });
   } catch (error) {
     // Return an empty array when the API is unavailable (network error, 503,
     // or any other server error) so static generation degrades gracefully.
@@ -444,7 +437,7 @@ export async function fetchPublicMagazineBySlug(
   try {
     return await apiFetch<PublicMagazine>(
       `/magazines/${encodeURIComponent(slug)}`,
-      { next: { tags: ["magazines", `magazine:${slug}`] } },
+      { cache: "no-store" },
     );
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
