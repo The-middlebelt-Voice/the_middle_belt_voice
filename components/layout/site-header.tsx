@@ -87,7 +87,7 @@ export function SiteHeader() {
           {/* Subscribe link */}
           <Link
             href="/subscribe"
-            className="btn-transition hidden lg:inline-flex min-h-9 items-center rounded-full border border-gold/50 bg-gold/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-gold hover:border-gold/80 hover:bg-gold/20 focus-ring"
+            className="btn-transition hidden lg:inline-flex items-center gap-2 rounded bg-[#f21f26] px-5 py-2 text-sm font-semibold text-white hover:opacity-90 focus-ring"
           >
             Subscribe
           </Link>

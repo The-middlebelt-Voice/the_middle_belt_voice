@@ -28,7 +28,7 @@ export function HomeHero() {
   return (
     <section
       aria-labelledby="home-hero-heading"
-      className="border-b border-[#dde2e9] bg-white"
+      className="border-b border-[#dde2e9] bg-white mt-6 lg:mt-10"
     >
       <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 lg:grid-cols-[49%_51%]">
         {/* Left: Editorial Introduction */}
@@ -83,14 +83,14 @@ export function HomeHero() {
           </div>
         </div>
 
-        {/* Right: Studio Recording Microphone Image */}
-        <div className="group relative min-h-[320px] overflow-hidden sm:min-h-[400px] lg:min-h-full">
+        {/* Right: Nigerian map Image */}
+        <div className="group relative min-h-[320px] overflow-hidden sm:min-h-[400px] lg:min-h-full bg-white lg:pr-12 xl:pr-16">
           <Image
-            src="/images/studio-microphone.jpg"
-            alt="Professional studio recording microphone with red lighting in a broadcast environment"
+            src="/images/Pasted image.png"
+            alt="Nigerian map"
             fill
             priority
-            className="object-cover object-center transition-transform duration-[var(--motion-slow)] ease-[var(--motion-ease-enter)] motion-reduce:transform-none group-hover:scale-[1.02]"
+            className="object-contain object-center"
             sizes="(max-width: 1024px) 100vw, 51vw"
           />
         </div>
