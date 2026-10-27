@@ -9,6 +9,9 @@ import { Notice } from "@/components/ui/notice";
 import { fetchArticleList } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
 
+// export const dynamic = "force-dynamic";
+// export const revalidate = 0;
+
 export const metadata = createPageMetadata({
   title: "News",
   description:

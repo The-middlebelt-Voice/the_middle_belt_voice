@@ -13,6 +13,9 @@ import { ArticleCard } from "@/components/article-card";
 import { ButtonLink } from "@/components/ui/button";
 import { ReaderInteractions } from "./_reader-interactions";
 import { ShareButton } from "./_share-button";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 import { siteConfig, siteUrl } from "@/lib/site";
 
 interface ArticlePageProps {

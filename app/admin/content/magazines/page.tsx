@@ -487,10 +487,7 @@ export default function MagazinesAdminPage() {
                         magazine.status === "published") && (
                         <button
                           type="button"
-                          disabled={
-                            actionPending === magazine.id ||
-                            !magazine.fileMedia
-                          }
+                          disabled={actionPending === magazine.id}
                           onClick={() =>
                             handleAction(magazine.id, (id, csrf) =>
                               adminApi.publishMagazine(id, csrf),

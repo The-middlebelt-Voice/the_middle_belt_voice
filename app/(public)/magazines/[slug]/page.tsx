@@ -8,6 +8,9 @@ import {
 import { siteConfig, siteUrl } from "@/lib/site";
 import { MagazineReader } from "./_reader";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 interface MagazineDetailPageProps {
   params: Promise<{ slug: string }>;
 }
