@@ -4,8 +4,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { fetchPublicMagazines } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
 
-// export const dynamic = "force-dynamic";
-// export const revalidate = 0;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata = createPageMetadata({
   title: "Magazines",
