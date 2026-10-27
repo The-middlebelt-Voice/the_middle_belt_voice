@@ -1,12 +1,14 @@
 import { Router } from "express";
-import { requirePermission } from "../auth/middleware.js";
-import { Subscription } from "../models/subscription.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { EmailSubscription as Subscription } from "../models/email-subscription.js";
 import { SubscriptionCategory } from "../models/subscription-category.js";
 import { Category } from "../models/category.js";
+import { ArticleAlertSent } from "../models/article-alert-sent.js";
 import { Op } from "sequelize";
 
 export function createAdminSubscriptionsRouter(): Router {
   const router = Router();
+  router.use(requireAuth);
 
   router.use((_request, response, next) => {
     response.setHeader("Cache-Control", "no-store");
@@ -15,7 +17,7 @@ export function createAdminSubscriptionsRouter(): Router {
 
   router.get(
     "/",
-    requirePermission("subscriptions:view"),
+    requirePermission("subscriptions:read"),
     async (request, response, next) => {
       try {
         const limit = Math.min(Number(request.query.limit) || 50, 200);
@@ -60,7 +62,9 @@ export function createAdminSubscriptionsRouter(): Router {
               id: sub.id,
               email: sub.email,
               status: sub.status,
-              lastSentAt: sub.lastSentAt,
+              lastSentAt: await ArticleAlertSent.max("createdAt", {
+                where: { subscriptionId: sub.id },
+              }),
               createdAt: sub.createdAt,
               updatedAt: sub.updatedAt,
               categories,

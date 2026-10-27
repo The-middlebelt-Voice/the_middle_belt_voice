@@ -1,17 +1,18 @@
 import { Router } from "express";
-import { requirePermission } from "../auth/middleware.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { Article } from "../models/article.js";
 import { Category } from "../models/category.js";
-import { Magazine } from "../models/magazine.js";
+import { MagazineEdition as Magazine } from "../models/magazine-edition.js";
 import { Comment } from "../models/comment.js";
-import { Conversation } from "../models/conversation.js";
+import { GuestConversation as Conversation } from "../models/guest-conversation.js";
 import { MediaAsset } from "../models/media-asset.js";
-import { Subscription } from "../models/subscription.js";
+import { EmailSubscription as Subscription } from "../models/email-subscription.js";
 import { Notification } from "../models/notification.js";
 import { Op } from "sequelize";
 
 export function createAdminDashboardRouter(): Router {
   const router = Router();
+  router.use(requireAuth);
 
   router.use((_request, response, next) => {
     response.setHeader("Cache-Control", "no-store");
@@ -20,7 +21,7 @@ export function createAdminDashboardRouter(): Router {
 
   router.get(
     "/overview",
-    requirePermission("articles:read"),
+    requirePermission("content:manage"),
     async (_request, response, next) => {
       try {
         const [
