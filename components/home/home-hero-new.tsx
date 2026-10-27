@@ -7,7 +7,7 @@ export function HomeHeroNew() {
   return (
     <section
       aria-labelledby="home-hero-heading"
-      className="relative overflow-hidden border-b border-white/10"
+      className="relative overflow-hidden"
     >
       <HeroCarousel />
       <div className="relative mx-auto flex min-h-[70vh] w-full max-w-7xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-24">
