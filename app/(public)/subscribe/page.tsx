@@ -1,6 +1,5 @@
-import { PageIntro } from "@/components/page-intro";
+import { PageIntroHero } from "@/components/page-intro-hero";
 import { createPageMetadata } from "@/lib/metadata";
-import { PageHeroImage } from "@/components/page-hero-image";
 import { SubscribeForm } from "./_client";
 
 export const metadata = createPageMetadata({
@@ -14,7 +13,7 @@ export default function SubscribePage() {
   return (
     <>
       <PageHeroImage index={0} />
-      <PageIntro
+      <PageIntroHero
         eyebrow="Subscribe"
         title="Stay informed on the topics you choose"
         description="Select the categories you want to follow and enter your email. You will receive a confirmation link before any newsletters are sent."

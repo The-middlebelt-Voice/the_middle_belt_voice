@@ -1,10 +1,9 @@
-import { PageIntro } from "@/components/page-intro";
+import { PageIntroHero } from "@/components/page-intro-hero";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { createPageMetadata } from "@/lib/metadata";
 import { coverageAreas, siteConfig } from "@/lib/site";
-import { PageHeroImage } from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "About",
@@ -35,7 +34,7 @@ export default function AboutPage() {
   return (
     <>
       <PageHeroImage index={2} />
-      <PageIntro
+      <PageIntroHero
         eyebrow="About"
         title="A publication focused on the Middle Belt"
         description={`${siteConfig.name} is a digital news, public affairs, and magazine publication covering developments affecting Nigeria's Middle Belt.`}

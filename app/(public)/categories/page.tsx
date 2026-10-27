@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { PageIntro } from "@/components/page-intro";
+import { PageIntroHero } from "@/components/page-intro-hero";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { fetchPublicCategories } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
-import { PageHeroImage } from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "Categories",
@@ -18,8 +17,7 @@ export default async function CategoriesPage() {
 
   return (
     <>
-      <PageHeroImage index={4} />
-      <PageIntro
+      <PageIntroHero
         eyebrow="Categories"
         title="Coverage organized by topic"
         description="Each category brings together published reporting, analysis, and commentary on a specific area of coverage."

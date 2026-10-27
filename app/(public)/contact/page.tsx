@@ -1,11 +1,10 @@
-import { PageIntro } from "@/components/page-intro";
+import { PageIntroHero } from "@/components/page-intro-hero";
 import { ContactMessaging } from "./_messaging";
 import { buttonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { getPublicContactEmail } from "@/lib/contact";
 import { createPageMetadata } from "@/lib/metadata";
-import { PageHeroImage } from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "Contact",
@@ -20,7 +19,7 @@ export default function ContactPage() {
   return (
     <>
       <PageHeroImage index={3} />
-      <PageIntro
+      <PageIntroHero
         eyebrow="Contact"
         title="Get in touch with the publication"
         description="This page lists only contact channels that have been approved for public use. No placeholder addresses, phone numbers, or social profiles are displayed."

@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ArticleCard, ArticleCardSkeleton } from "@/components/article-card";
-import { PageIntro } from "@/components/page-intro";
+import { PageIntroHero } from "@/components/page-intro-hero";
 import { Pagination } from "@/components/pagination";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { fetchArticleList } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
-import { PageHeroImage } from "@/components/page-hero-image";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -113,8 +112,7 @@ function NewsResultsFallback() {
 export default function NewsPage({ searchParams }: NewsPageProps) {
   return (
     <>
-      <PageHeroImage index={0} />
-      <PageIntro
+      <PageIntroHero
         eyebrow="News"
         title="Published reporting and analysis"
         description="Browse the latest stories from The Middle Belt Voice."
