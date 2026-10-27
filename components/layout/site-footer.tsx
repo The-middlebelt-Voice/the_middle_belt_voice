@@ -65,6 +65,29 @@ export function SiteFooter() {
               </ul>
             </nav>
           ))}
+          <nav aria-label="Policies links">
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-white/60">
+              Policies
+            </h2>
+            <ul className="mt-4 space-y-1">
+              {[
+                { href: "/editorial-policy", label: "Editorial Policy" },
+                { href: "/corrections", label: "Corrections" },
+                { href: "/privacy", label: "Privacy" },
+                { href: "/terms", label: "Terms of Use" },
+                { href: "/content-report", label: "Content Report" },
+              ].map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="inline-flex min-h-9 items-center text-sm text-white/60 transition-colors duration-150 hover:text-white"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
 
         {/* Bottom bar */}
