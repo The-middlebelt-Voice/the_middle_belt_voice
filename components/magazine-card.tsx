@@ -16,13 +16,13 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
     <Link
       href={`/magazines/${magazine.slug}`}
       className={[
-        "group flex flex-col overflow-hidden rounded-xl border transition-all duration-220",
+        "group flex flex-col overflow-hidden rounded-xl border card-hover focus-ring",
         dark
           ? "border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20"
-          : "border-line bg-white shadow-card hover:shadow-card-hover hover:border-midnight/15",
+          : "border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover",
       ].join(" ")}
     >
-      {/* Cover image */}
+      {/* Cover image — scale(1.025) per §13 */}
       <div className="aspect-[3/4] overflow-hidden bg-midnight-soft">
         {magazine.coverMedia && magazine.coverMedia.kind === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -31,7 +31,7 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
             alt={`Cover of ${magazine.title}`}
             width={magazine.coverMedia.width ?? 600}
             height={magazine.coverMedia.height ?? 800}
-            className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03]"
+            className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />

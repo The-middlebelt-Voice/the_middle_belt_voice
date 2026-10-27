@@ -38,19 +38,28 @@
     Palatino, Georgia, "Times New Roman", serif;
 
   /* ── Shadows ───────────────────────────────────────────────────────── */
-  --shadow-card: 0 1px 3px rgb(20 36 58 / 0.05),
-    0 4px 16px rgb(20 36 58 / 0.07);
-  --shadow-card-hover: 0 2px 6px rgb(20 36 58 / 0.08),
-    0 12px 32px rgb(20 36 58 / 0.12);
-  --shadow-header: 0 1px 0 rgb(20 36 58 / 0.08);
+  --shadow-card: 0 1px 3px rgb(6 23 37 / 0.05),
+    0 4px 16px rgb(6 23 37 / 0.07);
+  --shadow-card-hover: 0 2px 8px rgb(6 23 37 / 0.09),
+    0 12px 32px rgb(6 23 37 / 0.13);
+  --shadow-header: 0 1px 0 rgb(6 23 37 / 0.08);
 
-  /* ── Motion tokens ─────────────────────────────────────────────────── */
-  --motion-fast: 150ms;
-  --motion-normal: 220ms;
-  --motion-slow: 320ms;
-  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* ── Motion tokens (§6 of animation skill) ─────────────────────────── */
+  /* Button hover / active:        120–180 ms  → use --motion-fast        */
+  /* Icon feedback:                120–200 ms  → use --motion-fast        */
+  /* Card hover:                   160–240 ms  → use --motion-normal      */
+  /* Dropdown / popover:           160–220 ms  → use --motion-normal      */
+  /* Modal entrance:               180–260 ms  → use --motion-normal      */
+  /* Small content reveal:         200–320 ms  → use --motion-slow        */
+  /* Major section reveal:         250–400 ms  → use --motion-slow        */
+  --motion-fast:           150ms;
+  --motion-normal:         220ms;
+  --motion-slow:           320ms;
+
+  /* Easing curves per §5 */
+  --motion-ease-standard:  cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-enter:     cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit:      cubic-bezier(0.4, 0, 1, 1);
 }
 
 /* ── Base resets ──────────────────────────────────────────────────────────── */
@@ -76,7 +85,12 @@
   }
 }
 
-/* ── Reduced-motion ────────────────────────────────────────────────────────── */
+/* ── Reduced-motion (§21) ─────────────────────────────────────────────────── */
+/*
+ * Collapses all animation and transition durations to near-zero.
+ * Essential loading feedback (skeletons, spinners) degrades gracefully
+ * because their purpose remains clear without motion.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -88,121 +102,137 @@
   }
 }
 
-/* ── Animation keyframes ───────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* KEYFRAMES                                                                   */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+/* Fade only — for backdrop, overlays */
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
+/* Fade + 12 px upward travel — §11: "keep translation distances 8–20 px" */
 @keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0);    }
 }
 
+/* Fade + small downward travel — for dropdowns §7 */
 @keyframes fade-down {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0);   }
 }
 
+/* Scale-in — dialogs §16: "opacity + small scale or vertical translation" */
 @keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.97) translateY(6px); }
+  to   { opacity: 1; transform: scale(1)    translateY(0);   }
 }
 
+/* Slide in from right — mobile menu drawer §7 */
 @keyframes slide-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0);    }
 }
 
+/* Slide out to right — mobile menu close */
+@keyframes slide-out-right {
+  from { transform: translateX(0);    }
+  to   { transform: translateX(100%); }
+}
+
+/*
+ * Breaking-news ticker §8.
+ * The ticker track duplicates its items, so translating -50% scrolls exactly
+ * one full set of items — creating a seamless loop without a visible jump.
+ */
 @keyframes ticker-scroll {
-  0% {
-    transform: translateX(100%);
-  }
-  100% {
-    transform: translateX(-100%);
-  }
+  0%   { transform: translateX(0);    }
+  100% { transform: translateX(-50%); }
 }
 
+/* Skeleton shimmer §19 — restrained, not large/flashing */
 @keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
 }
 
+/* Pulsing live dot §8 */
 @keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
+  0%, 100% { opacity: 1;   transform: scale(1);    }
+  50%       { opacity: 0.5; transform: scale(0.8);  }
 }
 
-/* ── Utility animation classes ─────────────────────────────────────────────── */
+/*
+ * Like button pop §15: "a small icon or color change — optional brief feedback
+ * that remains restrained."  300 ms, single play, no repeat.
+ */
+@keyframes like-pop {
+  0%   { transform: scale(1);    }
+  35%  { transform: scale(1.28); }
+  65%  { transform: scale(0.92); }
+  100% { transform: scale(1);    }
+}
+
+/* Spinner for loading buttons §14 */
+@keyframes spin {
+  from { transform: rotate(0deg);   }
+  to   { transform: rotate(360deg); }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* UTILITY ANIMATION CLASSES                                                   */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+/* Entrance utilities (§11) */
 .animate-fade-in {
   animation: fade-in var(--motion-normal) var(--motion-ease-standard) both;
 }
-
 .animate-fade-up {
   animation: fade-up var(--motion-slow) var(--motion-ease-enter) both;
 }
-
 .animate-fade-down {
   animation: fade-down var(--motion-normal) var(--motion-ease-enter) both;
 }
 
+/* Dialog scale-in (§16) */
 .animate-scale-in {
   animation: scale-in var(--motion-normal) var(--motion-ease-enter) both;
 }
 
+/* Drawer slide-in from right (§7) */
 .animate-slide-in-right {
-  animation: slide-in-right var(--motion-normal) var(--motion-ease-enter) both;
+  animation: slide-in-right var(--motion-slow) var(--motion-ease-enter) both;
 }
 
-/* Stagger delay utilities */
-.animation-delay-100 {
-  animation-delay: 100ms;
-}
-.animation-delay-200 {
-  animation-delay: 200ms;
-}
-.animation-delay-300 {
-  animation-delay: 300ms;
+/* Drawer slide-out to right (§7) — used for short exit transitions */
+.animate-slide-out-right {
+  animation: slide-out-right var(--motion-normal) var(--motion-ease-exit) both;
 }
 
-/* ── Skeleton shimmer ──────────────────────────────────────────────────────── */
+/* Continuous spin — loading buttons (§14) */
+.animate-spin {
+  animation: spin 700ms linear infinite;
+}
+
+/* Like pop — single play, triggered by adding the class (§15) */
+.animate-like-pop {
+  animation: like-pop 300ms var(--motion-ease-enter) both;
+}
+
+/* Stagger delays for grouped card reveals (§11: "staggered reveal sparingly") */
+.animation-delay-75  { animation-delay:  75ms; }
+.animation-delay-100 { animation-delay: 100ms; }
+.animation-delay-150 { animation-delay: 150ms; }
+.animation-delay-200 { animation-delay: 200ms; }
+.animation-delay-300 { animation-delay: 300ms; }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* COMPONENT-LEVEL ANIMATIONS                                                  */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+/* §19 — Skeleton shimmer: restrained, not large or flashing */
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
@@ -214,187 +244,170 @@
   animation: shimmer 1.6s ease-in-out infinite;
 }
 
-/* ── Article body typography ────────────────────────────────────────────────── */
-.prose-article {
-  color: var(--color-charcoal);
-  font-size: 1.0625rem;
-  line-height: 1.8;
-  max-width: 68ch;
+/*
+ * §10 — Article card image hover.
+ * scale(1.025) exactly matches the spec example.
+ * The scale stays inside overflow:hidden on the parent wrapper — no reflow.
+ * 220 ms ease is within the 160–240 ms card-hover range.
+ */
+.article-card-image {
+  transition: transform 220ms ease;
+}
+.article-card:hover .article-card-image,
+.article-card:focus-within .article-card-image {
+  transform: scale(1.025);
 }
 
-.prose-article > * + * {
-  margin-top: 1.25em;
+/*
+ * §10 — Article card title color transition.
+ * 160 ms — bottom of the 160–240 ms card range for a snappier headline feel.
+ */
+.article-card-title {
+  transition: color 160ms ease;
 }
 
-.prose-article h2 {
-  font-family: var(--font-editorial);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--color-midnight);
-  margin-top: 2em;
-  margin-bottom: 0.5em;
+/*
+ * §16 — Native <dialog> backdrop fade.
+ * Applied globally so every dialog using <dialog> gets a restrained
+ * backdrop entrance without JavaScript. Panel motion is handled by the
+ * dialog component itself (scale-in).
+ */
+dialog[open]::backdrop {
+  animation: fade-in var(--motion-normal) var(--motion-ease-standard);
 }
 
-.prose-article h3 {
-  font-family: var(--font-editorial);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--color-midnight);
-  margin-top: 1.75em;
-  margin-bottom: 0.5em;
-}
-
-.prose-article h4 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-midnight);
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
-}
-
-.prose-article p {
-  margin-top: 1.25em;
-}
-
-.prose-article a {
-  color: var(--color-midnight);
-  text-decoration: underline;
-  text-decoration-color: var(--color-gold);
-  text-underline-offset: 3px;
-  transition: text-decoration-color var(--motion-fast) var(--motion-ease-standard);
-}
-
-.prose-article a:hover {
-  text-decoration-color: var(--color-midnight);
-}
-
-.prose-article strong,
-.prose-article b {
-  font-weight: 600;
-  color: var(--color-midnight);
-}
-
-.prose-article em,
-.prose-article i {
-  font-style: italic;
-}
-
-.prose-article blockquote {
-  border-left: 3px solid var(--color-gold);
-  padding-left: 1.25rem;
-  margin-left: 0;
-  color: var(--color-slate-muted);
-  font-style: italic;
-  font-family: var(--font-editorial);
-  font-size: 1.1em;
-}
-
-.prose-article ul {
-  list-style-type: disc;
-  padding-left: 1.5rem;
-}
-
-.prose-article ol {
-  list-style-type: decimal;
-  padding-left: 1.5rem;
-}
-
-.prose-article li + li {
-  margin-top: 0.35em;
-}
-
-.prose-article hr {
-  border: none;
-  border-top: 1px solid var(--color-line);
-  margin: 2em 0;
-}
-
-.prose-article img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 0.5rem;
-}
-
-.prose-article figure {
-  margin: 1.5em 0;
-}
-
-.prose-article figcaption {
-  margin-top: 0.5em;
-  font-size: 0.8125rem;
-  color: var(--color-slate-muted);
-  text-align: center;
-}
-
-.prose-article code {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-  background: var(--color-mist);
-  padding: 0.15em 0.35em;
-  border-radius: 0.25rem;
-}
-
-.prose-article pre {
-  background: var(--color-midnight);
-  color: #f3f5f7;
-  padding: 1rem 1.25rem;
-  border-radius: 0.5rem;
-  overflow-x: auto;
-  font-size: 0.875em;
-  line-height: 1.6;
-}
-
-.prose-article pre code {
-  background: transparent;
-  padding: 0;
-}
-
-.prose-article table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375em;
-  overflow-x: auto;
-  display: block;
-}
-
-.prose-article th,
-.prose-article td {
-  border: 1px solid var(--color-line);
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-}
-
-.prose-article th {
-  background: var(--color-mist);
-  font-weight: 600;
-  color: var(--color-midnight);
-}
-
-/* ── Card hover effect ─────────────────────────────────────────────────────── */
+/*
+ * §10 — Card border + shadow on hover.
+ * Only transitions live here; each card supplies its own hover colours so
+ * dark and light variants stay visually correct.
+ */
 .card-hover {
   transition:
-    box-shadow var(--motion-normal) var(--motion-ease-standard),
+    box-shadow   var(--motion-normal) var(--motion-ease-standard),
     border-color var(--motion-normal) var(--motion-ease-standard),
-    transform var(--motion-normal) var(--motion-ease-standard);
+    background-color var(--motion-normal) var(--motion-ease-standard);
 }
 
-.card-hover:hover {
-  box-shadow: var(--shadow-card-hover);
-  border-color: rgb(20 36 58 / 0.15);
-}
-
-/* ── Breaking news ticker ─────────────────────────────────────────────────── */
+/*
+ * §8 — Breaking-news ticker.
+ * Pauses on hover AND focus-within so keyboard users can read the headlines.
+ * Respects reduced-motion automatically via the global override above.
+ */
 .ticker-track {
   display: flex;
-  gap: 3rem;
-  animation: ticker-scroll 40s linear infinite;
+  width: max-content;       /* content-sized so translateX(-50%) loops cleanly */
   white-space: nowrap;
+  animation: ticker-scroll 36s linear infinite;
+}
+.ticker-track:hover,
+.ticker-track:focus-within,
+.ticker-viewport:hover .ticker-track,
+.ticker-viewport:focus-within .ticker-track,
+.ticker-track.is-paused {
+  animation-play-state: paused;
 }
 
-.ticker-track:hover {
-  animation-play-state: paused;
+/* §8 — Paused ticker becomes horizontally scrollable so every headline stays reachable */
+.ticker-viewport.is-paused {
+  overflow-x: auto;
+}
+.ticker-viewport.is-paused .ticker-track {
+  animation: none;
+  transform: none;
+}
+
+/* §8 — Pulsing dot for "Trending" / live label */
+.pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/*
+ * §7 — Navigation active/hover underline indicator.
+ * scaleX 0→1 in 150 ms (fast — this is a frequent hover interaction).
+ * transform-origin left so the bar grows from the left edge.
+ */
+.nav-indicator {
+  position: relative;
+}
+.nav-indicator::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.5rem;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition:
+    transform var(--motion-fast) var(--motion-ease-standard),
+    opacity   var(--motion-fast) var(--motion-ease-standard);
+}
+.nav-indicator[aria-current="page"]::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+.nav-indicator:hover::after,
+.nav-indicator:focus-visible::after {
+  transform: scaleX(0.7);
+  opacity: 0.55;
+}
+
+/*
+ * §15 — Like button icon transition.
+ * The icon itself gets color + scale transitions; pop added via JS class.
+ */
+.like-icon {
+  transition:
+    color     var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
+  display: inline-block;
+}
+.like-icon.is-liked {
+  animation: like-pop 300ms var(--motion-ease-enter) both;
+}
+
+/*
+ * §14 — Button transitions.
+ * background-color, border-color, color, box-shadow only — no layout props.
+ * 150 ms for hover/active (within 120–180 ms spec range).
+ */
+.btn-transition {
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    border-color     var(--motion-fast) var(--motion-ease-standard),
+    color            var(--motion-fast) var(--motion-ease-standard),
+    box-shadow       var(--motion-fast) var(--motion-ease-standard),
+    opacity          var(--motion-fast) var(--motion-ease-standard);
+}
+
+/*
+ * §7 — Header nav link hover/focus transitions.
+ * Color only — 150 ms fast, no layout movement.
+ */
+.nav-link-transition {
+  transition:
+    color            var(--motion-fast) var(--motion-ease-standard),
+    background-color var(--motion-fast) var(--motion-ease-standard);
+}
+
+/*
+ * §17 — Form field border/shadow transitions.
+ * Fast (150 ms) — border-color and ring feedback.
+ */
+.field-transition {
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-standard),
+    box-shadow   var(--motion-fast) var(--motion-ease-standard);
+}
+
+/* §18 — Admin tab / status indicator transitions */
+.tab-transition {
+  transition:
+    color            var(--motion-fast) var(--motion-ease-standard),
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    border-color     var(--motion-fast) var(--motion-ease-standard);
 }
 
 /* ── Stretched link helper ─────────────────────────────────────────────────── */
@@ -405,35 +418,121 @@
   content: "";
 }
 
-/* ── Nav underline indicator ─────────────────────────────────────────────────── */
-.nav-indicator {
-  position: relative;
-}
-
-.nav-indicator::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0.75rem;
-  right: 0.75rem;
-  height: 2px;
-  border-radius: 9999px;
-  background: var(--color-gold);
-  transform: scaleX(0);
-  transition: transform var(--motion-fast) var(--motion-ease-standard);
-}
-
-.nav-indicator[aria-current="page"]::after,
-.nav-indicator:hover::after {
-  transform: scaleX(1);
-}
-
-/* ── Focus ring improvements ─────────────────────────────────────────────── */
-.focus-ring {
-  transition: outline-offset var(--motion-fast) var(--motion-ease-standard);
-}
-
+/* ── Focus ring ──────────────────────────────────────────────────────────── */
 .focus-ring:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* ARTICLE BODY TYPOGRAPHY                                                     */
+/* ─────────────────────────────────────────────────────────────────────────── */
+.prose-article {
+  color: var(--color-charcoal);
+  font-size: 1.0625rem;
+  line-height: 1.8;
+  max-width: 68ch;
+}
+.prose-article > * + * { margin-top: 1.25em; }
+
+.prose-article h2 {
+  font-family: var(--font-editorial);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-midnight);
+  margin-top: 2em;
+  margin-bottom: 0.5em;
+}
+.prose-article h3 {
+  font-family: var(--font-editorial);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-midnight);
+  margin-top: 1.75em;
+  margin-bottom: 0.5em;
+}
+.prose-article h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-midnight);
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+.prose-article p { margin-top: 1.25em; }
+.prose-article a {
+  color: var(--color-midnight);
+  text-decoration: underline;
+  text-decoration-color: var(--color-gold);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--motion-fast) var(--motion-ease-standard);
+}
+.prose-article a:hover { text-decoration-color: var(--color-midnight); }
+.prose-article strong, .prose-article b { font-weight: 600; color: var(--color-midnight); }
+.prose-article em, .prose-article i { font-style: italic; }
+.prose-article blockquote {
+  border-left: 3px solid var(--color-gold);
+  padding-left: 1.25rem;
+  margin-left: 0;
+  color: var(--color-slate-muted);
+  font-style: italic;
+  font-family: var(--font-editorial);
+  font-size: 1.1em;
+}
+.prose-article ul { list-style-type: disc;    padding-left: 1.5rem; }
+.prose-article ol { list-style-type: decimal; padding-left: 1.5rem; }
+.prose-article li + li { margin-top: 0.35em; }
+.prose-article hr {
+  border: none;
+  border-top: 1px solid var(--color-line);
+  margin: 2em 0;
+}
+.prose-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.prose-article figure { margin: 1.5em 0; }
+.prose-article figcaption {
+  margin-top: 0.5em;
+  font-size: 0.8125rem;
+  color: var(--color-slate-muted);
+  text-align: center;
+}
+.prose-article code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--color-mist);
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+}
+.prose-article pre {
+  background: var(--color-midnight);
+  color: #f3f5f7;
+  padding: 1rem 1.25rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+.prose-article pre code { background: transparent; padding: 0; }
+.prose-article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375em;
+  overflow-x: auto;
+  display: block;
+}
+.prose-article th,
+.prose-article td {
+  border: 1px solid var(--color-line);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.prose-article th {
+  background: var(--color-mist);
+  font-weight: 600;
+  color: var(--color-midnight);
 }

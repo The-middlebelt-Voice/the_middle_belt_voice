@@ -242,7 +242,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
         aria-expanded={panelOpen}
         aria-haspopup="true"
         onClick={togglePanel}
-        className="relative inline-flex items-center justify-center rounded-lg p-2 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        className="btn-transition relative inline-flex items-center justify-center rounded-lg p-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-ring"
       >
         {/* Bell icon */}
         <svg
@@ -262,8 +262,9 @@ export function NotificationBell({ socket }: NotificationBellProps) {
         {/* Unread badge */}
         {unreadCount > 0 ? (
           <span
+            key={badgeCount}
             aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-semibold leading-none text-white"
+            className="animate-scale-in absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-semibold leading-none text-white"
           >
             {badgeCount === 99 ? "99+" : badgeCount}
           </span>
@@ -276,7 +277,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
           ref={panelRef}
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-stone-200 bg-white shadow-lg sm:w-96"
+          className="animate-scale-in absolute right-0 top-full z-50 mt-2 w-80 origin-top-right rounded-2xl border border-stone-200 bg-white shadow-lg sm:w-96"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
@@ -289,7 +290,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
                   type="button"
                   onClick={handleMarkAllRead}
                   disabled={isMarkingAll}
-                  className="text-xs font-medium text-emerald-700 transition hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:text-stone-400"
+                  className="nav-link-transition text-xs font-medium text-emerald-700 hover:text-emerald-900 focus-ring disabled:cursor-not-allowed disabled:text-stone-400"
                 >
                   {isMarkingAll ? "Marking…" : "Mark all read"}
                 </button>
@@ -298,7 +299,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setPanelOpen(false)}
-                className="rounded p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="btn-transition rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-600 focus-ring"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -321,14 +322,29 @@ export function NotificationBell({ socket }: NotificationBellProps) {
           {/* Body */}
           <div className="max-h-96 overflow-y-auto">
             {error ? (
-              <p className="px-4 py-3 text-sm text-red-700" role="alert">
+              <p
+                className="animate-fade-in px-4 py-3 text-sm text-red-700"
+                role="alert"
+              >
                 {error}
               </p>
             ) : isLoading ? (
-              <div className="flex items-center justify-center px-4 py-8">
-                <p className="text-sm text-stone-500" role="status">
-                  Loading notifications…
-                </p>
+              <div
+                className="space-y-4 px-4 py-4"
+                role="status"
+                aria-label="Loading notifications"
+              >
+                {[0, 1, 2].map((row) => (
+                  <div key={row} className="flex gap-3">
+                    <div className="skeleton-shimmer mt-1.5 size-2 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton-shimmer h-3 w-3/4 rounded" />
+                      <div className="skeleton-shimmer h-2.5 w-full rounded" />
+                      <div className="skeleton-shimmer h-2.5 w-1/3 rounded" />
+                    </div>
+                  </div>
+                ))}
+                <span className="sr-only">Loading notifications…</span>
               </div>
             ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-10">
@@ -355,7 +371,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
                   return (
                     <li
                       key={notification.id}
-                      className={`flex gap-3 px-4 py-3 transition ${isUnread ? "bg-emerald-50/60" : "bg-white"}`}
+                      className={`flex gap-3 px-4 py-3 transition first:animate-fade-in ${isUnread ? "bg-emerald-50/60" : "bg-white"}`}
                     >
                       {/* Unread dot */}
                       <div className="mt-1.5 flex-shrink-0">
@@ -386,7 +402,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
                             <Link
                               href={link}
                               onClick={() => setPanelOpen(false)}
-                              className="text-xs font-medium text-emerald-700 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
+                              className="nav-link-transition text-xs font-medium text-emerald-700 hover:text-emerald-900 focus-ring"
                             >
                               View →
                             </Link>
@@ -406,7 +422,7 @@ export function NotificationBell({ socket }: NotificationBellProps) {
               <Link
                 href="/admin/notifications"
                 onClick={() => setPanelOpen(false)}
-                className="block text-center text-xs font-medium text-stone-500 transition hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="nav-link-transition block text-center text-xs font-medium text-stone-500 hover:text-stone-800 focus-ring"
               >
                 View all notifications
               </Link>

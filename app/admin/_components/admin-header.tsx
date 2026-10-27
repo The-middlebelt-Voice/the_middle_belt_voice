@@ -32,13 +32,13 @@ export function AdminHeader({
   const { permissions } = session;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur shadow-[0_1px_0_rgb(20_36_58/0.06)] supports-[backdrop-filter]:bg-white/90">
+    <header className="animate-fade-down sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur shadow-[0_1px_0_rgb(20_36_58/0.06)] supports-[backdrop-filter]:bg-white/90">
       <div className="h-0.5 bg-gold" aria-hidden="true" />
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-0 sm:px-6">
         {/* Brand */}
         <Link
           href="/admin"
-          className="flex-shrink-0 flex items-center gap-2 py-3.5 text-midnight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+          className="btn-transition flex-shrink-0 flex items-center gap-2 rounded py-3.5 text-midnight focus-ring"
         >
           <span
             className="grid size-7 shrink-0 place-items-center border border-gold/60 bg-midnight text-[0.5rem] font-bold tracking-[0.14em] text-white"
@@ -78,8 +78,8 @@ export function AdminHeader({
                 href={link.href}
                 aria-current={isActive ? "page" : undefined}
                 className={[
-                  "shrink-0 rounded px-2.5 py-2 text-xs font-semibold uppercase tracking-wide transition-colors duration-150",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+                  "nav-indicator tab-transition shrink-0 rounded px-2.5 py-2 text-xs font-semibold uppercase tracking-wide",
+                  "focus-ring",
                   isActive
                     ? "bg-midnight/6 text-midnight"
                     : "text-slate-muted hover:bg-mist hover:text-midnight",
@@ -101,7 +101,7 @@ export function AdminHeader({
             target="_blank"
             rel="noopener"
             title="View public site"
-            className="hidden size-9 items-center justify-center rounded text-slate-muted transition-colors duration-150 hover:bg-mist hover:text-midnight sm:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="btn-transition hidden size-9 items-center justify-center rounded text-slate-muted hover:bg-mist hover:text-midnight sm:inline-flex focus-ring"
             aria-label="View public site"
           >
             <svg
@@ -126,7 +126,7 @@ export function AdminHeader({
             type="button"
             onClick={onSignOut}
             disabled={isSigningOut}
-            className="rounded px-2.5 py-2 text-xs font-semibold text-slate-muted transition-colors duration-150 hover:bg-mist hover:text-midnight disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="btn-transition rounded px-2.5 py-2 text-xs font-semibold text-slate-muted hover:bg-mist hover:text-midnight disabled:cursor-not-allowed disabled:opacity-50 focus-ring"
           >
             {isSigningOut ? "Signing out…" : "Sign out"}
           </button>

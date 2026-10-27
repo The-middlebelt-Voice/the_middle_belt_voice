@@ -53,7 +53,7 @@ export function VerifyClient() {
   if (state.status === "loading") {
     return (
       <div
-        className="h-24 animate-pulse rounded-xl bg-mist motion-reduce:animate-none"
+        className="h-24 skeleton-shimmer rounded-xl"
         role="status"
       >
         <span className="sr-only">Verifying your subscription…</span>

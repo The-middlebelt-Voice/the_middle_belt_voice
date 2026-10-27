@@ -31,30 +31,30 @@ function SearchFallback() {
       <div className="rounded-2xl border border-line bg-white p-5 shadow-card sm:p-7" aria-hidden="true">
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <div className="h-4 w-28 animate-pulse rounded bg-line" />
-            <div className="mt-3 h-12 w-full animate-pulse rounded-lg bg-mist" />
+            <div className="h-4 w-28 skeleton-shimmer rounded" />
+            <div className="mt-3 h-12 w-full skeleton-shimmer rounded-lg" />
           </div>
           <div className="lg:col-span-2">
-            <div className="h-4 w-24 animate-pulse rounded bg-line" />
-            <div className="mt-3 h-12 w-full animate-pulse rounded-lg bg-mist" />
+            <div className="h-4 w-24 skeleton-shimmer rounded" />
+            <div className="mt-3 h-12 w-full skeleton-shimmer rounded-lg" />
           </div>
           <div className="lg:col-span-2">
-            <div className="h-4 w-20 animate-pulse rounded bg-line" />
-            <div className="mt-3 h-12 w-full animate-pulse rounded-lg bg-mist" />
+            <div className="h-4 w-20 skeleton-shimmer rounded" />
+            <div className="mt-3 h-12 w-full skeleton-shimmer rounded-lg" />
           </div>
           <div className="lg:col-span-3">
-            <div className="h-4 w-16 animate-pulse rounded bg-line" />
-            <div className="mt-3 h-12 w-full animate-pulse rounded-lg bg-mist" />
+            <div className="h-4 w-16 skeleton-shimmer rounded" />
+            <div className="mt-3 h-12 w-full skeleton-shimmer rounded-lg" />
           </div>
         </div>
         <div className="mt-6 flex justify-end gap-2 border-t border-line pt-5">
-          <div className="h-11 w-24 animate-pulse rounded-full bg-line" />
-          <div className="h-11 w-28 animate-pulse rounded-full bg-line" />
+          <div className="h-11 w-24 skeleton-shimmer rounded-full" />
+          <div className="h-11 w-28 skeleton-shimmer rounded-full" />
         </div>
       </div>
 
       <div className="mt-10" aria-hidden="true">
-        <div className="h-8 w-64 animate-pulse rounded bg-line" />
+        <div className="h-8 w-64 skeleton-shimmer rounded" />
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <ArticleCardSkeleton />
           <ArticleCardSkeleton />

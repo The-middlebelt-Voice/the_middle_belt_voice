@@ -41,7 +41,7 @@ export function Pagination({
           <Link
             href={hrefForPage(safePage - 1)}
             rel="prev"
-            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition-all duration-150 hover:border-midnight/30 hover:bg-mist focus-ring"
+            className="btn-transition inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight hover:border-midnight/30 hover:bg-mist focus-ring"
           >
             &larr; Previous
           </Link>
@@ -53,7 +53,7 @@ export function Pagination({
           <Link
             href={hrefForPage(safePage + 1)}
             rel="next"
-            className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight transition-all duration-150 hover:border-midnight/30 hover:bg-mist focus-ring"
+            className="btn-transition inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-midnight hover:border-midnight/30 hover:bg-mist focus-ring"
           >
             Next &rarr;
           </Link>

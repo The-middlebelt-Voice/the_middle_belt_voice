@@ -474,9 +474,9 @@ export default function AdminMessagesPage() {
           {isLoading ? (
             <div className="mt-3 space-y-2" role="status" aria-live="polite">
               <span className="sr-only">Loading conversations…</span>
-              <div className="h-24 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" />
-              <div className="h-24 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" />
-              <div className="h-24 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" />
+              <div className="h-24 skeleton-shimmer rounded-xl" />
+              <div className="h-24 skeleton-shimmer rounded-xl" />
+              <div className="h-24 skeleton-shimmer rounded-xl" />
             </div>
           ) : conversations.length === 0 ? (
             <div className="mt-3 rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
@@ -591,7 +591,7 @@ export default function AdminMessagesPage() {
             </div>
           ) : isDetailLoading || !detail ? (
             <div
-              className="h-96 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none"
+              className="h-96 skeleton-shimmer rounded-xl"
               role="status"
             >
               <span className="sr-only">Loading conversation…</span>

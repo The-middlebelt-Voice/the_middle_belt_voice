@@ -39,11 +39,11 @@ export function ShareButton({ title, url, text }: ShareButtonProps) {
     <button
       type="button"
       onClick={handleShare}
-      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/20 bg-white px-4 py-2 text-sm font-semibold text-midnight transition hover:border-midnight/40 hover:bg-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold active:bg-line/60"
+      className="btn-transition inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/20 bg-white px-4 py-2 text-sm font-semibold text-midnight hover:border-midnight/40 hover:bg-mist focus-ring active:bg-line/60"
       aria-label={copied ? "Link copied to clipboard" : "Share this article"}
     >
       {copied ? (
-        <>
+        <span key="copied" className="animate-fade-in inline-flex items-center gap-2">
           <svg
             aria-hidden="true"
             width="16"
@@ -58,9 +58,9 @@ export function ShareButton({ title, url, text }: ShareButtonProps) {
             <polyline points="2 8 6 12 14 4" />
           </svg>
           Link copied
-        </>
+        </span>
       ) : (
-        <>
+        <span key="share" className="animate-fade-in inline-flex items-center gap-2">
           <svg
             aria-hidden="true"
             width="16"
@@ -79,7 +79,7 @@ export function ShareButton({ title, url, text }: ShareButtonProps) {
             <line x1="10.5" y1="12.25" x2="5.5" y2="8.75" />
           </svg>
           Share
-        </>
+        </span>
       )}
     </button>
   );

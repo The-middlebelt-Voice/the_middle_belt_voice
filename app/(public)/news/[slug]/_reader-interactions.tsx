@@ -270,8 +270,26 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
               onClick={handleLikeToggle}
               disabled={!interactions || isLikePending}
               aria-pressed={liked}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold text-midnight shadow-sm transition hover:border-midnight/40 hover:bg-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-transition inline-flex min-h-11 items-center gap-2.5 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold text-midnight shadow-sm hover:border-midnight/40 hover:bg-mist focus-ring disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {/* Heart icon — transitions color; plays like-pop when liked */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill={liked ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth="1.5"
+                className={[
+                  "like-icon size-4",
+                  liked ? "text-accent is-liked" : "text-slate-muted",
+                ].join(" ")}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656Z"
+                />
+              </svg>
               {isLikePending
                 ? "Updating…"
                 : liked
@@ -286,7 +304,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
             </button>
             {likeError ? (
               <p
-                className="mt-2 max-w-64 text-right text-xs text-breaking"
+                className="animate-fade-in mt-2 max-w-64 text-right text-xs text-accent"
                 role="alert"
               >
                 {likeError}
@@ -297,10 +315,10 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
 
         {loadError ? (
           <div
-            className="mt-8 rounded-xl border border-breaking/25 bg-white p-5"
+            className="animate-fade-in mt-8 rounded-xl border border-error/20 bg-white p-5"
             role="alert"
           >
-            <p className="text-sm text-breaking">{loadError}</p>
+            <p className="text-sm text-error">{loadError}</p>
             <Button
               variant="secondary"
               className="mt-4"
@@ -312,8 +330,8 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
         ) : isLoading ? (
           <div className="mt-8 space-y-3" role="status" aria-live="polite">
             <span className="sr-only">Loading reader interactions…</span>
-            <div className="h-24 animate-pulse rounded-xl bg-white motion-reduce:animate-none" />
-            <div className="h-32 animate-pulse rounded-xl bg-white motion-reduce:animate-none" />
+            <div className="skeleton-shimmer h-24 rounded-xl" />
+            <div className="skeleton-shimmer h-32 rounded-xl" />
           </div>
         ) : (
           <>
@@ -398,7 +416,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
 
               {submitError ? (
                 <p
-                  className="mt-4 rounded-lg border border-breaking/25 bg-breaking/5 px-3 py-2 text-sm text-breaking"
+                  className="animate-fade-in mt-4 rounded-lg border border-error/20 bg-error-soft px-3 py-2 text-sm text-error"
                   role="alert"
                 >
                   {submitError}
@@ -407,7 +425,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
 
               {successMessage ? (
                 <p
-                  className="mt-4 rounded-lg border border-midnight/15 bg-mist px-3 py-2 text-sm text-charcoal"
+                  className="animate-fade-in mt-4 rounded-lg border border-midnight/15 bg-mist px-3 py-2 text-sm text-charcoal"
                   role="status"
                 >
                   {successMessage}
@@ -463,7 +481,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
               )}
 
               {loadMoreError ? (
-                <p className="mt-4 text-sm text-breaking" role="alert">
+                <p className="animate-fade-in mt-4 text-sm text-error" role="alert">
                   {loadMoreError}
                 </p>
               ) : null}

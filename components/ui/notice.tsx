@@ -97,7 +97,7 @@ export function Notice({
   return (
     <div
       className={[
-        "rounded-xl border p-5 text-sm leading-relaxed",
+        "animate-fade-in rounded-xl border p-5 text-sm leading-relaxed",
         styles.wrapper,
         className,
       ]

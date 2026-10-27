@@ -319,8 +319,8 @@ export default function CommentsAdminPage() {
       {isLoading ? (
         <div className="space-y-3" role="status" aria-live="polite">
           <span className="sr-only">Loading reader comments…</span>
-          <div className="h-40 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" />
-          <div className="h-40 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" />
+          <div className="h-40 skeleton-shimmer rounded-xl" />
+          <div className="h-40 skeleton-shimmer rounded-xl" />
         </div>
       ) : comments.length === 0 ? (
         <div className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-600">

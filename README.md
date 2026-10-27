@@ -10,11 +10,32 @@ authoritative source for validation, authorization, and persistent writes.
 
 ## Current status
 
-**Phase 10 — Guest-to-Admin Messaging.**
+**Phase 15 — Media Uploads and File Security.**
 
-Phases 1–9 established the backend, editorial management, public reading
-experience, digital magazines, content discovery, and anonymous reader
-interaction. Phase 10 adds private guest-to-staff conversations:
+Phases 1–14 established the backend, editorial management, public reading
+experience, digital magazines, content discovery, anonymous reader interaction,
+guest-to-admin messaging, real-time notifications, category-based email
+subscriptions, transactional email and article alerts, and the frontend redesign.
+Phase 15 adds secure media storage:
+
+- S3-compatible object storage adapter supporting AWS S3, Cloudflare R2, MinIO,
+  and other S3-compatible providers. Local disk fallback for development.
+- Secure upload endpoint at `POST /api/admin/media` with multer multipart
+  parsing, `media:manage` permission check, CSRF protection, MIME type
+  validation (JPEG, PNG, WebP, GIF, AVIF, PDF), size limit, and SHA-256
+  checksum.
+- Safe server-generated object keys (`<kind>/<random-hex>/<sanitized-name>`)
+  that never use client-supplied paths.
+- Public URL stored on the `media_assets` record for publicly-accessible files.
+  Private files use short-lived signed URLs generated on demand.
+- Safety guard: media assets referenced by published articles or magazine
+  editions cannot be deleted without explicit `force` flag.
+- Local development: uploaded files served by Express at `/api/media/<key>`.
+- Frontend `MediaUploader` component with drag-and-drop, preview, and error
+  states, ready for integration into article and magazine editor forms.
+- Public API responses now include `publicUrl` in `featuredMedia` and
+  `coverMedia`/`fileMedia` so article cards, magazine cards, and the PDF reader
+  display real images and files.
 
 - A private messaging form on `/contact` that creates a persistent conversation
   without a reader account.
@@ -261,6 +282,13 @@ approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
 | `EMAIL_FROM` | Required with `EMAIL_SMTP_URL` | None | Sender address used in the `From` header (e.g. `"The Middle Belt Voice <noreply@example.com>"`). |
 | `EMAIL_SITE_BASE_URL` | No | First `CORS_ORIGINS` entry | Public website base URL used to build links in email templates (e.g. `https://www.example.com`). |
 | `EMAIL_WEBHOOK_SECRET` | No | None | HMAC-SHA256 secret (min 32 chars) for verifying incoming email-provider webhook payloads. When unset the `/api/webhooks/email` endpoint returns 501. |
+| `S3_ENDPOINT` | No | None | S3-compatible API endpoint for non-AWS providers (e.g. Cloudflare R2, MinIO). Leave unset for AWS S3. |
+| `S3_REGION` | No | `us-east-1` | AWS region or `auto` for Cloudflare R2. |
+| `S3_BUCKET` | In production with uploads | None | S3 bucket name for all media uploads. When unset, files are stored on local disk under `storage/`. |
+| `S3_ACCESS_KEY_ID` | When `S3_BUCKET` is set | None | S3-compatible access key ID. Never logged or exposed. |
+| `S3_SECRET_ACCESS_KEY` | When `S3_BUCKET` is set | None | S3-compatible secret access key. Never logged or exposed. |
+| `MEDIA_MAX_BYTES` | No | `20971520` (20 MiB) | Maximum upload size in bytes. Hard cap is 100 MiB. |
+| `MEDIA_PUBLIC_BASE_URL` | No | API origin `/api/media` | Base public URL for publicly-accessible media assets. Set to CDN or bucket public URL in production. |
 
 API environment values are validated at startup. Invalid configuration stops the
 process with a safe error message that does not echo secret values. Database and
