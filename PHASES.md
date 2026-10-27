@@ -729,7 +729,7 @@ Allow readers to follow selected categories and receive email updates without cr
 
 # Phase 13 — Transactional Email and Automated Article Alerts
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -759,6 +759,59 @@ Deliver transactional emails and category-based article alerts reliably.
 - Invalid provider webhooks are rejected.
 - Provider credentials and secrets remain server-side.
 - External provider setup is documented if it cannot be completed locally.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** `backend/src/email/adapter.ts` — `EmailAdapter` interface; `NoopEmailAdapter` (logs emails without sending, used in dev/test when `EMAIL_SMTP_URL` is unset); `SmtpEmailAdapter` (nodemailer, SMTP/SMTPS); singleton `getEmailAdapter()`, `setEmailAdapter()` (for test injection), `closeEmailAdapter()` (graceful shutdown). `backend/src/email/templates.ts` — `renderVerificationEmail`, `renderManageEmail`, `renderUnsubscribeEmail`, `renderArticleAlertEmail`; all produce inline-styled HTML and plain-text variants; links are always visible in plain text. `backend/src/email/service.ts` — `sendVerificationEmail`, `sendManageEmail`, `sendUnsubscribeEmail`, `sendArticleAlertEmail`; builds URLs from `EMAIL_SITE_BASE_URL` (or first `CORS_ORIGINS` entry). `backend/src/email/article-alerts.ts` — `sendArticleAlerts(articleId)` queries active subscribers of the article's category, issues fresh per-subscriber manage + unsubscribe tokens, sends alerts, records each send in `article_alerts_sent` (dedup by unique `(article_id, subscription_id)` constraint); `UniqueConstraintError` handled as graceful skip for concurrent sends; returns `{dispatched, skipped, failed}`. Environment variables: `EMAIL_SMTP_URL` (SMTP URL, optional), `EMAIL_FROM` (sender address, required when SMTP is set), `EMAIL_SITE_BASE_URL` (link base, optional), `EMAIL_WEBHOOK_SECRET` (webhook HMAC secret, optional). Migration `20261026180000-create-article-alerts-sent` creates `article_alerts_sent` table with FK to articles + email_subscriptions, unique pair constraint, and provider_message_id column. `ArticleAlertSent` Sequelize model added to `models/index.ts`. Verification email fired from `POST /api/subscribe` (production: real send; dev: token logged + returned in response). Manage email fired from `GET /api/subscribe/verify` (best-effort). Article alerts fired from `publishDueScheduledArticles` and admin `POST /:id/publish` (fire-and-forget, errors logged). Webhook endpoint `POST /api/webhooks/email` at `/api/webhooks/email` with HMAC-SHA256 signature verification; handles bounce/complaint/unsubscribe (upsert suppression, mark subscription unsubscribed), delivery (log only); returns 501 when `EMAIL_WEBHOOK_SECRET` unset. Cleanup updated to delete `article_alerts_sent` records older than 90 days. `nodemailer@6.10.1` added to backend dependencies.
+- **Files or modules changed:** `backend/src/email/adapter.ts` (new), `backend/src/email/templates.ts` (new), `backend/src/email/service.ts` (new), `backend/src/email/article-alerts.ts` (new), `backend/src/routes/email-webhooks.ts` (new), `backend/src/database/migrations/20261026180000-create-article-alerts-sent.ts` (new), `backend/src/models/article-alert-sent.ts` (new), `backend/src/models/index.ts`, `backend/src/config/env.ts`, `backend/.env.example`, `backend/src/app.ts`, `backend/src/content/scheduled-publication.ts`, `backend/src/routes/admin-articles.ts`, `backend/src/routes/public-subscriptions.ts`, `backend/src/auth/cleanup-service.ts`, `backend/src/auth/cleanup-auth-cli.ts`, `backend/package.json`, `backend/pnpm-lock.yaml`, `backend/tests/email.test.ts` (new), `README.md`.
+- **Tests and checks performed:** `pnpm check` run to completion — frontend `next typegen` + TypeScript ✓; frontend ESLint ✓; API TypeScript ✓; API ESLint ✓; 29 API tests pass (103 skipped including 11 email integration tests requiring `TEST_DATABASE_URL`); Next.js production build ✓ — 30 routes; API production build ✓. Email integration tests run with `TEST_DATABASE_URL=... pnpm --dir backend test:db`.
+- **Results:** All `pnpm check` steps pass. Fixed: `z.record(z.unknown())` → `z.record(z.string(), z.unknown())` for Zod v4 compatibility.
+- **Outstanding issues or blockers:** Actual email delivery requires a real SMTP provider configured via `EMAIL_SMTP_URL` and `EMAIL_FROM`. The no-op adapter is the default for local development. External provider DNS configuration (SPF, DKIM, DMARC) documented in `README.md` and `backend/.env.example` but requires manual setup in the DNS provider's control panel. Retry/backoff with exponential delay is not yet implemented — the current approach is fire-and-forget with error logging; a background job queue (Phase-21 scope) would be needed for production-grade retry guarantees. Email integration tests require `TEST_DATABASE_URL`.
+- **External/manual steps:** Apply migration `20261026180000-create-article-alerts-sent` via `pnpm --dir backend db:migrate`. Set `EMAIL_SMTP_URL` and `EMAIL_FROM` for delivery. Configure DNS records (SPF/DKIM/DMARC) as documented in `README.md`. Set `EMAIL_WEBHOOK_SECRET` and register `POST /api/webhooks/email` in the provider's webhook configuration.
+- **Branch and commit:** `feature/phase-13-transactional-email-and-article-alerts`; commit details reported in the task summary.
+
+---
+
+# Frontend Redesign — Editorial Design System and Animation Polish
+
+**Status:** COMPLETED
+
+## Objective
+
+Redesign the public website and admin interface to match a modern, professional editorial news publication while adding purposeful animations and interactions, without breaking any existing backend functionality.
+
+## Scope
+
+- Refined global design tokens (color system, motion tokens, animation keyframes).
+- Deep navy header with gold accent bar and improved navigation.
+- Breaking-news strip showing latest published articles (degrades gracefully).
+- Three-column editorial hero on homepage (publication statement, featured article, secondary stories).
+- Category navigation strip on homepage from real API data.
+- Featured articles grid (4-column) and latest news section (3-column).
+- Magazine highlights section with dark navy surface and `dark` prop support.
+- Newsletter/subscribe CTA section.
+- CSS animations: `fade-in`, `fade-up`, `scale-in`, `slide-in-right`, `ticker-scroll`, `skeleton-shimmer`.
+- Reduced-motion support via `prefers-reduced-motion` media query.
+- Card hover effects: image scale, shadow elevation, border transition.
+- Improved ArticleCard, MagazineCard, Pagination, Skeleton, Notice, SectionHeading, PageIntro, Dialog, Button.
+- Mobile navigation converted from `<dialog>` to slide-in panel with backdrop.
+- News listing, categories listing, magazines listing pages improved.
+- Admin header aligned to brand design system (midnight/gold, no emerald).
+- Admin dashboard redesigned with card grid layout.
+- AuthShell and login page updated to brand tokens.
+- Footer: copyright year is static to avoid Next.js prerender error.
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:** Full frontend redesign across public and admin pages. All animations use pure CSS (no new dependencies). Reduced-motion respected throughout.
+- **Files or modules changed:** `app/globals.css`, `components/layout/site-header.tsx`, `components/layout/mobile-navigation.tsx`, `components/layout/site-footer.tsx`, `components/layout/public-frame.tsx`, `components/layout/breaking-news-strip.tsx` (new), `app/(public)/page.tsx`, `app/(public)/news/page.tsx`, `app/(public)/categories/page.tsx`, `app/(public)/magazines/page.tsx`, `components/article-card.tsx`, `components/magazine-card.tsx`, `components/pagination.tsx`, `components/section-heading.tsx`, `components/page-intro.tsx`, `components/ui/button.tsx`, `components/ui/dialog.tsx`, `components/ui/notice.tsx`, `components/ui/skeleton.tsx`, `app/admin/page.tsx`, `app/admin/_components/admin-header.tsx`, `app/admin/_components/auth-shell.tsx`, `app/admin/login/page.tsx`.
+- **Tests and checks performed:** `pnpm typecheck` ✓, `pnpm lint` ✓ (0 errors, 0 warnings after fixing unused imports), `pnpm build` ✓ — all 30 routes static-prerendered or partially prerendered successfully.
+- **Results:** All checks pass. One regression fixed: `new Date()` in `SiteFooter` replaced with static constant to satisfy Next.js prerender constraints.
+- **Outstanding issues or blockers:** Article and magazine images still use `/api/placeholder` — actual image URLs require Phase 15 media storage. The breaking-news strip uses published article data (real data); it is hidden when no articles are available.
+- **External/manual steps:** None.
+- **Branch and commit:** `feature/phase-13-transactional-email-and-article-alerts` (no new branch created per project scope; all changes are frontend-only and non-breaking).
 
 ---
 

@@ -1,18 +1,30 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "gold";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "gold"
+  | "outline"
+  | "destructive";
 
 const baseClassName =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 focus-ring";
 
 const variantClassNames: Record<ButtonVariant, string> = {
   primary:
-    "bg-midnight text-white hover:bg-midnight-deep active:bg-midnight-deep",
+    "bg-midnight text-white hover:bg-midnight-soft active:bg-midnight-deep",
   secondary:
-    "border border-midnight/20 bg-white text-midnight hover:border-midnight/40 hover:bg-mist active:bg-line/60",
-  ghost: "text-midnight hover:bg-midnight/5 active:bg-midnight/10",
-  gold: "bg-gold text-midnight-deep hover:bg-gold-soft active:bg-gold-soft",
+    "border border-line bg-white text-midnight hover:border-midnight/30 hover:bg-mist active:bg-mist-dark",
+  ghost:
+    "text-midnight hover:bg-midnight/6 active:bg-midnight/10",
+  gold:
+    "bg-gold text-midnight-deep font-semibold hover:bg-gold-ink hover:text-white active:bg-gold-ink",
+  outline:
+    "border border-midnight/20 text-midnight hover:bg-midnight hover:text-white hover:border-midnight active:bg-midnight-deep",
+  destructive:
+    "bg-error text-white hover:bg-error/90 active:bg-error/80",
 };
 
 export function buttonClassName({
@@ -43,19 +55,51 @@ export function ButtonLink({
 
 type ButtonProps = ComponentProps<"button"> & {
   variant?: ButtonVariant;
+  loading?: boolean;
 };
 
 export function Button({
   variant = "primary",
   className,
   type = "button",
+  loading = false,
+  disabled,
+  children,
   ...props
 }: ButtonProps) {
   return (
     <button
       type={type}
+      disabled={disabled || loading}
       className={buttonClassName({ variant, className })}
       {...props}
-    />
+    >
+      {loading ? (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="size-4 animate-spin"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
+              strokeOpacity="0.25"
+            />
+            <path
+              d="M12 3a9 9 0 0 1 9 9"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

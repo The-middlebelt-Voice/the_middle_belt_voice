@@ -23,7 +23,7 @@ export default async function CategoriesPage() {
         description="Each category brings together published reporting, analysis, and commentary on a specific area of coverage."
       />
 
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         {categories.length === 0 ? (
           <EmptyState
             eyebrow="Topics"
@@ -37,13 +37,31 @@ export default async function CategoriesPage() {
               <li key={category.id}>
                 <Link
                   href={`/categories/${category.slug}`}
-                  className="group flex flex-col rounded-2xl border border-line bg-white p-6 shadow-card transition-colors hover:border-midnight/30 hover:bg-mist"
+                  className="group flex flex-col rounded-xl border border-line bg-white p-6 shadow-card transition-all duration-220 hover:border-midnight/15 hover:shadow-card-hover"
                 >
-                  <span className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
-                    {category.articleCount}{" "}
-                    {category.articleCount === 1 ? "article" : "articles"}
-                  </span>
-                  <h2 className="mt-3 font-editorial text-2xl font-semibold text-midnight group-hover:text-midnight-soft">
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="inline-block rounded-full bg-accent/10 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-widest text-accent">
+                      {category.articleCount}{" "}
+                      {category.articleCount === 1 ? "article" : "articles"}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 text-slate-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-4"
+                      >
+                        <path d="M3 13 13 3M5 3h8v8" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h2 className="mt-4 font-editorial text-2xl font-semibold text-midnight transition-colors duration-150 group-hover:text-midnight-soft">
                     {category.name}
                   </h2>
                   {category.description ? (
@@ -51,11 +69,11 @@ export default async function CategoriesPage() {
                       {category.description}
                     </p>
                   ) : null}
-                  <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-midnight">
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-midnight">
                     Browse category
                     <span
                       aria-hidden="true"
-                      className="transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+                      className="transition-transform duration-150 group-hover:translate-x-1 motion-reduce:transform-none"
                     >
                       &rarr;
                     </span>

@@ -10,14 +10,10 @@ interface MagazineReaderProps {
 /**
  * Renders the magazine reading experience.
  *
- * When a public file is available, shows an embedded PDF viewer using an
+ * When a public file URL is available, shows an embedded PDF viewer using an
  * `<iframe>` with the browser's native PDF renderer. Provides a download
  * button when `downloadEnabled` is true. Falls back to a clear message when
  * no embedded viewer is available or the device cannot display PDFs.
- *
- * Note: actual file URLs require media storage integration (Phase 15).
- * Until then, `fileMedia` is present in the API response but does not
- * include a `src` URL — this component handles that gracefully.
  */
 export function MagazineReader({ magazine }: MagazineReaderProps) {
   const [viewerError, setViewerError] = useState(false);
@@ -25,10 +21,10 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
   const hasFile = Boolean(magazine.fileMedia);
   const isPdf = magazine.fileMedia?.mimeType === "application/pdf";
 
-  // Until media storage is configured (Phase 15), fileMedia does not
-  // include a publicly accessible URL. We render a placeholder reader
-  // experience that shows the reader controls and a clear fallback.
-  const fileUrl: string | null = null;
+  // Phase 15: use the stored public URL when available.
+  // For private files (downloadEnabled=false), a signed URL would be fetched
+  // on demand — for now we surface the public URL which covers the common case.
+  const fileUrl: string | null = magazine.fileMedia?.publicUrl ?? null;
 
   if (!hasFile) {
     return (
@@ -96,7 +92,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           />
         </div>
       ) : isPdf && !fileUrl ? (
-        /* File exists but no public URL yet — Phase 15 storage pending */
+        /* File exists in storage but no accessible URL */
         <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-mist">
             <svg
@@ -119,10 +115,9 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
             {magazine.title}
           </p>
           <p className="mt-2 max-w-md mx-auto text-sm text-slate-muted">
-            This edition has a PDF file attached. The embedded reader will be
-            available once media storage is configured.
+            This edition has a file attached but it is not yet publicly accessible.
             {magazine.downloadEnabled
-              ? " You can download the file using the button above."
+              ? " You can download it using the button above."
               : ""}
           </p>
         </div>

@@ -9,42 +9,63 @@ interface AuthShellProps {
 
 export function AuthShell({ title, description, children }: AuthShellProps) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-16">
-      <Link
-        href="/"
-        className="text-sm font-semibold uppercase tracking-[0.22em] text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
-      >
-        The Middle Belt Voice
-      </Link>
-      <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-10">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
-          Administration
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-stone-900">
-          {title}
-        </h1>
-        <p className="mt-3 text-sm leading-6 text-stone-600">{description}</p>
-        <div className="mt-8">{children}</div>
-      </div>
-      <p className="mt-6 text-center text-sm text-stone-500">
+    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-mist px-4 py-16 sm:px-6">
+      <div className="w-full max-w-md">
+        {/* Brand link */}
         <Link
           href="/"
-          className="rounded-sm underline decoration-stone-300 underline-offset-4 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+          className="inline-flex items-center gap-2 text-midnight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
         >
-          Return to the public site
+          <span
+            className="grid size-8 place-items-center border border-gold/60 bg-midnight text-[0.5rem] font-bold tracking-[0.14em] text-white"
+            aria-hidden="true"
+          >
+            MBV
+          </span>
+          <span className="font-editorial text-base font-semibold text-midnight">
+            The Middle Belt Voice
+          </span>
         </Link>
-      </p>
+
+        {/* Card */}
+        <div className="mt-8 rounded-2xl border border-line bg-white p-7 shadow-card sm:p-10">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-gold-ink">
+            Administration
+          </p>
+          <h1 className="mt-3 font-editorial text-3xl font-semibold text-midnight">
+            {title}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-muted">
+            {description}
+          </p>
+          <div className="mt-8">{children}</div>
+        </div>
+
+        {/* Footer */}
+        <p className="mt-6 text-center text-sm text-slate-muted">
+          <Link
+            href="/"
+            className="text-midnight underline decoration-line underline-offset-4 transition-colors duration-150 hover:text-midnight-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
+          >
+            Return to the public site
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }
 
 export const fieldClassName =
-  "mt-2 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base text-stone-900 shadow-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 disabled:cursor-not-allowed disabled:bg-stone-100";
+  "mt-2 w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-base text-charcoal shadow-sm outline-none transition-all duration-150 placeholder:text-slate-muted focus:border-midnight focus:ring-2 focus:ring-midnight/10 disabled:cursor-not-allowed disabled:bg-mist disabled:text-slate-muted";
 
-export const labelClassName = "block text-sm font-medium text-stone-800";
+export const labelClassName =
+  "block text-sm font-medium text-charcoal";
 
 export const primaryButtonClassName =
-  "inline-flex w-full items-center justify-center rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-400";
+  "inline-flex w-full items-center justify-center rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-midnight-soft active:bg-midnight-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-50";
 
 export const errorClassName =
-  "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800";
+  "rounded-lg border border-error/20 bg-error-soft px-4 py-3 text-sm text-error";
+
+export const successClassName =
+  "rounded-lg border border-success/20 bg-success-soft px-4 py-3 text-sm text-success";

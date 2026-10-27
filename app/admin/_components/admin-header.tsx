@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { Socket } from "socket.io-client";
 import type { AdminSessionData } from "@/lib/admin-api";
 import { NotificationBell } from "./notification-bell";
@@ -12,74 +13,112 @@ interface AdminHeaderProps {
   isSigningOut?: boolean;
 }
 
+const adminNavLinks = [
+  { href: "/admin/content/articles", label: "Articles" },
+  { href: "/admin/content/categories", label: "Categories" },
+  { href: "/admin/content/magazines", label: "Magazines" },
+  { href: "/admin/comments", label: "Comments", permission: "comments:moderate" as const },
+  { href: "/admin/messages", label: "Messages", permission: "messages:manage" as const },
+  { href: "/admin/notifications", label: "Notifications" },
+];
+
 export function AdminHeader({
   session,
   socket,
   onSignOut,
   isSigningOut = false,
 }: AdminHeaderProps) {
+  const pathname = usePathname();
   const { permissions } = session;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur shadow-[0_1px_0_rgb(20_36_58/0.06)] supports-[backdrop-filter]:bg-white/90">
+      <div className="h-0.5 bg-gold" aria-hidden="true" />
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-0 sm:px-6">
         {/* Brand */}
         <Link
           href="/admin"
-          className="flex-shrink-0 text-sm font-semibold uppercase tracking-[0.18em] text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          className="flex-shrink-0 flex items-center gap-2 py-3.5 text-midnight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
-          The Middle Belt Voice
+          <span
+            className="grid size-7 shrink-0 place-items-center border border-gold/60 bg-midnight text-[0.5rem] font-bold tracking-[0.14em] text-white"
+            aria-hidden="true"
+          >
+            MBV
+          </span>
+          <span className="hidden font-editorial text-sm font-semibold text-midnight sm:block">
+            Administration
+          </span>
         </Link>
+
+        {/* Separator */}
+        <div className="h-5 w-px shrink-0 bg-line" aria-hidden="true" />
 
         {/* Nav links */}
         <nav
           aria-label="Administration navigation"
-          className="hidden items-center gap-1 sm:flex"
+          className="flex flex-1 items-center gap-0.5 overflow-x-auto"
         >
-          <Link
-            href="/admin/content/articles"
-            className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            Articles
-          </Link>
-          <Link
-            href="/admin/content/categories"
-            className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            Categories
-          </Link>
-          <Link
-            href="/admin/content/magazines"
-            className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            Magazines
-          </Link>
-          {permissions.includes("comments:moderate") ? (
-            <Link
-              href="/admin/comments"
-              className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              Comments
-            </Link>
-          ) : null}
-          {permissions.includes("messages:manage") ? (
-            <Link
-              href="/admin/messages"
-              className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              Messages
-            </Link>
-          ) : null}
+          {adminNavLinks.map((link) => {
+            // Check permission if required
+            if (
+              link.permission &&
+              !permissions.includes(link.permission)
+            ) {
+              return null;
+            }
+
+            const isActive =
+              pathname === link.href ||
+              pathname.startsWith(link.href + "/");
+
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={isActive ? "page" : undefined}
+                className={[
+                  "shrink-0 rounded px-2.5 py-2 text-xs font-semibold uppercase tracking-wide transition-colors duration-150",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+                  isActive
+                    ? "bg-midnight/6 text-midnight"
+                    : "text-slate-muted hover:bg-mist hover:text-midnight",
+                ].join(" ")}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        {/* Right side: notification bell + user info + sign out */}
-        <div className="flex items-center gap-2">
+        {/* Right side */}
+        <div className="flex shrink-0 items-center gap-2">
           <NotificationBell socket={socket} />
 
-          <span className="hidden text-sm text-stone-500 sm:block">
+          {/* View public site */}
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener"
+            title="View public site"
+            className="hidden size-9 items-center justify-center rounded text-slate-muted transition-colors duration-150 hover:bg-mist hover:text-midnight sm:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            aria-label="View public site"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-4"
+            >
+              <path d="M10 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6M13 3h4v4M9 11l8-8" />
+            </svg>
+          </Link>
+
+          <span className="hidden text-xs text-slate-muted sm:block">
             {session.user.displayName}
           </span>
 
@@ -87,7 +126,7 @@ export function AdminHeader({
             type="button"
             onClick={onSignOut}
             disabled={isSigningOut}
-            className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:text-stone-400"
+            className="rounded px-2.5 py-2 text-xs font-semibold text-slate-muted transition-colors duration-150 hover:bg-mist hover:text-midnight disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
             {isSigningOut ? "Signing out…" : "Sign out"}
           </button>

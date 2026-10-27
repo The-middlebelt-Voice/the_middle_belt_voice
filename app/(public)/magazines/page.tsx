@@ -16,11 +16,15 @@ export default async function MagazinesPage() {
 
   return (
     <>
-      <header className="bg-midnight text-white">
-        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-soft">
-            Magazines
-          </p>
+      {/* Dark header */}
+      <header className="border-b border-white/10 bg-midnight text-white">
+        <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="h-0.5 w-8 bg-gold" aria-hidden="true" />
+            <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold/80">
+              Digital editions
+            </p>
+          </div>
           <h1 className="mt-4 max-w-4xl text-balance font-editorial text-4xl font-semibold leading-[1.08] sm:text-5xl lg:text-6xl">
             Digital editions built for long-form reading.
           </h1>
@@ -31,9 +35,9 @@ export default async function MagazinesPage() {
         </div>
       </header>
 
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         {magazines.length === 0 ? (
-          <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <EmptyState
               eyebrow="Editions"
               title="No magazine editions have been published yet."
@@ -45,8 +49,8 @@ export default async function MagazinesPage() {
               }
             />
 
-            <aside className="rounded-2xl border border-line bg-white p-7 shadow-card">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
+            <aside className="rounded-xl border border-line bg-white p-7 shadow-card">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold-ink">
                 Reading experience
               </p>
               <h2 className="mt-3 font-editorial text-2xl font-semibold text-midnight">
@@ -69,7 +73,7 @@ export default async function MagazinesPage() {
             </aside>
           </div>
         ) : (
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {magazines.map((magazine) => (
               <li key={magazine.id}>
                 <MagazineCard magazine={magazine} />
@@ -81,4 +85,3 @@ export default async function MagazinesPage() {
     </>
   );
 }
-

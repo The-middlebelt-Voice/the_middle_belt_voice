@@ -24,10 +24,7 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-
-    if (!dialog) {
-      return;
-    }
+    if (!dialog) return;
 
     if (open && !dialog.open) {
       dialog.showModal();
@@ -37,15 +34,11 @@ export function Dialog({
   }, [open]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
+    if (!open) return;
+    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = prev;
     };
   }, [open]);
 
@@ -56,13 +49,12 @@ export function Dialog({
       aria-labelledby={titleId}
       onClose={onDismiss}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onDismiss();
-        }
+        if (event.target === event.currentTarget) onDismiss();
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(88vw,22rem)] max-w-none border-0 bg-white p-0 text-charcoal shadow-2xl backdrop:bg-midnight/50"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(88vw,22rem)] max-w-none border-0 bg-white p-0 text-charcoal shadow-2xl backdrop:bg-midnight/60 backdrop:backdrop-blur-sm open:animate-slide-in-right motion-reduce:open:animate-none"
     >
       <div className="flex h-full flex-col">
+        {/* Header */}
         <div className="flex items-center justify-between gap-4 border-b border-line bg-midnight px-5 py-4 text-white">
           <h2
             id={titleId}
@@ -74,7 +66,7 @@ export function Dialog({
             type="button"
             onClick={onDismiss}
             aria-label={closeLabel}
-            className="inline-flex size-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 active:bg-white/15"
+            className="inline-flex size-10 items-center justify-center rounded text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white active:bg-white/15"
           >
             <svg
               aria-hidden="true"
@@ -89,6 +81,8 @@ export function Dialog({
             </svg>
           </button>
         </div>
+
+        {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-6">{children}</div>
       </div>
     </dialog>

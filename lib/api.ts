@@ -40,6 +40,7 @@ export interface PublicArticleMedia {
   kind: string;
   width: number | null;
   height: number | null;
+  publicUrl: string | null;
 }
 
 export interface PublicSourceReference {
@@ -364,6 +365,7 @@ export interface PublicMagazineMedia {
   kind: string;
   width: number | null;
   height: number | null;
+  publicUrl: string | null;
 }
 
 export interface PublicMagazine {

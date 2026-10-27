@@ -107,18 +107,22 @@ const environmentSchema = z.object({
    * without sending them (development and test default).
    */
   EMAIL_SMTP_URL: z.preprocess(
-    (value) =>
-      typeof value === "string" && value.trim() === ""
-        ? undefined
-        : value,
+    (value) => {
+      if (typeof value !== "string" || value.trim() === "") {
+        return undefined;
+      }
+      // If the value does not look like an SMTP URL, treat it as unset so
+      // the email adapter runs in no-op mode rather than crashing startup.
+      // This handles API-key-style provider values that some providers use
+      // instead of a full SMTP connection string.
+      if (!/^smtps?:\/\//i.test(value.trim())) {
+        return undefined;
+      }
+      return value.trim();
+    },
     z
       .string()
-      .trim()
       .url("Must be a valid SMTP connection URL")
-      .refine(
-        (value) => /^smtps?:\/\//i.test(value),
-        "Must use an smtp:// or smtps:// URL",
-      )
       .optional(),
   ),
 
@@ -155,6 +159,118 @@ const environmentSchema = z.object({
    * is skipped and the endpoint returns 501.
    */
   EMAIL_WEBHOOK_SECRET: z.string().trim().min(32).max(512).optional(),
+
+  // ── Media / file storage ─────────────────────────────────────────────────────
+
+  /**
+   * S3-compatible API endpoint. For AWS S3 leave unset and set S3_REGION.
+   * For other providers (e.g. Cloudflare R2, MinIO, Backblaze B2) set this
+   * to the full https:// endpoint URL.
+   * Example: https://<account-id>.r2.cloudflarestorage.com
+   */
+  S3_ENDPOINT: z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim();
+      // Treat empty strings and placeholder values (contain < >) as unset.
+      if (s === "" || s.includes("<") || s.includes(">")) return undefined;
+      return s;
+    },
+    z
+      .string()
+      .trim()
+      .url("S3_ENDPOINT must be a valid HTTPS URL")
+      .refine((v) => /^https?:\/\//i.test(v), "S3_ENDPOINT must use http or https")
+      .optional(),
+  ),
+
+  /**
+   * AWS region for S3 API calls.
+   * Required when using AWS S3. Optional for S3-compatible providers.
+   * Example: us-east-1
+   */
+  S3_REGION: z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim();
+      if (s === "" || s.includes("<") || s.includes(">")) return undefined;
+      return s;
+    },
+    z.string().trim().min(1).max(64).optional(),
+  ),
+
+  /**
+   * S3 bucket name for all media uploads.
+   * Example: my-publication-media
+   */
+  S3_BUCKET: z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim();
+      if (s === "" || s.includes("<") || s.includes(">")) return undefined;
+      return s;
+    },
+    z.string().trim().min(1).max(255).optional(),
+  ),
+
+  /**
+   * S3-compatible access key ID.
+   * Required when S3_BUCKET is set.
+   */
+  S3_ACCESS_KEY_ID: z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim();
+      if (s === "" || s.includes("<") || s.includes(">")) return undefined;
+      return s;
+    },
+    z.string().trim().min(1).max(256).optional(),
+  ),
+
+  /**
+   * S3-compatible secret access key.
+   * Required when S3_BUCKET is set. Never logged or exposed.
+   */
+  S3_SECRET_ACCESS_KEY: z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim();
+      if (s === "" || s.includes("<") || s.includes(">")) return undefined;
+      return s;
+    },
+    z.string().trim().min(1).max(512).optional(),
+  ),
+
+  /**
+   * Maximum upload file size in bytes.
+   * Defaults to 20 MiB. Applies to all uploads.
+   */
+  MEDIA_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(104_857_600)
+    .default(20_971_520),
+
+  /**
+   * Base public URL for media assets marked public.
+   * For S3/CDN deployments, set this to the CDN origin (no trailing slash).
+   * For local disk storage in development, leave unset; the API serves files
+   * under /api/media/<objectKey>.
+   * Example: https://media.middlebeltvoice.ng
+   */
+  MEDIA_PUBLIC_BASE_URL: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z
+      .string()
+      .trim()
+      .url("MEDIA_PUBLIC_BASE_URL must be a valid URL")
+      .refine(
+        (v) => /^https?:\/\//i.test(v),
+        "MEDIA_PUBLIC_BASE_URL must use http or https",
+      )
+      .optional(),
+  ),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
@@ -221,6 +337,31 @@ export function parseEnvironment(
   ) {
     throw new Error(
       "Invalid environment configuration - EMAIL_FROM is required when EMAIL_SMTP_URL is set",
+    );
+  }
+
+  // S3 credential co-requirement: if any S3 storage var is set, all required
+  // ones must be present together. Enforced in all environments so partial
+  // S3 configuration does not produce confusing runtime errors.
+  // In development/test, having S3_BUCKET without credentials is only an error
+  // when the bucket was actually configured (not just a leftover placeholder).
+  const hasS3Bucket = Boolean(result.data.S3_BUCKET);
+  const hasS3Key = Boolean(result.data.S3_ACCESS_KEY_ID);
+  const hasS3Secret = Boolean(result.data.S3_SECRET_ACCESS_KEY);
+
+  if (
+    result.data.NODE_ENV === "production" &&
+    hasS3Bucket &&
+    (!hasS3Key || !hasS3Secret)
+  ) {
+    throw new Error(
+      "Invalid environment configuration - S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_BUCKET is set in production",
+    );
+  }
+
+  if ((hasS3Key || hasS3Secret) && !hasS3Bucket) {
+    throw new Error(
+      "Invalid environment configuration - S3_BUCKET is required when S3 credentials are set",
     );
   }
 

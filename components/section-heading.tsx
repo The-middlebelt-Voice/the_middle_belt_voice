@@ -7,6 +7,8 @@ type SectionHeadingProps = {
   action?: ReactNode;
   className?: string;
   headingId?: string;
+  /** Dark variant for navy backgrounds */
+  dark?: boolean;
 };
 
 export function SectionHeading({
@@ -16,6 +18,7 @@ export function SectionHeading({
   action,
   className,
   headingId,
+  dark = false,
 }: SectionHeadingProps) {
   return (
     <div
@@ -28,18 +31,34 @@ export function SectionHeading({
     >
       <div className="max-w-2xl">
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-ink">
-            {eyebrow}
-          </p>
+          <div className="flex items-center gap-2.5">
+            <div className="h-0.5 w-6 bg-gold" aria-hidden="true" />
+            <p
+              className={[
+                "text-[0.65rem] font-semibold uppercase tracking-[0.2em]",
+                dark ? "text-gold/80" : "text-gold-ink",
+              ].join(" ")}
+            >
+              {eyebrow}
+            </p>
+          </div>
         ) : null}
         <h2
           id={headingId}
-          className="mt-2 text-balance font-editorial text-3xl font-semibold leading-tight text-midnight sm:text-4xl"
+          className={[
+            "mt-2 text-balance font-editorial text-3xl font-semibold leading-tight sm:text-4xl",
+            dark ? "text-white" : "text-midnight",
+          ].join(" ")}
         >
           {title}
         </h2>
         {description ? (
-          <p className="mt-3 text-pretty leading-relaxed text-slate-muted">
+          <p
+            className={[
+              "mt-3 text-pretty leading-relaxed",
+              dark ? "text-white/60" : "text-slate-muted",
+            ].join(" ")}
+          >
             {description}
           </p>
         ) : null}

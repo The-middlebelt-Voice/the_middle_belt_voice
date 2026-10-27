@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { join } from "node:path";
 import { env, resolveCorsOrigins } from "./config/env.js";
 import {
   createEnvironmentContentRevalidator,
@@ -85,6 +86,23 @@ export function createApp(options: AppOptions = {}) {
     `${env.API_PREFIX}/webhooks`,
     createEmailWebhookRouter(),
   );
+
+  // Serve locally-uploaded media files in development (when S3_BUCKET is not
+  // set). In production, files are served directly from S3 / CDN.
+  // This route must come before the admin router so it is not gated by auth.
+  if (!env.S3_BUCKET) {
+    app.use(
+      `${env.API_PREFIX}/media`,
+      express.static(join(process.cwd(), "storage"), {
+        // No directory listing, no dot-files, no ETag to avoid stale cache.
+        index: false,
+        dotfiles: "deny",
+        etag: false,
+        maxAge: "1d",
+      }),
+    );
+  }
+
   app.use(
     `${env.API_PREFIX}/admin`,
     createLazyAdminRouter({
