@@ -226,10 +226,11 @@ export function CreateArticleModal({ open, onClose }: CreateArticleModalProps) {
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
+                  required
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 >
                   <option value="" disabled>
-                    Select category
+                    Select a category
                   </option>
                   {categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>

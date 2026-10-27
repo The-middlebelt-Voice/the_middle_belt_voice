@@ -554,15 +554,19 @@ export default function EditArticleClient({ id }: Props) {
                 htmlFor="edit-category"
                 className="mb-1.5 block text-xs font-semibold text-stone-700"
               >
-                Category
+                Category <span aria-hidden="true">*</span>
               </label>
               <select
                 id="edit-category"
                 disabled={!canEdit}
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
+                required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600 disabled:bg-stone-50 disabled:text-stone-400"
               >
+                <option value="" disabled>
+                  Select a category
+                </option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}

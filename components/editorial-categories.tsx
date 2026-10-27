@@ -3,19 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-
-const EDITORIAL_CATEGORIES = [
-  { label: "Politics", slug: "politics" },
-  { label: "Current Affairs", slug: "current-affairs" },
-  { label: "Governance", slug: "governance" },
-  { label: "Security", slug: "security" },
-  { label: "Middle Belt", slug: "middle-belt" },
-  { label: "National News", slug: "national-news" },
-  { label: "Business & Economy", slug: "business-economy" },
-  { label: "Education", slug: "education" },
-  { label: "Culture & Heritage", slug: "culture-heritage" },
-  { label: "Opinion", slug: "opinion" },
-];
+import { EDITORIAL_CATEGORIES } from "@/lib/editorial-categories";
 
 export function EditorialCategories() {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -77,7 +65,7 @@ export function EditorialCategories() {
                 href={`/categories/${category.slug}`}
                 className="snap-start inline-flex min-h-9 shrink-0 items-center rounded-full border border-line bg-white px-4 text-xs font-semibold uppercase tracking-widest text-slate-muted transition-colors duration-150 hover:border-[#f21f26]/60 hover:bg-[#f21f26]/5 hover:text-midnight focus-ring"
               >
-                {category.label}
+                {category.name}
               </Link>
             ))}
           </div>

@@ -290,8 +290,13 @@ export default function NewArticlePage() {
                 required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
               >
+                <option value="" disabled>
+                  Select a category
+                </option>
                 {categories.length === 0 ? (
-                  <option value="">No active categories</option>
+                  <option value="" disabled>
+                    No active categories
+                  </option>
                 ) : (
                   categories.map((c) => (
                     <option key={c.id} value={c.id}>

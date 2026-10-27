@@ -16,6 +16,7 @@ import {
   revalidateSafely,
   type ContentRevalidator,
 } from "./revalidation.js";
+import { EDITORIAL_CATEGORIES } from "./editorial-categories.js";
 
 export interface CategoryServiceOptions {
   revalidator?: ContentRevalidator;
@@ -413,13 +414,14 @@ export async function reorderCategories(
 }
 
 export async function listPublicCategories(): Promise<Category[]> {
-  return Category.findAll({
+  const categories = await Category.findAll({
     where: { isActive: true },
     order: [
       ["sortOrder", "ASC"],
       ["name", "ASC"],
     ],
   });
+  return categories;
 }
 
 export async function getPublicCategory(slug: string): Promise<Category> {
