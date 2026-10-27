@@ -9,6 +9,7 @@ import {
   type AdminCategory,
   type ArticleFormat,
 } from "@/lib/admin-api";
+import { MediaPicker } from "../_media-picker";
 
 const FORMAT_OPTIONS: Array<{ value: ArticleFormat; label: string }> = [
   { value: "news", label: "News" },
@@ -48,6 +49,7 @@ export default function NewArticlePage() {
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
+  const [featuredMediaId, setFeaturedMediaId] = useState<string | null>(null);
 
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -125,6 +127,7 @@ export default function NewArticlePage() {
           categoryId,
           byline: byline.trim() || null,
           tags: tagList,
+          featuredMediaId,
           editorialNotes: editorialNotes.trim() || null,
           seoTitle: seoTitle.trim() || null,
           seoDescription: seoDescription.trim() || null,
@@ -462,6 +465,17 @@ export default function NewArticlePage() {
               placeholder="https://example.com/article"
             />
           </div>
+        </section>
+
+        <section className="rounded-xl border border-stone-200 bg-white p-5">
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-stone-500">
+            Featured media
+          </h2>
+          <MediaPicker
+            label="Featured image / media"
+            value={featuredMediaId}
+            onChange={setFeaturedMediaId}
+          />
         </section>
 
         {/* Editorial notes */}

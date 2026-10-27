@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AdminApiError,
   adminApi,
@@ -11,6 +11,7 @@ import {
   type ArticleFormat,
   type ArticleStatus,
 } from "@/lib/admin-api";
+import { MediaPicker } from "../../_media-picker";
 
 const FORMAT_OPTIONS: Array<{ value: ArticleFormat; label: string }> = [
   { value: "news", label: "News" },
@@ -61,6 +62,7 @@ export default function EditArticleClient({ id }: Props) {
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
+  const [featuredMediaId, setFeaturedMediaId] = useState<string | null>(null);
 
   const [scheduledFor, setScheduledFor] = useState("");
   const [showScheduleForm, setShowScheduleForm] = useState(false);
@@ -87,6 +89,7 @@ export default function EditArticleClient({ id }: Props) {
     setSeoTitle(data.seoTitle ?? "");
     setSeoDescription(data.seoDescription ?? "");
     setCanonicalUrl(data.canonicalUrl ?? "");
+    setFeaturedMediaId(data.featuredMedia?.id ?? null);
   }, []);
 
   useEffect(() => {
@@ -136,14 +139,15 @@ export default function EditArticleClient({ id }: Props) {
       const updated = await adminApi.updateArticle(
         id,
         {
-          title: title.trim() || undefined,
+          title: title.trim(),
           slug: slug.trim() || undefined,
           excerpt: excerpt.trim() || null,
-          body: body.trim() || undefined,
+          body: body.trim(),
           format,
-          categoryId: categoryId || undefined,
+          categoryId,
           byline: byline.trim() || null,
           tags: tagList,
+          featuredMediaId,
           editorialNotes: editorialNotes.trim() || null,
           seoTitle: seoTitle.trim() || null,
           seoDescription: seoDescription.trim() || null,
@@ -735,25 +739,36 @@ export default function EditArticleClient({ id }: Props) {
         </section>
 
         {/* Editorial notes */}
+        <section className="rounded-xl border border-stone-200 bg-white p-5">
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-stone-500">
+            Featured media
+          </h2>
+          <MediaPicker
+            label="Featured image / media"
+            value={featuredMediaId}
+            onChange={setFeaturedMediaId}
+          />
+        </section>
+
         <section
-          aria-labelledby="edit-notes-section"
+          aria-labelledby="notes-section"
           className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm"
         >
           <h2
-            id="edit-notes-section"
+            id="notes-section"
             className="mb-4 text-xs font-semibold uppercase tracking-wide text-stone-500"
           >
-            Editorial notes (admin-only, never shown publicly)
+            Editorial notes (admin-only)
           </h2>
           <textarea
-            id="edit-editorial-notes"
+            id="article-editorial-notes"
             aria-label="Editorial notes"
             rows={4}
             maxLength={20000}
-            disabled={!canEdit}
             value={editorialNotes}
             onChange={(e) => setEditorialNotes(e.target.value)}
-            className="w-full resize-y rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600 disabled:bg-stone-50 disabled:text-stone-400"
+            className="w-full resize-y rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
+            placeholder="Internal notes visible only to editorial staff…"
           />
         </section>
 

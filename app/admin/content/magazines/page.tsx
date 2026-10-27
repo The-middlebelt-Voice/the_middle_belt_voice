@@ -9,6 +9,7 @@ import {
   type AdminMagazine,
   type MagazineStatus,
 } from "@/lib/admin-api";
+import { MediaPicker } from "./_media-picker";
 
 const STATUS_LABELS: Record<MagazineStatus, string> = {
   draft: "Draft",
@@ -66,6 +67,7 @@ export default function MagazinesAdminPage() {
     slug: "",
     editionNumber: "",
     description: "",
+    fileMediaId: null as string | null,
   });
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -161,11 +163,12 @@ export default function MagazinesAdminPage() {
           slug: form.slug.trim() || undefined,
           editionNumber: form.editionNumber.trim() || null,
           description: form.description.trim() || null,
+          fileMediaId: form.fileMediaId,
         },
         csrfToken,
       );
       setMagazines((prev) => [created, ...prev]);
-      setForm({ title: "", slug: "", editionNumber: "", description: "" });
+      setForm({ title: "", slug: "", editionNumber: "", description: "", fileMediaId: null });
       setShowCreateForm(false);
     } catch (error: unknown) {
       if (error instanceof AdminApiError && error.status === 401) {
@@ -375,6 +378,14 @@ export default function MagazinesAdminPage() {
               }
               className="w-full resize-y rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600"
               placeholder="Optional edition description"
+            />
+          </div>
+
+          <div className="mt-4">
+            <MediaPicker
+              label="Magazine file / cover media"
+              value={form.fileMediaId}
+              onChange={(val) => setForm((prev) => ({ ...prev, fileMediaId: val }))}
             />
           </div>
 
