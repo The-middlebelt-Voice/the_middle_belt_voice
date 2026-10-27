@@ -63,26 +63,6 @@ export function SiteHeader() {
 
         {/* Right controls */}
         <div className="flex items-center gap-2">
-          {/* Search link for desktop */}
-          <Link
-            href="/search"
-            aria-label="Search the site"
-            className="nav-link-transition hidden lg:inline-flex size-10 items-center justify-center rounded text-white/90 hover:text-white focus-ring"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-[18px]"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m16.5 16.5 4 4" />
-            </svg>
-          </Link>
 
           {/* Subscribe link */}
           <Link
