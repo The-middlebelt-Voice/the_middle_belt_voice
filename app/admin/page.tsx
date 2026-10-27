@@ -161,10 +161,14 @@ export default function AdminHomePage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-mist">
         <p
-          className="text-sm font-medium text-slate-muted"
+          className="animate-fade-in flex items-center gap-3 text-sm font-medium text-slate-muted"
           role="status"
           aria-live="polite"
         >
+          <span
+            className="size-4 animate-spin rounded-full border-2 border-line border-t-midnight motion-reduce:animate-none"
+            aria-hidden="true"
+          />
           Checking session…
         </p>
       </div>
@@ -174,7 +178,7 @@ export default function AdminHomePage() {
   if (!session) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-mist px-6">
-        <div className="max-w-md text-center">
+        <div className="animate-fade-in max-w-md text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
             Administration
           </p>
@@ -186,7 +190,7 @@ export default function AdminHomePage() {
           </p>
           <Link
             href="/admin/login"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-midnight px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-midnight-soft"
+            className="btn-transition mt-6 inline-flex items-center gap-2 rounded-full bg-midnight px-6 py-2.5 text-sm font-semibold text-white hover:bg-midnight-soft focus-ring"
           >
             Sign in
           </Link>
@@ -210,7 +214,7 @@ export default function AdminHomePage() {
 
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         {/* Page heading */}
-        <div className="mb-8">
+        <div className="animate-fade-up mb-8">
           <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink">
             Administration
           </p>
@@ -228,7 +232,7 @@ export default function AdminHomePage() {
         {/* Error message */}
         {error ? (
           <div
-            className="mb-6 rounded-xl border border-error/20 bg-error-soft px-4 py-3 text-sm text-error"
+            className="animate-fade-in mb-6 rounded-xl border border-error/20 bg-error-soft px-4 py-3 text-sm text-error"
             role="alert"
           >
             {error}
@@ -236,15 +240,15 @@ export default function AdminHomePage() {
         ) : null}
 
         {/* Dashboard grid */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="animate-fade-up grid gap-4 animation-delay-100 sm:grid-cols-2 lg:grid-cols-3">
           {visibleLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={[
-                "group flex flex-col rounded-xl border p-5 transition-all duration-150",
+                "card-hover group flex flex-col rounded-xl border p-5",
                 link.primary
-                  ? "border-midnight/20 bg-midnight text-white hover:bg-midnight-soft"
+                  ? "border-midnight/20 bg-midnight text-white hover:border-midnight/40 hover:bg-midnight-soft hover:shadow-card-hover"
                   : "border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover",
               ].join(" ")}
             >
@@ -267,10 +271,10 @@ export default function AdminHomePage() {
               <span
                 aria-hidden="true"
                 className={[
-                  "mt-auto pt-4 text-xs font-semibold",
+                  "mt-auto pt-4 text-xs font-semibold transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none",
                   link.primary
-                    ? "text-gold-soft/70 transition-colors duration-150 group-hover:text-gold-soft"
-                    : "text-slate-muted transition-colors duration-150 group-hover:text-midnight",
+                    ? "text-gold-soft/70 group-hover:text-gold-soft"
+                    : "text-slate-muted group-hover:text-midnight",
                 ].join(" ")}
               >
                 Open &rarr;

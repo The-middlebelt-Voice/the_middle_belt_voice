@@ -37,7 +37,7 @@ export default async function CategoriesPage() {
               <li key={category.id}>
                 <Link
                   href={`/categories/${category.slug}`}
-                  className="group flex flex-col rounded-xl border border-line bg-white p-6 shadow-card transition-all duration-220 hover:border-midnight/15 hover:shadow-card-hover"
+                  className="card-hover group flex flex-col rounded-xl border border-line bg-white p-6 shadow-card hover:border-midnight/15 hover:shadow-card-hover focus-ring"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <span className="inline-block rounded-full bg-accent/10 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-widest text-accent">
@@ -46,7 +46,7 @@ export default async function CategoriesPage() {
                     </span>
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 text-slate-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="mt-0.5 text-slate-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
                     >
                       <svg
                         viewBox="0 0 16 16"

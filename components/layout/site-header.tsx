@@ -21,7 +21,7 @@ export function SiteHeader() {
           className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 text-white focus-ring rounded"
         >
           <span
-            className="grid size-9 shrink-0 place-items-center border border-gold/50 bg-gold/10 text-[0.58rem] font-bold tracking-[0.14em] text-gold transition-colors duration-150 group-hover:bg-gold/20"
+            className="btn-transition grid size-9 shrink-0 place-items-center border border-gold/50 bg-gold/10 text-[0.58rem] font-bold tracking-[0.14em] text-gold group-hover:bg-gold/20"
             aria-hidden="true"
           >
             MBV
@@ -48,9 +48,8 @@ export function SiteHeader() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={[
-                  "nav-indicator relative inline-flex min-h-11 items-center rounded px-3 py-2",
+                  "nav-indicator nav-link-transition relative inline-flex min-h-11 items-center rounded px-3 py-2",
                   "text-xs font-semibold uppercase tracking-widest",
-                  "transition-colors duration-150",
                   active
                     ? "text-white bg-white/10"
                     : "text-white/70 hover:text-white hover:bg-white/8",
@@ -68,7 +67,7 @@ export function SiteHeader() {
           <Link
             href="/search"
             aria-label="Search the site"
-            className="hidden lg:inline-flex size-10 items-center justify-center text-white/90 transition-colors duration-150 hover:text-white focus-ring"
+            className="nav-link-transition hidden lg:inline-flex size-10 items-center justify-center rounded text-white/90 hover:text-white focus-ring"
           >
             <svg
               aria-hidden="true"
@@ -88,7 +87,7 @@ export function SiteHeader() {
           {/* Subscribe link */}
           <Link
             href="/subscribe"
-            className="hidden lg:inline-flex min-h-9 items-center rounded-full border border-gold/50 bg-gold/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-gold transition-all duration-150 hover:bg-gold/20 hover:border-gold/80 focus-ring"
+            className="btn-transition hidden lg:inline-flex min-h-9 items-center rounded-full border border-gold/50 bg-gold/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-gold hover:border-gold/80 hover:bg-gold/20 focus-ring"
           >
             Subscribe
           </Link>

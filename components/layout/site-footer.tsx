@@ -35,7 +35,7 @@ export function SiteFooter() {
             {/* Subscribe CTA */}
             <Link
               href="/subscribe"
-              className="mt-6 inline-flex items-center gap-2 rounded bg-[#f21f26] px-5 py-2 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+              className="btn-transition mt-6 inline-flex items-center gap-2 rounded bg-[#f21f26] px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
             >
               Subscribe
             </Link>
@@ -56,7 +56,7 @@ export function SiteFooter() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-flex min-h-9 items-center text-sm text-white/60 transition-colors duration-150 hover:text-white"
+                      className="nav-link-transition inline-flex min-h-9 items-center rounded text-sm text-white/60 hover:text-white"
                     >
                       {link.label}
                     </Link>
@@ -80,7 +80,7 @@ export function SiteFooter() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="inline-flex min-h-9 items-center text-sm text-white/60 transition-colors duration-150 hover:text-white"
+                    className="nav-link-transition inline-flex min-h-9 items-center rounded text-sm text-white/60 hover:text-white"
                   >
                     {link.label}
                   </Link>

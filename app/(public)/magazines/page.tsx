@@ -18,7 +18,7 @@ export default async function MagazinesPage() {
     <>
       {/* Dark header */}
       <header className="border-b border-white/10 bg-midnight text-white">
-        <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div className="animate-fade-up mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="flex items-center gap-3">
             <div className="h-0.5 w-8 bg-gold" aria-hidden="true" />
             <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold/80">

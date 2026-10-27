@@ -92,14 +92,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     <>
       {/* Article header */}
       <header className="border-b border-line bg-white">
-        <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="animate-fade-up mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           {/* Breadcrumb / category */}
           <nav aria-label="Article location" className="mb-6">
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-muted">
               <li>
                 <Link
                   href="/news"
-                  className="hover:text-midnight focus-visible:rounded-sm"
+                  className="nav-link-transition rounded-sm hover:text-midnight focus-ring"
                 >
                   News
                 </Link>
@@ -110,7 +110,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   <li>
                     <Link
                       href={`/categories/${article.category.slug}`}
-                      className="hover:text-midnight focus-visible:rounded-sm"
+                      className="nav-link-transition rounded-sm hover:text-midnight focus-ring"
                     >
                       {article.category.name}
                     </Link>
@@ -218,7 +218,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   <Link
                     key={tag.id}
                     href={`/search?type=articles&tag=${encodeURIComponent(tag.slug)}`}
-                    className="rounded-full border border-line bg-mist px-3 py-1 text-xs font-medium text-slate-muted transition-colors hover:border-midnight/30 hover:text-midnight"
+                    className="btn-transition rounded-full border border-line bg-mist px-3 py-1 text-xs font-medium text-slate-muted hover:border-midnight/30 hover:text-midnight"
                   >
                     {tag.name}
                   </Link>

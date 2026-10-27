@@ -115,10 +115,10 @@ export function SubscribeForm() {
             Loading available categories…
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="animate-fade-in grid gap-2 sm:grid-cols-2">
             {categories.map((cat) => (
               <li key={cat.id}>
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-white px-4 py-3 text-sm transition hover:border-midnight/30 has-[:checked]:border-midnight has-[:checked]:bg-mist">
+                <label className="field-transition flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-white px-4 py-3 text-sm hover:border-midnight/30 has-[:checked]:border-midnight has-[:checked]:bg-mist">
                   <input
                     type="checkbox"
                     className="mt-0.5 rounded border-stone-400 text-midnight focus:ring-midnight/30"
@@ -156,7 +156,7 @@ export function SubscribeForm() {
       </div>
 
       {formError ? (
-        <p className="text-sm text-breaking" role="alert">
+        <p className="animate-fade-in text-sm text-error" role="alert">
           {formError}
         </p>
       ) : null}

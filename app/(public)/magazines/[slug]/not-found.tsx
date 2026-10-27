@@ -22,13 +22,13 @@ export default function MagazineNotFound() {
       <div className="mt-8 flex flex-wrap gap-3">
         <Link
           href="/magazines"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-midnight/90"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold tracking-wide text-white btn-transition hover:bg-midnight/90"
         >
           Browse magazines
         </Link>
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold tracking-wide text-midnight transition-colors hover:border-midnight/40 hover:bg-mist"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold tracking-wide text-midnight btn-transition hover:border-midnight/40 hover:bg-mist"
         >
           Return home
         </Link>

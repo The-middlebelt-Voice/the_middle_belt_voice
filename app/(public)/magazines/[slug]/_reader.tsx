@@ -28,7 +28,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
 
   if (!hasFile) {
     return (
-      <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-center">
+      <div className="animate-fade-in rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-center">
         <p className="text-sm font-semibold text-midnight">
           This edition does not have a readable file attached.
         </p>
@@ -40,7 +40,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
   }
 
   return (
-    <div>
+    <div className="animate-fade-in">
       {/* Action bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -57,7 +57,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           <a
             href={fileUrl ?? "#"}
             download
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-midnight-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-transition inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold text-white hover:bg-midnight-deep focus-ring disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={`Download ${magazine.title}`}
           >
             <svg

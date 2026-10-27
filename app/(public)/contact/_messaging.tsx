@@ -357,9 +357,13 @@ export function ContactMessaging() {
   }, [active]);
 
   useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
     messageEndRef.current?.scrollIntoView({
       block: "nearest",
-      behavior: "smooth",
+      behavior: reduceMotion ? "auto" : "smooth",
     });
   }, [conversation?.messages.length]);
 
@@ -545,7 +549,7 @@ export function ContactMessaging() {
                     type="button"
                     onClick={() => setActive(item)}
                     aria-pressed={active?.id === item.id}
-                    className={`max-w-full rounded-full border px-3 py-1.5 text-left text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight ${
+                    className={`btn-transition max-w-full rounded-full border px-3 py-1.5 text-left text-xs font-semibold focus-ring ${
                       active?.id === item.id
                         ? "border-midnight bg-midnight text-white"
                         : "border-midnight/15 bg-mist text-midnight hover:border-midnight/35"
@@ -563,7 +567,7 @@ export function ContactMessaging() {
 
         {successMessage ? (
           <p
-            className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            className="animate-fade-in mt-4 rounded-lg border border-success/20 bg-success-soft/40 px-3 py-2 text-sm text-success"
             role="status"
           >
             {successMessage}
@@ -587,13 +591,13 @@ export function ContactMessaging() {
               <div className="flex flex-wrap items-center gap-2">
                 {conversation ? (
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[conversation.status]}`}
+                    className={`tab-transition rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[conversation.status]}`}
                   >
                     {STATUS_LABELS[conversation.status]}
                   </span>
                 ) : null}
                 <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  className={`tab-transition rounded-full px-2.5 py-1 text-xs font-semibold ${
                     isLive
                       ? "bg-emerald-50 text-emerald-900"
                       : "bg-stone-100 text-stone-600"
@@ -650,7 +654,7 @@ export function ContactMessaging() {
 
             {liveError ? (
               <p
-                className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                className="animate-fade-in mt-4 rounded-lg border border-warning/25 bg-warning-soft/40 px-3 py-2 text-sm text-warning"
                 role="status"
               >
                 {liveError}
@@ -659,7 +663,7 @@ export function ContactMessaging() {
 
             {isLoading ? (
               <div
-                className="mt-4 h-64 animate-pulse rounded-xl bg-mist motion-reduce:animate-none"
+                className="skeleton-shimmer mt-4 h-64 rounded-xl"
                 role="status"
               >
                 <span className="sr-only">Loading your conversation…</span>
@@ -667,7 +671,7 @@ export function ContactMessaging() {
             ) : conversation ? (
               <>
                 <div className="mt-4 max-h-96 space-y-3 overflow-y-auto rounded-xl border border-line bg-mist p-4">
-                  {conversation.messages.map((message) => (
+                  {conversation.messages.map((message, index) => (
                     <div
                       key={message.id}
                       className={`flex ${
@@ -677,7 +681,11 @@ export function ContactMessaging() {
                       }`}
                     >
                       <div
-                        className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
+                        className={`${
+                          index === conversation.messages.length - 1
+                            ? "animate-fade-in"
+                            : ""
+                        } max-w-[88%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
                           message.senderType === "guest"
                             ? "rounded-br-md bg-midnight text-white"
                             : "rounded-bl-md border border-line bg-white text-charcoal"
@@ -740,7 +748,7 @@ export function ContactMessaging() {
                     </div>
                     {replyError ? (
                       <p
-                        className="mt-2 text-sm text-breaking"
+                        className="animate-fade-in mt-2 text-sm text-error"
                         role="alert"
                       >
                         {replyError}
@@ -856,7 +864,7 @@ export function ContactMessaging() {
             </div>
 
             {formError ? (
-              <p className="text-sm text-breaking" role="alert">
+              <p className="animate-fade-in text-sm text-error" role="alert">
                 {formError}
               </p>
             ) : null}

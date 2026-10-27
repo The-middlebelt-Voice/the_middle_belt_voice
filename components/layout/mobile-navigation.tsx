@@ -2,52 +2,106 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { isActivePath } from "@/lib/navigation";
+import { siteConfig } from "@/lib/site";
 
-const navItems = [
-  { href: "/", label: "Home" },
-  { href: "/categories?category=politics", label: "Politics" },
-  { href: "/categories?category=business", label: "Business" },
-  { href: "/categories?category=technology", label: "Technology" },
-  { href: "/categories?category=world", label: "World" },
-  { href: "/categories?category=opinion", label: "Opinion" },
-  { href: "/categories?category=lifestyle", label: "Lifestyle" },
-  { href: "/categories?category=videos", label: "Videos" },
-];
-
-function WaveformIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 28 18"
-      fill="currentColor"
-      className={className}
-    >
-      <rect x="0" y="7" width="2" height="4" rx="1" />
-      <rect x="4" y="5" width="2" height="8" rx="1" />
-      <rect x="8" y="3" width="2" height="12" rx="1" />
-      <rect x="12" y="6" width="2" height="6" rx="1" />
-      <rect x="16" y="4" width="2" height="10" rx="1" />
-      <rect x="20" y="7" width="2" height="4" rx="1" />
-      <rect x="24" y="5" width="2" height="8" rx="1" />
-    </svg>
-  );
-}
-
+/**
+ * Mobile navigation drawer.
+ * §7: Reveal smoothly with translate-x transition, clear open/closed states,
+ * aria-expanded, keyboard Escape, focus management, backdrop fade.
+ * §21: motion-reduce disables transitions.
+ */
 export function MobileNavigation() {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [open]);
+
+  // Move focus into the drawer, then restore it to the trigger on close.
+  useEffect(() => {
+    if (!open) return;
+
+    const trigger = triggerRef.current;
+    closeRef.current?.focus();
+
+    return () => {
+      if (!window.matchMedia("(min-width: 64rem)").matches) {
+        trigger?.focus();
+      }
+    };
+  }, [open]);
+
+  // Keep keyboard focus inside the open modal drawer.
+  function handleDrawerKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+
+    const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+
+    if (!focusable || focusable.length === 0) return;
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  // Lock body scroll while drawer is open
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  // Close when viewport widens past the lg breakpoint
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 64rem)");
+    const handler = (e: MediaQueryListEvent) => {
+      if (e.matches) setOpen(false);
+    };
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
 
   return (
-    <div className="xl:hidden">
+    <div className="lg:hidden">
+      {/* Hamburger */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
         aria-controls="mobile-nav-drawer"
+        aria-haspopup="dialog"
         aria-label="Open navigation menu"
-        className="inline-flex size-10 items-center justify-center text-white/90 transition-colors duration-150 hover:text-white focus-ring"
+        className="inline-flex size-10 items-center justify-center rounded nav-link-transition text-white/70 hover:bg-white/10 hover:text-white focus-ring"
       >
         <svg
           aria-hidden="true"
@@ -56,53 +110,61 @@ export function MobileNavigation() {
           stroke="currentColor"
           strokeWidth="1.8"
           strokeLinecap="round"
-          className="size-6"
+          className="size-5"
         >
-          <line x1="4" x2="20" y1="7" y2="7" />
-          <line x1="4" x2="20" y1="12" y2="12" />
-          <line x1="4" x2="20" y1="17" y2="17" />
+          <path d="M4 7h16M4 12h16M4 17h10" />
         </svg>
       </button>
 
+      {/*
+       * Backdrop — fade-in 200 ms (within 160–220 ms dropdown range §4).
+       * pointer-events-none when closed so it doesn't block interaction.
+       */}
       <div
-        className={[
-          "fixed inset-0 z-50 bg-black/70 transition-opacity duration-200 motion-reduce:transition-none",
-          open
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0",
-        ].join(" ")}
         aria-hidden="true"
         onClick={() => setOpen(false)}
+        className={[
+          "fixed inset-0 z-40 bg-midnight-deep/65 backdrop-blur-sm",
+          "transition-opacity duration-200 motion-reduce:transition-none",
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none",
+        ].join(" ")}
       />
 
+      {/*
+       * Drawer panel — slide in from right.
+       * §7: "reveal it smoothly", aria-modal, aria-label.
+       * translate-x transition 320 ms ease-enter (--motion-slow).
+       */}
       <div
         id="mobile-nav-drawer"
+        ref={drawerRef}
         role="dialog"
         aria-label="Navigation menu"
         aria-modal="true"
+        aria-hidden={!open}
+        inert={!open}
+        onKeyDown={handleDrawerKeyDown}
         className={[
-          "fixed inset-y-0 right-0 z-50 flex w-[min(88vw,24rem)] flex-col bg-[#061725] text-white",
-          "transition-transform duration-200 motion-reduce:transition-none",
+          "fixed inset-y-0 right-0 z-50 flex w-[min(88vw,22rem)] flex-col bg-midnight text-white shadow-2xl",
+          "transition-transform duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
           open ? "translate-x-0" : "translate-x-full",
         ].join(" ")}
       >
-        <div className="flex items-center justify-between px-5 py-4">
+        {/* Panel header */}
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <Link
             href="/"
             onClick={() => setOpen(false)}
-            className="inline-flex items-center gap-2.5 focus-ring rounded"
+            className="font-editorial text-xl font-semibold text-white focus-ring rounded"
           >
-            <WaveformIcon className="size-6 text-[#f21f26]" />
-            <span className="text-lg font-semibold">
-              The Middle Belt{" "}
-              <span className="text-[#f21f26]">Voice</span>
-            </span>
+            {siteConfig.name}
           </Link>
           <button
+            ref={closeRef}
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close navigation menu"
-            className="inline-flex size-10 items-center justify-center text-white/90 transition-colors duration-150 hover:text-white focus-ring"
+            className="inline-flex size-10 items-center justify-center rounded nav-link-transition text-white/60 hover:bg-white/10 hover:text-white focus-ring"
           >
             <svg
               aria-hidden="true"
@@ -111,23 +173,21 @@ export function MobileNavigation() {
               stroke="currentColor"
               strokeWidth="1.8"
               strokeLinecap="round"
-              className="size-6"
+              className="size-5"
             >
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
         </div>
 
+        {/* Nav links */}
         <nav
           aria-label="Mobile primary navigation"
-          className="flex-1 overflow-y-auto px-5 py-4"
+          className="flex-1 overflow-y-auto px-4 py-5"
         >
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : isActivePath(pathname, item.href);
+          <ul className="space-y-0.5">
+            {siteConfig.navigation.map((item) => {
+              const active = isActivePath(pathname, item.href);
               return (
                 <li key={item.href}>
                   <Link
@@ -135,34 +195,44 @@ export function MobileNavigation() {
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={[
-                      "flex min-h-11 items-center rounded px-2 text-base font-medium transition-colors duration-150",
-                      active ? "text-white" : "text-white/90 hover:text-white",
+                      "flex min-h-12 items-center justify-between gap-4 rounded-lg px-4 text-base font-medium",
+                      "nav-link-transition",
+                      active
+                        ? "bg-white/10 text-white"
+                        : "text-white/70 hover:bg-white/8 hover:text-white",
                     ].join(" ")}
                   >
                     {item.label}
+                    {active && (
+                      <span
+                        className="size-1.5 rounded-full bg-gold"
+                        aria-hidden="true"
+                      />
+                    )}
                   </Link>
                 </li>
               );
             })}
           </ul>
 
-          <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-6">
-            <Link
-              href="/search"
-              onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center rounded px-2 text-base font-medium text-white/90 transition-colors duration-150 hover:text-white"
-            >
-              Search
-            </Link>
+          {/* Subscribe CTA */}
+          <div className="mt-6 border-t border-white/10 pt-5">
             <Link
               href="/subscribe"
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center justify-center rounded bg-[#f21f26] px-4 text-base font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+              className="flex min-h-12 items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-4 text-sm font-semibold uppercase tracking-widest text-gold btn-transition hover:bg-gold/20 hover:border-gold/70"
             >
-              Subscribe
+              Subscribe to updates
             </Link>
           </div>
         </nav>
+
+        {/* Footer */}
+        <div className="border-t border-white/10 px-5 py-5">
+          <p className="text-xs leading-relaxed text-white/40">
+            {siteConfig.description}
+          </p>
+        </div>
       </div>
     </div>
   );

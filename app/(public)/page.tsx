@@ -9,6 +9,14 @@ import { siteConfig } from "@/lib/site";
 import { HomeHero } from "@/components/home/home-hero";
 import { fetchPublishedArticles, fetchPublicCategories, fetchPublicMagazines } from "@/lib/api";
 
+/* §11 — small staggered reveal for the featured grid only (never long feeds). */
+const CARD_REVEAL_DELAYS = [
+  "",
+  "animation-delay-75",
+  "animation-delay-150",
+  "animation-delay-200",
+];
+
 export const metadata: Metadata = {
   title: { absolute: siteConfig.name },
   description: siteConfig.description,
@@ -113,7 +121,7 @@ export default async function HomePage() {
             </div>
 
             {featuredArticle ? (
-              <article className="group relative overflow-hidden rounded-xl border border-line bg-white shadow-card transition-shadow duration-220 hover:shadow-card-hover">
+              <article className="article-card card-hover group relative animate-fade-up overflow-hidden rounded-xl border border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover">
                 {/* Featured image */}
                 {featuredArticle.featuredMedia?.kind === "image" ? (
                   <div className="aspect-[16/9] overflow-hidden bg-mist">
@@ -124,7 +132,7 @@ export default async function HomePage() {
                       aria-hidden="true"
                       width={featuredArticle.featuredMedia.width ?? 900}
                       height={featuredArticle.featuredMedia.height ?? 506}
-                      className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.02]"
+                      className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
                       loading="eager"
                       decoding="async"
                     />
@@ -144,7 +152,7 @@ export default async function HomePage() {
                   </div>
 
                   {/* Headline */}
-                  <h2 className="mt-2 font-editorial text-2xl font-semibold leading-tight text-midnight transition-colors duration-150 group-hover:text-midnight-soft sm:text-3xl">
+                  <h2 className="article-card-title mt-2 font-editorial text-2xl font-semibold leading-tight text-midnight transition-colors duration-150 motion-reduce:transition-none group-hover:text-midnight-soft sm:text-3xl">
                     <Link
                       href={`/news/${featuredArticle.slug}`}
                       className="stretched-link focus-ring"
@@ -200,7 +208,7 @@ export default async function HomePage() {
             {sideArticles.length > 0 ? (
               <ul className="mt-3 divide-y divide-line">
                 {sideArticles.map((article) => (
-                  <li key={article.id} className="group py-4 first:pt-0">
+                  <li key={article.id} className="article-card group py-4 first:pt-0">
                     <div className="flex gap-3">
                       {article.featuredMedia?.kind === "image" && (
                         <div className="mt-0.5 size-16 shrink-0 overflow-hidden rounded-md bg-mist">
@@ -211,7 +219,7 @@ export default async function HomePage() {
                             aria-hidden="true"
                             width={64}
                             height={64}
-                            className="h-full w-full object-cover transition-transform duration-220 motion-safe:group-hover:scale-105"
+                            className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
                             loading="lazy"
                           />
                         </div>
@@ -222,7 +230,7 @@ export default async function HomePage() {
                             {article.category.name}
                           </p>
                         )}
-                        <h3 className="mt-0.5 font-editorial text-sm font-semibold leading-snug text-midnight transition-colors duration-150 group-hover:text-midnight-soft">
+                        <h3 className="article-card-title mt-0.5 font-editorial text-sm font-semibold leading-snug text-midnight transition-colors duration-150 motion-reduce:transition-none group-hover:text-midnight-soft">
                           <Link
                             href={`/news/${article.slug}`}
                             className="focus-ring"
@@ -273,7 +281,7 @@ export default async function HomePage() {
             <div className="flex items-center gap-3 overflow-x-auto py-3 scrollbar-none">
               <Link
                 href="/news"
-                className="shrink-0 rounded-full border border-midnight bg-midnight px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-white transition-all duration-150 hover:bg-midnight-soft"
+                className="btn-transition shrink-0 rounded-full border border-midnight bg-midnight px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-white hover:bg-midnight-soft"
               >
                 All news
               </Link>
@@ -281,7 +289,7 @@ export default async function HomePage() {
                 <Link
                   key={cat.id}
                   href={`/categories/${cat.slug}`}
-                  className="shrink-0 rounded-full border border-line bg-transparent px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-slate-muted transition-all duration-150 hover:border-midnight/30 hover:bg-mist hover:text-midnight"
+                  className="btn-transition shrink-0 rounded-full border border-line bg-transparent px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-slate-muted hover:border-midnight/30 hover:bg-mist hover:text-midnight"
                 >
                   {cat.name}
                 </Link>
@@ -309,8 +317,16 @@ export default async function HomePage() {
               }
             />
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {gridArticles.map((article) => (
-                <ArticleCard key={article.id} article={article} />
+              {gridArticles.map((article, index) => (
+                <div
+                  key={article.id}
+                  className={[
+                    "h-full animate-fade-up",
+                    CARD_REVEAL_DELAYS[index] ?? "animation-delay-200",
+                  ].join(" ")}
+                >
+                  <ArticleCard article={article} />
+                </div>
               ))}
             </div>
           </div>

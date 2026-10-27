@@ -12,6 +12,13 @@ interface ArticleCardProps {
   featured?: boolean;
 }
 
+/**
+ * Article card with hover animations matching animation skill §10:
+ * - Image: scale(1.025) at 220ms ease
+ * - Title: color transition at 160ms ease
+ * - Card: border/shadow at 220ms standard easing
+ * - No layout shifts — scale contained inside overflow:hidden wrapper
+ */
 export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   const hasLabel = isLabelledFormat(article.format);
   const publishedDate = article.publishedAt
@@ -21,15 +28,14 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   return (
     <article
       className={[
-        "group relative flex flex-col overflow-hidden rounded-xl border border-line bg-white",
-        "shadow-card transition-all duration-220",
-        "hover:shadow-card-hover hover:border-midnight/12",
+        "article-card card-hover group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card",
+        "hover:border-midnight/15 hover:shadow-card-hover",
         featured ? "lg:flex-row" : "",
       ]
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Featured image */}
+      {/* Featured image — scale contained inside overflow:hidden */}
       {article.featuredMedia && article.featuredMedia.kind === "image" ? (
         <div
           className={[
@@ -40,42 +46,29 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           ]
             .filter(Boolean)
             .join(" ")}
+          aria-hidden="true"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={article.featuredMedia.publicUrl ?? "/api/placeholder"}
             alt=""
-            aria-hidden="true"
             width={article.featuredMedia.width ?? 800}
             height={article.featuredMedia.height ?? 450}
-            className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03]"
+            className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />
         </div>
-      ) : (
-        /* Colour band placeholder when no image */
-        <div
-          className={[
-            "shrink-0 bg-gradient-to-br from-midnight to-midnight-muted",
-            featured
-              ? "hidden lg:block lg:w-[44%]"
-              : "hidden",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          aria-hidden="true"
-        />
-      )}
+      ) : null}
 
       {/* Content */}
       <div className="flex flex-1 flex-col p-5">
-        {/* Meta row */}
+        {/* Category + format */}
         <div className="flex flex-wrap items-center gap-2">
           {article.category ? (
             <Link
               href={`/categories/${article.category.slug}`}
-              className="relative z-10 text-[0.65rem] font-semibold uppercase tracking-widest text-accent transition-colors duration-150 hover:text-accent-dark focus-visible:rounded"
+              className="relative z-10 text-[0.65rem] font-semibold uppercase tracking-widest text-accent nav-link-transition hover:text-accent-dark focus-ring"
             >
               {article.category.name}
             </Link>
@@ -83,9 +76,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           {hasLabel ? (
             <>
               {article.category ? (
-                <span className="text-line" aria-hidden="true">
-                  ·
-                </span>
+                <span className="text-line" aria-hidden="true">·</span>
               ) : null}
               <span className="rounded-sm bg-midnight/6 px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-widest text-slate-muted">
                 {formatLabel(article.format)}
@@ -94,19 +85,16 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           ) : null}
         </div>
 
-        {/* Title */}
+        {/* Title — color transition 160ms per spec */}
         <h3
           className={[
-            "mt-2.5 font-editorial font-semibold leading-tight text-midnight transition-colors duration-150 group-hover:text-midnight-soft",
+            "article-card-title mt-2.5 font-editorial font-semibold leading-tight text-midnight motion-reduce:transition-none",
             featured ? "text-2xl sm:text-3xl" : "text-lg",
           ]
             .filter(Boolean)
             .join(" ")}
         >
-          <Link
-            href={`/news/${article.slug}`}
-            className="stretched-link focus-ring"
-          >
+          <Link href={`/news/${article.slug}`} className="stretched-link focus-ring">
             {article.title}
           </Link>
         </h3>
@@ -125,7 +113,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           </p>
         ) : null}
 
-        {/* Footer */}
+        {/* Footer metadata */}
         <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-4 text-xs text-slate-muted">
           {article.byline ? (
             <span className="font-medium text-charcoal">{article.byline}</span>
@@ -133,9 +121,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           {publishedDate ? (
             <>
               {article.byline ? (
-                <span className="text-line" aria-hidden="true">
-                  ·
-                </span>
+                <span className="text-line" aria-hidden="true">·</span>
               ) : null}
               <time dateTime={article.publishedAt ?? undefined}>
                 {publishedDate}
@@ -148,12 +134,8 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   );
 }
 
-/** Skeleton placeholder for article card loading states. */
-export function ArticleCardSkeleton({
-  featured = false,
-}: {
-  featured?: boolean;
-}) {
+/** Skeleton with shimmer per §19 — matches card dimensions */
+export function ArticleCardSkeleton({ featured = false }: { featured?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -164,24 +146,22 @@ export function ArticleCardSkeleton({
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Image placeholder */}
       <div
         className={[
           "skeleton-shimmer",
           featured
-            ? "lg:w-[44%] lg:shrink-0 aspect-auto min-h-48"
+            ? "lg:w-[44%] lg:shrink-0 min-h-48"
             : "aspect-[16/9] rounded-t-xl",
         ]
           .filter(Boolean)
           .join(" ")}
       />
-
       <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="h-2.5 w-16 rounded-full bg-line" />
-        <div className="h-5 w-4/5 rounded bg-line" />
-        <div className="h-4 w-full rounded bg-line" />
-        <div className="h-4 w-3/5 rounded bg-line" />
-        <div className="mt-auto h-2.5 w-24 rounded-full bg-line pt-4" />
+        <div className="h-2.5 w-16 rounded-full skeleton-shimmer" />
+        <div className="h-5 w-4/5 rounded skeleton-shimmer" />
+        <div className="h-4 w-full rounded skeleton-shimmer" />
+        <div className="h-4 w-3/5 rounded skeleton-shimmer" />
+        <div className="mt-auto h-2.5 w-24 rounded-full skeleton-shimmer" />
       </div>
     </div>
   );

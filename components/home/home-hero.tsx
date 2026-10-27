@@ -47,30 +47,30 @@ export function HomeHero() {
           <div className="relative z-10 max-w-xl">
             <h1
               id="home-hero-heading"
-              className="font-serif text-4xl font-bold leading-tight text-[#10202f] sm:text-5xl lg:text-4xl xl:text-6xl"
+              className="animate-fade-up font-serif text-4xl font-bold leading-tight text-[#10202f] sm:text-5xl lg:text-4xl xl:text-6xl"
               style={{ fontFamily: "var(--font-editorial), Georgia, serif" }}
             >
               Breaking News &<br />
               Timely Updates
             </h1>
-            <div className="mt-6">
+            <div className="animate-fade-up animation-delay-75 mt-6">
               <WaveformDecoration />
             </div>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#45515f] sm:text-xl">
+            <p className="animate-fade-up animation-delay-100 mt-6 max-w-lg text-lg leading-relaxed text-[#45515f] sm:text-xl">
               Stay informed with the latest headlines, expert analysis, and
               real-time updates from around the globe.
             </p>
-            <div className="mt-8">
+            <div className="animate-fade-up animation-delay-150 mt-8">
               <Link
                 href="/news"
-                className="inline-flex items-center gap-2 rounded bg-[#f21f26] px-8 py-3 text-base font-semibold text-white transition-opacity duration-150 hover:opacity-90 focus-ring"
+                className="group/cta btn-transition inline-flex items-center gap-2 rounded bg-[#f21f26] px-8 py-3 text-base font-semibold text-white hover:opacity-90 focus-ring"
               >
                 Read Latest News
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 20 20"
                   fill="currentColor"
-                  className="size-4"
+                  className="size-4 transition-transform duration-150 ease-out group-hover/cta:translate-x-0.5 motion-reduce:transform-none"
                 >
                   <path
                     fillRule="evenodd"
@@ -84,14 +84,14 @@ export function HomeHero() {
         </div>
 
         {/* Right: Studio Recording Microphone Image */}
-        <div className="relative min-h-[320px] sm:min-h-[400px] lg:min-h-full">
+        <div className="group relative min-h-[320px] overflow-hidden sm:min-h-[400px] lg:min-h-full">
           <Image
             src="/images/studio-microphone.jpg"
             alt="Professional studio recording microphone with red lighting in a broadcast environment"
             fill
             priority
-            className="object-cover object-center"
-            sizes="max-width: 1024px) 100vw, 51vw"
+            className="object-cover object-center transition-transform duration-[var(--motion-slow)] ease-[var(--motion-ease-enter)] motion-reduce:transform-none group-hover:scale-[1.02]"
+            sizes="(max-width: 1024px) 100vw, 51vw"
           />
         </div>
       </div>

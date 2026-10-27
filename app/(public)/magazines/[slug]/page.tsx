@@ -63,11 +63,11 @@ export default async function MagazineDetailPage({
     <>
       {/* Header */}
       <header className="border-b border-line bg-white">
-        <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="animate-fade-up mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           <nav aria-label="Magazine location" className="mb-6">
             <Link
               href="/magazines"
-              className="text-sm font-semibold text-slate-muted hover:text-midnight focus-visible:rounded-sm"
+              className="nav-link-transition rounded-sm text-sm font-semibold text-slate-muted hover:text-midnight focus-ring"
             >
               &larr; All magazines
             </Link>
