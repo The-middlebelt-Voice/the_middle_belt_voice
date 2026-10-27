@@ -7,7 +7,6 @@ import {
   AdminApiError,
   adminApi,
   getDashboardOverview,
-  type AdminDashboardOverview,
   type AdminSessionData,
 } from "@/lib/admin-api";
 import { createMessagingSocket } from "@/lib/messaging-socket";
@@ -80,7 +79,6 @@ export default function AdminHomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
-  const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
   const [socket] = useState(() => createMessagingSocket());
 
   useEffect(() => {
@@ -113,8 +111,8 @@ export default function AdminHomePage() {
       });
 
     getDashboardOverview()
-      .then((data) => {
-        if (isActive) setOverview(data);
+      .then(() => {
+        // Best-effort only.
       })
       .catch(() => {
         // Best-effort only.
