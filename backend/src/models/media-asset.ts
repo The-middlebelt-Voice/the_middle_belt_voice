@@ -27,6 +27,8 @@ export class MediaAsset extends Model<
   declare width: CreationOptional<number | null>;
   declare height: CreationOptional<number | null>;
   declare uploadedById: CreationOptional<string | null>;
+  /** Stable public URL for publicly-accessible assets; null for private ones. */
+  declare publicUrl: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
 }
@@ -85,6 +87,10 @@ MediaAsset.init(
     },
     uploadedById: {
       type: DataTypes.UUID,
+      allowNull: true,
+    },
+    publicUrl: {
+      type: DataTypes.TEXT,
       allowNull: true,
     },
     createdAt: {

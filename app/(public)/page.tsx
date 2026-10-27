@@ -6,6 +6,7 @@ import { SectionHeading } from "@/components/section-heading";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { siteConfig } from "@/lib/site";
+import { HomeHero } from "@/components/home/home-hero";
 import { fetchPublishedArticles, fetchPublicCategories, fetchPublicMagazines } from "@/lib/api";
 
 export const metadata: Metadata = {
@@ -38,17 +39,18 @@ export default async function HomePage() {
 
   return (
     <>
+      <HomeHero />
+
       {/* ── Editorial Hero (3-column) ─────────────────────────────────── */}
       <section
         aria-labelledby="hero-heading"
         className="border-b border-line bg-white"
       >
         <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[260px_1fr_260px] lg:gap-8 lg:px-8 lg:py-14">
-
           {/* Left: publication statement */}
           <aside className="hidden flex-col justify-between lg:flex">
             <div>
-              <div className="h-0.5 w-10 bg-gold" aria-hidden="true" />
+              <div className="h-0.5 w-10 bg-[#f21f26]" aria-hidden="true" />
               <h1
                 id="hero-heading"
                 className="mt-4 font-editorial text-2xl font-semibold leading-snug text-midnight"
@@ -75,7 +77,7 @@ export default async function HomePage() {
 
             {/* Coverage areas */}
             <div className="mt-8 border-t border-line pt-6">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold-ink">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-slate-muted">
                 Coverage
               </p>
               <ul className="mt-3 space-y-2">
@@ -86,7 +88,7 @@ export default async function HomePage() {
                       className="flex items-center gap-2 text-xs text-slate-muted"
                     >
                       <span
-                        className="size-1 rounded-full bg-gold"
+                        className="size-1 rounded-full bg-[#f21f26]"
                         aria-hidden="true"
                       />
                       {area}
@@ -117,7 +119,7 @@ export default async function HomePage() {
                   <div className="aspect-[16/9] overflow-hidden bg-mist">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/api/placeholder"
+                      src={featuredArticle.featuredMedia.publicUrl ?? "/api/placeholder"}
                       alt=""
                       aria-hidden="true"
                       width={featuredArticle.featuredMedia.width ?? 900}
@@ -135,7 +137,7 @@ export default async function HomePage() {
                   {/* Category + format */}
                   <div className="flex flex-wrap items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-widest">
                     {featuredArticle.category && (
-                      <span className="text-accent">
+                      <span className="text-[#f21f26]">
                         {featuredArticle.category.name}
                       </span>
                     )}
@@ -176,22 +178,22 @@ export default async function HomePage() {
               </article>
             ) : (
               <div className="flex aspect-[16/9] items-center justify-center rounded-xl border border-dashed border-midnight/20 bg-mist p-8 text-center">
-                <div>
-                  <div className="h-1 w-10 rounded-full bg-gold mx-auto" />
-                  <p className="mt-4 font-editorial text-xl font-semibold text-midnight">
-                    Stories coming soon
-                  </p>
-                  <p className="mt-2 text-sm text-slate-muted">
-                    The editorial team is preparing the first publications.
-                  </p>
-                </div>
+            <div>
+              <div className="h-0.5 w-10 rounded-full bg-[#f21f26] mx-auto" />
+              <p className="mt-4 font-editorial text-xl font-semibold text-midnight">
+                Stories coming soon
+              </p>
+              <p className="mt-2 text-sm text-slate-muted">
+                The editorial team is preparing the first publications.
+              </p>
+            </div>
               </div>
             )}
           </div>
 
           {/* Right: secondary stories */}
           <aside className="mt-8 lg:mt-0">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold-ink">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-slate-muted">
               More stories
             </p>
 
@@ -204,7 +206,7 @@ export default async function HomePage() {
                         <div className="mt-0.5 size-16 shrink-0 overflow-hidden rounded-md bg-mist">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src="/api/placeholder"
+                            src={article.featuredMedia.publicUrl ?? "/api/placeholder"}
                             alt=""
                             aria-hidden="true"
                             width={64}
@@ -216,7 +218,7 @@ export default async function HomePage() {
                       )}
                       <div className="min-w-0 flex-1">
                         {article.category && (
-                          <p className="text-[0.62rem] font-semibold uppercase tracking-widest text-accent">
+                          <p className="text-[0.62rem] font-semibold uppercase tracking-widest text-[#f21f26]">
                             {article.category.name}
                           </p>
                         )}
@@ -362,7 +364,7 @@ export default async function HomePage() {
         <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold/80">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-white/60">
                 Digital editions
               </p>
               <h2
@@ -375,7 +377,7 @@ export default async function HomePage() {
                 Long-form digital editions for focused reading.
               </p>
             </div>
-            <ButtonLink href="/magazines" variant="gold" className="shrink-0">
+            <ButtonLink href="/magazines" className="shrink-0">
               Browse all editions
             </ButtonLink>
           </div>
@@ -407,7 +409,7 @@ export default async function HomePage() {
         <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card sm:p-12">
             <div className="mx-auto max-w-2xl">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-gold-ink">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-widest text-slate-muted">
                 Stay informed
               </p>
               <h2

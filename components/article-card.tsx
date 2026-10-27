@@ -43,7 +43,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/api/placeholder"
+            src={article.featuredMedia.publicUrl ?? "/api/placeholder"}
             alt=""
             aria-hidden="true"
             width={article.featuredMedia.width ?? 800}

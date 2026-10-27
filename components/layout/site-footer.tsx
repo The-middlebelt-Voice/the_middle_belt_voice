@@ -35,17 +35,9 @@ export function SiteFooter() {
             {/* Subscribe CTA */}
             <Link
               href="/subscribe"
-              className="mt-6 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gold transition-all duration-150 hover:bg-gold/20 hover:border-gold/70"
+              className="mt-6 inline-flex items-center gap-2 rounded bg-[#f21f26] px-5 py-2 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="size-3.5 shrink-0"
-              >
-                <path d="M3 4a2 2 0 0 0-2 2v.5l9 5.25 9-5.25V6a2 2 0 0 0-2-2H3ZM19 8.75l-8.5 4.958a1 1 0 0 1-1 0L1 8.75V14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.75Z" />
-              </svg>
-              Get updates
+              Subscribe
             </Link>
             <p className="mt-6 text-xs leading-relaxed text-white/40">
               Editorial policy, corrections, privacy, and terms pages will be
@@ -56,7 +48,7 @@ export function SiteFooter() {
           {/* Footer nav groups */}
           {siteConfig.footerNavigation.map((group) => (
             <nav key={group.title} aria-label={`${group.title} links`}>
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-gold/80">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-white/60">
                 {group.title}
               </h2>
               <ul className="mt-4 space-y-1">

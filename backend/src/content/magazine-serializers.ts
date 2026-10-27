@@ -28,6 +28,7 @@ function serializePublicMedia(media: MediaAsset | null | undefined) {
     kind: media.kind,
     width: media.width,
     height: media.height,
+    publicUrl: media.publicUrl ?? null,
   };
 }
 

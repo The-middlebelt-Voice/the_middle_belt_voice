@@ -313,6 +313,24 @@ export interface AdminNotificationListMeta {
   offset: number;
 }
 
+// ─── Media types ──────────────────────────────────────────────────────────────
+
+export interface AdminMediaAsset {
+  id: string;
+  storageProvider: string;
+  originalName: string;
+  mimeType: string;
+  byteSize: string;
+  kind: "image" | "document" | "other";
+  visibility: "public" | "private";
+  width: number | null;
+  height: number | null;
+  publicUrl: string | null;
+  uploadedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 interface ApiEnvelope<T> {
@@ -881,5 +899,74 @@ export const adminApi = {
       { method: "POST" },
       csrfToken,
     );
+  },
+
+  // ── Media ────────────────────────────────────────────────────────────────────
+
+  /**
+   * Upload a file as a media asset.
+   * Uses multipart/form-data so we cannot use the JSON `request` helper.
+   * Returns the created AdminMediaAsset record.
+   */
+  async uploadMedia(
+    file: File,
+    options: { visibility?: "public" | "private" } = {},
+    csrfToken: string,
+  ): Promise<AdminMediaAsset> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("visibility", options.visibility ?? "public");
+
+    const headers = new Headers();
+    headers.set("Accept", "application/json");
+    headers.set("X-CSRF-Token", csrfToken);
+    // Do NOT set Content-Type — the browser sets it with the boundary.
+
+    const response = await fetch(`${API_BASE_URL}/admin/media`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      body: formData,
+    });
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+
+    if (!response.ok) {
+      const errorBody = body as { error?: { code?: string; message?: string } } | null;
+      throw new AdminApiError(
+        response.status,
+        errorBody?.error?.code ?? "REQUEST_FAILED",
+        errorBody?.error?.message ?? "The upload could not be completed.",
+      );
+    }
+
+    return (body as { data: AdminMediaAsset }).data;
+  },
+
+  listMedia(params?: {
+    kind?: "image" | "document" | "other";
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminMediaAsset[]; meta: { total: number; limit: number; offset: number } }> {
+    const query = new URLSearchParams();
+    if (params?.kind) query.set("kind", params.kind);
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminMediaAsset>(`/admin/media${qs ? `?${qs}` : ""}`);
+  },
+
+  getMedia(id: string): Promise<AdminMediaAsset & { signedUrl: string | null }> {
+    return request<AdminMediaAsset & { signedUrl: string | null }>(`/admin/media/${id}`);
+  },
+
+  deleteMedia(id: string, csrfToken: string): Promise<void> {
+    return request<void>(`/admin/media/${id}`, { method: "DELETE" }, csrfToken);
   },
 };

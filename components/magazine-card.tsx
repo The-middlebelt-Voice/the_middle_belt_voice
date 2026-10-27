@@ -27,7 +27,7 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
         {magazine.coverMedia && magazine.coverMedia.kind === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src="/api/placeholder"
+            src={magazine.coverMedia.publicUrl ?? "/api/placeholder"}
             alt={`Cover of ${magazine.title}`}
             width={magazine.coverMedia.width ?? 600}
             height={magazine.coverMedia.height ?? 800}

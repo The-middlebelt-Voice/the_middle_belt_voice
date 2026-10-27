@@ -5,72 +5,48 @@ interface BreakingNewsStripProps {
   articles: PublicArticle[];
 }
 
-/**
- * A static breaking-news strip that shows the N most recent published articles.
- * Uses a CSS ticker animation that pauses on hover.
- * Only rendered when articles are available.
- */
 export function BreakingNewsStrip({ articles }: BreakingNewsStripProps) {
   if (articles.length === 0) return null;
 
-  // Duplicate items so the ticker loops seamlessly
-  const items = [...articles, ...articles];
+  const items = articles.slice(0, 4);
 
   return (
     <div
-      className="border-b border-accent/30 bg-midnight-deep"
-      aria-label="Latest headlines"
+      className="border-b border-[#d9dde2] bg-white"
+      aria-label="Trending headlines"
     >
-      <div className="mx-auto flex h-9 w-full max-w-7xl items-center overflow-hidden px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-11 w-full max-w-[1400px] items-center gap-4 overflow-x-auto px-4 sm:px-6 lg:px-8">
         {/* Label */}
-        <div className="mr-4 flex shrink-0 items-center gap-2">
-          <span
-            className="size-1.5 animate-[pulse-dot_2s_ease-in-out_infinite] rounded-full bg-accent"
-            aria-hidden="true"
-          />
-          <span className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-accent">
-            Latest
+        <div className="flex shrink-0 items-center">
+          <span className="rounded bg-[#f21f26] px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+            TRENDING
           </span>
         </div>
 
-        {/* Divider */}
-        <div className="mr-4 h-3.5 w-px shrink-0 bg-white/20" aria-hidden="true" />
-
-        {/* Ticker */}
-        <div className="relative min-w-0 flex-1 overflow-hidden">
-          <ul
-            className="ticker-track motion-reduce:animate-none"
-            aria-label="Latest article headlines"
-          >
-            {items.map((article, idx) => (
-              <li key={`${article.id}-${idx}`} className="inline-flex items-center gap-4 shrink-0">
-                <Link
-                  href={`/news/${article.slug}`}
-                  className="text-[0.78rem] font-medium text-white/75 transition-colors duration-150 hover:text-white focus-visible:rounded focus-ring"
-                  tabIndex={idx < articles.length ? 0 : -1}
-                >
-                  {article.title}
-                </Link>
-                {article.category && (
-                  <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-white/30">
-                    {article.category.name}
-                  </span>
-                )}
-                <span className="text-white/20" aria-hidden="true">
-                  ·
-                </span>
-              </li>
-            ))}
-          </ul>
+        {/* Headlines */}
+        <div className="flex min-w-0 flex-1 items-center gap-6 overflow-x-auto">
+          {items.map((article, idx) => (
+            <div
+              key={article.id}
+              className="flex shrink-0 items-center gap-6"
+            >
+              <Link
+                href={`/news/${article.slug}`}
+                className="text-sm text-[#10202f] transition-colors duration-150 hover:underline focus-ring"
+              >
+                {article.title}
+              </Link>
+              {idx < items.length - 1 && (
+                <span
+                  className="hidden h-4 w-px bg-[#d9dde2] sm:block"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+          ))}
         </div>
 
-        {/* View all */}
-        <Link
-          href="/news"
-          className="ml-4 shrink-0 text-[0.65rem] font-semibold uppercase tracking-widest text-gold/80 transition-colors duration-150 hover:text-gold focus-ring rounded"
-        >
-          All news
-        </Link>
+        {/* LIVE TV if exists - only show if we want, but per requirements only if exists; we'll skip */}
       </div>
     </div>
   );

@@ -2,27 +2,27 @@
 
 @theme {
   /* ── Brand palette ─────────────────────────────────────────────────── */
-  --color-midnight: #14243a;
-  --color-midnight-deep: #0c1a2c;
-  --color-midnight-soft: #1e3655;
-  --color-midnight-muted: #203a59;
+  --color-midnight: #061725;
+  --color-midnight-deep: #061725;
+  --color-midnight-soft: #10202f;
+  --color-midnight-muted: #10202f;
 
-  --color-gold: #b88a35;
-  --color-gold-ink: #8a641f;
-  --color-gold-soft: #e8d6ae;
-  --color-gold-light: #f5edd8;
+  --color-gold: #f21f26;
+  --color-gold-ink: #f21f26;
+  --color-gold-soft: #fce8e5;
+  --color-gold-light: #fef3f2;
 
-  --color-accent: #c84536;
-  --color-accent-dark: #a3301e;
+  --color-accent: #f21f26;
+  --color-accent-dark: #d11a20;
   --color-accent-soft: #fce8e5;
 
-  --color-mist: #f3f5f7;
+  --color-mist: #f5f6f8;
   --color-mist-dark: #e8ecf0;
-  --color-charcoal: #1e2530;
-  --color-slate-muted: #5b6672;
+  --color-charcoal: #10202f;
+  --color-slate-muted: #45515f;
   --color-slate-light: #8496a8;
   --color-line: #dde2e9;
-  --color-line-dark: #c9d0d9;
+  --color-line-dark: #d9dde2;
 
   --color-success: #247a4b;
   --color-success-soft: #d1fae5;
