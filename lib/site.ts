@@ -30,7 +30,6 @@ export const siteConfig = {
   navigation: [
       { href: "/news", label: "News" },
       { href: "/magazines", label: "Magazines" },
-    { href: "/search", label: "Search" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
   ],
@@ -40,7 +39,6 @@ export const siteConfig = {
       links: [
         { href: "/news", label: "News" },
         { href: "/magazines", label: "Magazines" },
-        { href: "/search", label: "Search" },
       ],
     },
     {
