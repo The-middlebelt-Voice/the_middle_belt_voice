@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { getPublicContactEmail } from "@/lib/contact";
 import { createPageMetadata } from "@/lib/metadata";
+import { PageHeroImage } from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "Contact",
@@ -18,6 +19,7 @@ export default function ContactPage() {
 
   return (
     <>
+      <PageHeroImage index={3} />
       <PageIntro
         eyebrow="Contact"
         title="Get in touch with the publication"

@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { fetchPublicCategories } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
+import { PageHeroImage } from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "Categories",
@@ -17,6 +18,7 @@ export default async function CategoriesPage() {
 
   return (
     <>
+      <PageHeroImage index={4} />
       <PageIntro
         eyebrow="Categories"
         title="Coverage organized by topic"

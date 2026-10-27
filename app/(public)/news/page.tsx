@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { fetchArticleList } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
+import { PageHeroImage } from "@/components/page-hero-image";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -112,10 +113,11 @@ function NewsResultsFallback() {
 export default function NewsPage({ searchParams }: NewsPageProps) {
   return (
     <>
+      <PageHeroImage index={0} />
       <PageIntro
         eyebrow="News"
-        title="Reporting from across the Middle Belt"
-        description="Published news, reporting, analysis, and commentary from The Middle Belt Voice editorial team."
+        title="Published reporting and analysis"
+        description="Browse the latest stories from The Middle Belt Voice."
       />
 
       <Suspense fallback={<NewsResultsFallback />}>

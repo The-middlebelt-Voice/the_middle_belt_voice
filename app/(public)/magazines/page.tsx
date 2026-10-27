@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { fetchPublicMagazines } from "@/lib/api";
 import { createPageMetadata } from "@/lib/metadata";
+import { PageHeroImage } from "@/components/page-hero-image";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -19,6 +20,7 @@ export default async function MagazinesPage() {
 
   return (
     <>
+      <PageHeroImage index={1} />
       {/* Dark header */}
       <header className="border-b border-white/10 bg-midnight text-white">
         <div className="animate-fade-up mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">

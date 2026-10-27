@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { Socket } from "socket.io-client";
 import type { AdminSessionData } from "@/lib/admin-api";
 import { NotificationBell } from "./notification-bell";
-import { MessageIcon } from "./message-icon";
+
 
 interface AdminHeaderProps {
   session: AdminSessionData;
@@ -18,8 +18,6 @@ const adminNavLinks = [
   { href: "/admin/content/articles", label: "Articles" },
   { href: "/admin/content/categories", label: "Categories" },
   { href: "/admin/content/magazines", label: "Magazines" },
-  { href: "/admin/comments", label: "Comments", permission: "comments:moderate" as const },
-  { href: "/admin/messages", label: "Messages", permission: "messages:manage" as const },
   { href: "/admin/notifications", label: "Notifications" },
 ];
 
@@ -94,7 +92,6 @@ export function AdminHeader({
 
         {/* Right side */}
         <div className="flex shrink-0 items-center gap-2">
-          <MessageIcon />
           <NotificationBell socket={socket} />
 
           {/* View public site */}
