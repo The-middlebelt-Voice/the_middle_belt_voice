@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+const API_ORIGIN =
+  process.env.API_PROXY_TARGET ?? "https://the-middle-belt-voice.onrender.com";
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -12,6 +15,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${API_ORIGIN}/api/:path*`,
+      },
+    ];
   },
 };
 
