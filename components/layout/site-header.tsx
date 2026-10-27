@@ -67,8 +67,8 @@ export function SiteHeader() {
           {/* Search link for desktop */}
           <Link
             href="/search"
-            aria-label="Search"
-            className="hidden lg:inline-flex size-10 items-center justify-center rounded text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-ring"
+            aria-label="Search the site"
+            className="hidden lg:inline-flex size-10 items-center justify-center text-white/90 transition-colors duration-150 hover:text-white focus-ring"
           >
             <svg
               aria-hidden="true"
