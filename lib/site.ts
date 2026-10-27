@@ -28,9 +28,8 @@ export const siteConfig = {
   description:
     "Political news, public affairs reporting, analysis, and digital magazines from Nigeria's Middle Belt.",
   navigation: [
-    { href: "/news", label: "News" },
-    { href: "/categories", label: "Categories" },
-    { href: "/magazines", label: "Magazines" },
+      { href: "/news", label: "News" },
+      { href: "/magazines", label: "Magazines" },
     { href: "/search", label: "Search" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
@@ -40,7 +39,6 @@ export const siteConfig = {
       title: "Explore",
       links: [
         { href: "/news", label: "News" },
-        { href: "/categories", label: "Categories" },
         { href: "/magazines", label: "Magazines" },
         { href: "/search", label: "Search" },
       ],
