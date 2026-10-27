@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import {
   AdminApiError,
   adminApi,
+  getDashboardOverview,
+  type AdminDashboardOverview,
   type AdminSessionData,
 } from "@/lib/admin-api";
 import { createMessagingSocket } from "@/lib/messaging-socket";
@@ -54,6 +56,18 @@ const dashboardLinks: DashboardLink[] = [
     description: "View administrative activity notifications.",
   },
   {
+    href: "/admin/subscriptions",
+    label: "Subscriptions",
+    description: "View subscriber lists and delivery status.",
+    permission: "subscriptions:view",
+  },
+  {
+    href: "/admin/media",
+    label: "Media",
+    description: "Upload and manage approved media assets.",
+    permission: "media:manage",
+  },
+  {
     href: "/",
     label: "Public site",
     description: "Open the public-facing website.",
@@ -66,6 +80,7 @@ export default function AdminHomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
   const [socket] = useState(() => createMessagingSocket());
 
   useEffect(() => {
@@ -95,6 +110,14 @@ export default function AdminHomePage() {
       })
       .finally(() => {
         if (isActive) setIsLoading(false);
+      });
+
+    getDashboardOverview()
+      .then((data) => {
+        if (isActive) setOverview(data);
+      })
+      .catch(() => {
+        // Best-effort only.
       });
 
     return () => {

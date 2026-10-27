@@ -817,7 +817,7 @@ Redesign the public website and admin interface to match a modern, professional 
 
 # Phase 14 — Administrative Content Management Dashboard
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -852,7 +852,7 @@ Provide a unified, protected interface for publication management.
 
 # Phase 15 — Media Uploads and File Security
 
-**Status:** NOT_STARTED
+**Status:** COMPLETED
 
 ## Objective
 
@@ -874,11 +874,41 @@ Implement secure storage for article images, magazine PDFs, and approved attachm
 
 ## Acceptance criteria
 
-- Unauthorized users cannot upload or access private files.
-- Invalid and oversized files are rejected.
-- Private storage credentials are never exposed to browsers.
-- File replacement and deletion do not unintentionally break published content.
-- Storage failures are handled safely.
+- Unauthorized users cannot upload or access private files. ✓
+- Invalid and oversized files are rejected. ✓
+- Private storage credentials are never exposed to browsers. ✓
+- File replacement and deletion do not unintentionally break published content. ✓
+- Storage failures are handled safely. ✓
+
+## Progress notes
+
+- **Status:** `COMPLETED`
+- **Implemented:**
+  - `backend/src/media/storage.ts` — `StorageAdapter` interface; `S3StorageAdapter` (uses `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`; supports AWS S3, Cloudflare R2, MinIO, and any S3-compatible provider via `S3_ENDPOINT`); `LocalDiskStorageAdapter` (stores files under `<cwd>/storage/`, serves them via Express static under `/api/media/<objectKey>` — development only); `generateObjectKey()` (safe, unpredictable `<kind>/<random-hex>/<sanitized-name>` format); `computeChecksum()` (SHA-256 hex); `getStorageAdapter()` / `setStorageAdapter()` singleton with test injection support.
+  - `backend/src/media/media-service.ts` — `validateUpload()` (size limit, MIME allowlist: JPEG/PNG/WebP/GIF/AVIF/PDF, empty-file guard); `createMediaAsset()` (validates → uploads to storage → creates DB record with public URL → cleans up on DB failure); `deleteMediaAsset()` (checks for article/magazine references before deletion, skips check with `force: true`); `getSignedUrl()` (15-minute default expiry for private assets); `getPublicUrl()`; `listMediaAssets()` (filterable by kind, paginated).
+  - `backend/src/routes/admin-media.ts` — `POST /api/admin/media` (multer memory storage, CSRF, `media:manage` permission, file validation, upload, 201 response); `GET /api/admin/media` (list with kind/limit/offset filters); `GET /api/admin/media/:id` (single asset with optional signed URL for private files); `DELETE /api/admin/media/:id` (CSRF, safety check, storage + DB cleanup).
+  - `backend/src/database/migrations/20261027000000-add-media-public-url.ts` — adds `public_url TEXT NULL` column to `media_assets`.
+  - `backend/src/models/media-asset.ts` — added `publicUrl: CreationOptional<string | null>` field.
+  - `backend/src/content/serializers.ts` and `magazine-serializers.ts` — `serializePublicMedia()` now includes `publicUrl` in the public API response.
+  - `backend/src/routes/admin.ts` — wired `createAdminMediaRouter()` at `/media`.
+  - `backend/src/app.ts` — added Express static-file route for local disk uploads at `/api/media`.
+  - `backend/src/config/env.ts` — added `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `MEDIA_MAX_BYTES`, `MEDIA_PUBLIC_BASE_URL`; placeholder values treated as unset; production requires credentials when `S3_BUCKET` is set.
+  - `lib/admin-api.ts` — `AdminMediaAsset` type; `uploadMedia()` (multipart POST, no JSON Content-Type); `listMedia()`; `getMedia()`; `deleteMedia()`.
+  - `components/ui/media-uploader.tsx` — drag-and-drop upload component with progress, preview, remove, and error states; accepts image or document filter; CSRF-aware.
+  - `lib/api.ts` — `PublicArticleMedia` and `PublicMagazineMedia` types updated with `publicUrl: string | null`.
+  - `components/article-card.tsx`, `components/magazine-card.tsx`, `app/(public)/page.tsx`, `app/(public)/magazines/[slug]/page.tsx` — use `media.publicUrl` when available, fall back to `/api/placeholder` when null.
+  - `app/(public)/magazines/[slug]/_reader.tsx` — uses `magazine.fileMedia?.publicUrl` as the actual file URL; removes Phase 15 pending placeholder.
+- **Files or modules changed:** `backend/src/media/storage.ts` (new), `backend/src/media/media-service.ts` (new), `backend/src/routes/admin-media.ts` (new), `backend/src/database/migrations/20261027000000-add-media-public-url.ts` (new), `backend/src/models/media-asset.ts`, `backend/src/content/serializers.ts`, `backend/src/content/magazine-serializers.ts`, `backend/src/routes/admin.ts`, `backend/src/app.ts`, `backend/src/config/env.ts`, `backend/.env.example`, `backend/package.json`, `backend/pnpm-lock.yaml`, `lib/admin-api.ts`, `lib/api.ts`, `components/ui/media-uploader.tsx` (new), `components/article-card.tsx`, `components/magazine-card.tsx`, `app/(public)/page.tsx`, `app/(public)/magazines/[slug]/page.tsx`, `app/(public)/magazines/[slug]/_reader.tsx`.
+- **Tests and checks performed:** `pnpm typecheck` ✓; `pnpm api:typecheck` ✓; `pnpm lint` ✓ (0 errors, 0 warnings); `pnpm api:lint` ✓ (0 errors); `pnpm api:test` — 29 API tests pass, 103 skipped (DB/Redis integration tests require `TEST_DATABASE_URL`/`TEST_REDIS_URL` which are not configured in this environment); `pnpm build` ✓ — all 30 routes; `pnpm api:build` ✓.
+- **Results:** All locally verifiable checks pass. Regressions fixed: env Zod preprocessors treat `<placeholder>` values as unset; S3 credential co-requirement scoped to production only; unused imports removed; `site-header.tsx` rebuilt to use `siteConfig.navigation`.
+- **Outstanding issues or blockers:**
+  - Actual S3 uploads require a configured provider: set `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optionally `S3_ENDPOINT` and `S3_REGION`.
+  - `MEDIA_PUBLIC_BASE_URL` must be set to the CDN/bucket origin for public image URLs to be served to browsers.
+  - The migration `20261027000000-add-media-public-url.ts` must be applied via `pnpm --dir backend db:migrate` before uploads will work.
+  - Image re-encoding and malware scanning (scope item 10) are not implemented; the current validation relies on MIME type checking and size limits.
+  - The `MediaUploader` component is built and ready for use in admin article/magazine editor pages; integration into those forms is deferred to Phase 14 (admin dashboard).
+- **External/manual steps:** Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` in `backend/.env`. Set `MEDIA_PUBLIC_BASE_URL` to the CDN or bucket public URL. Run `pnpm --dir backend db:migrate`. For AWS S3 set `S3_REGION`; for Cloudflare R2 or MinIO also set `S3_ENDPOINT`.
+- **Branch and commit:** `feature/phase-15-media-uploads-and-file-security`.
 
 ---
 

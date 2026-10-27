@@ -18,6 +18,26 @@ export interface AdminSessionData {
   csrfToken: string;
 }
 
+export interface AdminDashboardOverview {
+  articles: {
+    total: number;
+    published: number;
+    drafts: number;
+    scheduled: number;
+  };
+  categories: { active: number };
+  magazines: { total: number };
+  comments: { pending: number };
+  messages: { openConversations: number };
+  media: { total: number };
+  subscriptions: { active: number };
+  notifications: { unread: number };
+}
+
+export function getDashboardOverview(): Promise<AdminDashboardOverview> {
+  return request<AdminDashboardOverview>("/admin/dashboard/overview");
+}
+
 // ─── Category types ──────────────────────────────────────────────────────────
 
 export interface AdminCategory {
