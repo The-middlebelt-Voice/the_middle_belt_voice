@@ -255,3 +255,5 @@ export const models = {
   SubscriptionToken,
   Tag,
 };
+
+export { ContentView } from "./content-view.js";

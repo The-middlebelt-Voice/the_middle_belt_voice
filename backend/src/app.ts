@@ -18,6 +18,7 @@ import { createLazyPublicContentRouter } from "./routes/content-lazy.js";
 import { createEmailWebhookRouter } from "./routes/email-webhooks.js";
 import { healthRouter } from "./routes/health.js";
 import { createPublicMediaRouter } from "./routes/public-media.js";
+import publicAnalyticsRouter from "./routes/public-analytics.js";
 
 export interface AppOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
@@ -95,6 +96,8 @@ export function createApp(options: AppOptions = {}) {
   // (or via CDN if MEDIA_PUBLIC_BASE_URL is set). In development, falls back
   // to local disk when S3 is not configured.
   app.use(`${env.API_PREFIX}/media`, createPublicMediaRouter());
+
+  app.use(`${env.API_PREFIX}/analytics`, publicAnalyticsRouter);
 
   app.use(
     `${env.API_PREFIX}/admin`,

@@ -13,6 +13,7 @@ import { ArticleCard } from "@/components/article-card";
 import { ButtonLink } from "@/components/ui/button";
 import { ReaderInteractions } from "./_reader-interactions";
 import { ShareButton } from "./_share-button";
+import { ViewTracker } from "./_view-tracker";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -318,6 +319,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       </div>
 
       <ReaderInteractions key={slug} articleSlug={slug} />
+      <ViewTracker articleId={article.id} />
 
       {/* Related articles */}
       {related.length > 0 ? (

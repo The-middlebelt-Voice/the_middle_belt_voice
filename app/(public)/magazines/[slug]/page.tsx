@@ -7,6 +7,7 @@ import {
 } from "@/lib/api";
 import { siteConfig, siteUrl } from "@/lib/site";
 import { MagazineReader } from "./_reader";
+import { ViewTracker } from "./_view-tracker";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -127,6 +128,7 @@ export default async function MagazineDetailPage({
       <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <MagazineReader magazine={magazine} />
       </section>
+      <ViewTracker magazineId={magazine.id} />
     </>
   );
 }

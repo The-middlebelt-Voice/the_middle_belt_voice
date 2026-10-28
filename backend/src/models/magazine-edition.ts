@@ -124,3 +124,15 @@ MagazineEdition.init(
     ],
   },
 );
+
+// Associations for content views
+import { ContentView } from "./content-view.js";
+MagazineEdition.hasMany(ContentView, {
+  foreignKey: "magazineId",
+  as: "views",
+  onDelete: "CASCADE",
+});
+ContentView.belongsTo(MagazineEdition, {
+  foreignKey: "magazineId",
+  as: "magazine",
+});

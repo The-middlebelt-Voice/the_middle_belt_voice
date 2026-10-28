@@ -176,3 +176,15 @@ Article.init(
     ],
   },
 );
+
+// Associations for content views
+import { ContentView } from "./content-view.js";
+Article.hasMany(ContentView, {
+  foreignKey: "articleId",
+  as: "views",
+  onDelete: "CASCADE",
+});
+ContentView.belongsTo(Article, {
+  foreignKey: "articleId",
+  as: "article",
+});

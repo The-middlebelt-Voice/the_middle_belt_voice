@@ -1015,4 +1015,12 @@ export const adminApi = {
   deleteMedia(id: string, csrfToken: string): Promise<void> {
     return request<void>(`/admin/media/${id}`, { method: "DELETE" }, csrfToken);
   },
+
+  request<T = unknown>(
+    path: string,
+    options: RequestInit = {},
+    csrfToken?: string | null,
+  ): Promise<T> {
+    return request<T>(path, options, csrfToken ?? null);
+  },
 };

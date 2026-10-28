@@ -61,6 +61,12 @@ const dashboardLinks: DashboardLink[] = [
     permission: "subscriptions:view",
   },
   {
+    href: "/admin/analytics",
+    label: "Analytics",
+    description: "Track content views and readership trends.",
+    permission: "content:read",
+  },
+  {
     href: "/admin/media",
     label: "Media",
     description: "Upload and manage approved media assets.",
