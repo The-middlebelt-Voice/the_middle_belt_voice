@@ -20,18 +20,11 @@ export function SiteHeader() {
           href="/"
           className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 text-white focus-ring rounded"
         >
-          <span
-            className="btn-transition grid size-9 shrink-0 place-items-center border border-gold/50 bg-gold/10 text-[0.58rem] font-bold tracking-[0.14em] text-gold group-hover:bg-gold/20"
-            aria-hidden="true"
-          >
-            MBV
-          </span>
-          <span className="font-editorial text-base font-semibold leading-tight text-white sm:text-lg">
-            {siteConfig.shortName}{" "}
-            <span className="hidden sm:inline text-white/80 font-normal">
-              | The Middle Belt Voice
-            </span>
-          </span>
+          <img
+            src="/images/subhead.png"
+            alt="The Middle Belt Voice"
+            className="h-10 w-auto shrink-0 object-contain"
+          />
         </Link>
 
         {/* Desktop navigation */}
