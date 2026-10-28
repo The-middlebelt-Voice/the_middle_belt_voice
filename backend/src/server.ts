@@ -66,14 +66,26 @@ async function start(): Promise<void> {
   // Initialize storage at startup to fail fast in production if misconfigured
   try {
     const adapter = getStorageAdapter();
+    const mode = adapter.providerName === "s3" ? "s3-stream" : "local-disk";
     logger.info(
       {
         storage: adapter.providerName,
         bucket: adapter.bucketName,
         region: env.S3_REGION ?? (env.S3_ENDPOINT ? "custom" : null),
+        mode,
       },
       "Storage initialized",
     );
+    if (env.MEDIA_PUBLIC_BASE_URL) {
+      try {
+        const baseHost = new URL(env.MEDIA_PUBLIC_BASE_URL).hostname;
+        const apiHost = env.CORS_ORIGINS?.split(",")[0]?.trim();
+        // warn if matches common patterns; just log warning generically
+        logger.warn({ baseHost }, "MEDIA_PUBLIC_BASE_URL configured");
+      } catch {
+        // ignore
+      }
+    }
   } catch (error) {
     logger.fatal({ err: error }, "Failed to initialize storage");
     process.exitCode = 1;

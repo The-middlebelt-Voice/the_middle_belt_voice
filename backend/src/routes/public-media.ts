@@ -1,8 +1,5 @@
 /**
  * Public media serving route.
- *
- * GET /api/media/<objectKey> streams objects from S3 (production) with
- * correct Content-Type/Cache-Control.
  */
 
 import { Router } from "express";
@@ -41,6 +38,13 @@ function guessContentType(key: string): string {
   return "application/octet-stream";
 }
 
+function getRequestHost(request: any): string | null {
+  const host = request.headers?.host || (typeof request.get === "function" ? request.get("host") : undefined);
+  if (!host || typeof host !== "string") return null;
+  const h = host.split(":")[0];
+  return h || null;
+}
+
 export function createPublicMediaRouter(): Router {
   const router = Router();
 
@@ -51,12 +55,34 @@ export function createPublicMediaRouter(): Router {
       return;
     }
 
-    // If we have public base URL configured, redirect to it (useful for CDN)
+    // Never redirect to own origin or to /api/media/...
     if (env.MEDIA_PUBLIC_BASE_URL) {
-      const target = `${env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, "")}/${objectKey}`;
-      response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      response.redirect(302, target);
-      return;
+  const base = new URL(env.MEDIA_PUBLIC_BASE_URL);
+  const selfRedirect =
+    base.host === request.get("host") || base.pathname.startsWith(`${env.API_PREFIX}/media`);
+
+  if (!selfRedirect) {
+    const target = `${base.origin}${base.pathname.replace(/\/$/, "")}/${objectKey}`;
+    return response.redirect(302, target);
+  }
+      try {
+        const baseUrl = env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, "");
+        const baseHost = new URL(baseUrl).hostname;
+        const reqHost = getRequestHost(request);
+        if (reqHost && baseHost === reqHost) {
+          // fall through to S3 streaming - do not redirect
+        } else if (baseUrl.includes("/api/media")) {
+          // fall through to S3 streaming - do not redirect
+        } else {
+          const target = `${baseUrl}/${objectKey}`;
+          response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          return response.redirect(302, target);
+        }
+      } catch {
+        // fall through
+      }
+    } else {
+      // no base URL configured
     }
 
     // Prefer S3 if configured
