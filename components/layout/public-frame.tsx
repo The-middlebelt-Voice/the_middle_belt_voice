@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BreakingNewsStrip } from "@/components/layout/breaking-news-strip";
+import { SubheadBanner } from "@/components/subhead-banner";
 import { fetchPublishedArticles } from "@/lib/api";
 
 type PublicFrameProps = {

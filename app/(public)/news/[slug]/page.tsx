@@ -37,8 +37,30 @@ export async function generateMetadata({
     article.seoDescription ??
     article.excerpt ??
     `Read ${article.title} on ${siteConfig.name}.`;
-  const canonical = article.canonicalUrl ?? `/news/${slug}`;
-  const absoluteCanonical = article.canonicalUrl ?? `${siteUrl}/news/${slug}`;
+  let canonical = article.canonicalUrl ?? `/news/${slug}`;
+  let absoluteCanonical = article.canonicalUrl ?? (siteUrl ? `${siteUrl}/news/${slug}` : `/news/${slug}`);
+  if (article.canonicalUrl) {
+    const c = article.canonicalUrl.trim();
+    if (c.startsWith("http://") || c.startsWith("https://")) {
+      try {
+        const cu = new URL(c);
+        if (cu.hostname === "localhost" || cu.hostname === "127.0.0.1") {
+          absoluteCanonical = siteUrl ? `${siteUrl}/news/${slug}` : absoluteCanonical;
+        } else {
+          absoluteCanonical = c;
+          canonical = c;
+        }
+      } catch {
+        absoluteCanonical = siteUrl ? `${siteUrl}/news/${slug}` : absoluteCanonical;
+      }
+    } else if (siteUrl && !c.startsWith("http")) {
+      canonical = c.startsWith("/") ? c : `/${c}`;
+      absoluteCanonical = `${siteUrl}${canonical}`;
+    }
+  } else if (siteUrl) {
+    absoluteCanonical = `${siteUrl}/news/${slug}`;
+    canonical = `/news/${slug}`;
+  }
 
   return {
     title,
@@ -85,7 +107,24 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       : null;
 
   const hasLabel = isLabelledFormat(article.format);
-  const articleUrl = `${siteUrl}/news/${slug}`;
+  let articleUrl = siteUrl ? `${siteUrl}/news/${slug}` : `/news/${slug}`;
+  if (typeof articleUrl === "string") {
+    try {
+      const u = new URL(articleUrl, "http://dummy");
+      if ((u.hostname === "localhost" || u.hostname === "127.0.0.1") && siteUrl) {
+        articleUrl = `${siteUrl}/news/${slug}`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  if (process.env.NODE_ENV === "production" && typeof articleUrl === "string") {
+    if (articleUrl.includes("localhost") || articleUrl.includes("127.0.0.1")) {
+      if (siteUrl) {
+        articleUrl = `${siteUrl}/news/${slug}`;
+      }
+    }
+  }
 
   const related = (relatedResult?.articles ?? [])
     .filter((relatedArticle) => relatedArticle.id !== article.id)

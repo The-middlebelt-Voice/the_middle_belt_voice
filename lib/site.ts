@@ -1,9 +1,15 @@
-const fallbackSiteUrl = "http://localhost:3000";
+const fallbackSiteUrl = process.env.NODE_ENV === "production" ? "" : "http://localhost:3000";
 
 function resolveSiteUrl() {
-  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configuredUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.SITE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim();
 
   if (!configuredUrl) {
+    if (process.env.NODE_ENV === "production") {
+      return "";
+    }
     return fallbackSiteUrl;
   }
 
@@ -11,11 +17,17 @@ function resolveSiteUrl() {
     const parsedUrl = new URL(configuredUrl);
 
     if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      if (process.env.NODE_ENV === "production") {
+        return "";
+      }
       return fallbackSiteUrl;
     }
 
     return parsedUrl.toString().replace(/\/$/, "");
   } catch {
+    if (process.env.NODE_ENV === "production") {
+      return "";
+    }
     return fallbackSiteUrl;
   }
 }
