@@ -4,7 +4,6 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { createPageMetadata } from "@/lib/metadata";
 import { coverageAreas, siteConfig } from "@/lib/site";
-import { PageHeroImage } from "@/components/page-hero-image";
 
 
 export const metadata = createPageMetadata({
@@ -35,7 +34,6 @@ const editorialPrinciples = [
 export default function AboutPage() {
   return (
     <>
-      <PageHeroImage index={2} />
       <PageIntroHero
         eyebrow="About"
         title="A publication focused on the Middle Belt"
