@@ -178,8 +178,10 @@ export function createAdminAuthRouter(
         .strict();
       const input = parseInput(schema, request.body);
 
-      const user = await AdminUser.findByPk(auth.user.id, {
-        include: [{ model: Role, as: "role" }],
+      const { AdminUser: AdminUserM } = await import("../models/admin-user.js");
+      const { Role: RoleM } = await import("../models/role.js");
+      const user = await AdminUserM.findByPk(auth.user.id, {
+        include: [{ model: RoleM, as: "role" }],
       });
       if (!user) {
         response.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
@@ -220,17 +222,20 @@ export function createAdminAuthRouter(
         .strict();
       const input = parseInput(schema, request.body);
 
-      const user = await AdminUser.findByPk(auth.user.id);
+      const { AdminUser } = await import("../models/admin-user.js");
+      const { verifyPassword, hashPassword } = await import("../auth/password.js");
+      const { AdminUser: AdminUserM2 } = await import("../models/admin-user.js");
+      const user = await AdminUserM2.findByPk(auth.user.id);
       if (!user) {
         response.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
         return;
       }
-      const valid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+      const valid = await verifyPassword(input.currentPassword, user.passwordHash);
       if (!valid) {
         response.status(400).json({ error: { code: "INVALID_PASSWORD", message: "Current password is incorrect" } });
         return;
       }
-      const passwordHash = await bcrypt.hash(input.newPassword, 12);
+      const passwordHash = await hashPassword(input.newPassword);
       user.passwordHash = passwordHash;
       await user.save();
 

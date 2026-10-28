@@ -349,14 +349,12 @@ export function parseEnvironment(
   const hasS3Key = Boolean(result.data.S3_ACCESS_KEY_ID);
   const hasS3Secret = Boolean(result.data.S3_SECRET_ACCESS_KEY);
 
-  if (
-    result.data.NODE_ENV === "production" &&
-    hasS3Bucket &&
-    (!hasS3Key || !hasS3Secret)
-  ) {
-    throw new Error(
-      "Invalid environment configuration - S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_BUCKET is set in production",
-    );
+  if (result.data.NODE_ENV === "production") {
+    if (!hasS3Bucket || !hasS3Key || !hasS3Secret) {
+      throw new Error(
+        "Invalid environment configuration - S3_BUCKET, S3_ACCESS_KEY_ID, S3_REGION (or valid S3_ENDPOINT) and S3_SECRET_ACCESS_KEY are required in production",
+      );
+    }
   }
 
   if ((hasS3Key || hasS3Secret) && !hasS3Bucket) {

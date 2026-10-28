@@ -16,6 +16,7 @@ import {
   connectSharedRateLimitStore,
   type SharedRateLimitStore,
 } from "./middleware/rate-limit-redis.js";
+import { getStorageAdapter } from "./media/storage.js";
 
 function redisErrorDetails(error: unknown): {
   name: string;
@@ -62,6 +63,23 @@ async function start(): Promise<void> {
   }
 
   const contentRevalidator = createEnvironmentContentRevalidator();
+  // Initialize storage at startup to fail fast in production if misconfigured
+  try {
+    const adapter = getStorageAdapter();
+    logger.info(
+      {
+        storage: adapter.providerName,
+        bucket: adapter.bucketName,
+        region: env.S3_REGION ?? (env.S3_ENDPOINT ? "custom" : null),
+      },
+      "Storage initialized",
+    );
+  } catch (error) {
+    logger.fatal({ err: error }, "Failed to initialize storage");
+    process.exitCode = 1;
+    return;
+  }
+
   const app = createApp({
     rateLimitStoreFactory: sharedRateLimitStore
       ? (namespace) => sharedRateLimitStore.createStore(namespace)

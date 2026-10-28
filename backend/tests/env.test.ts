@@ -52,6 +52,10 @@ describe("environment validation", () => {
       REDIS_URL: "rediss://:placeholder@localhost:6379",
       CONTENT_REVALIDATION_URL: "https://www.example.com/api/revalidate",
       CONTENT_REVALIDATION_SECRET: "x".repeat(32),
+      S3_BUCKET: "bucket",
+      S3_ACCESS_KEY_ID: "key",
+      S3_SECRET_ACCESS_KEY: "secret",
+      S3_REGION: "us-east-1",
     });
 
     expect(environment.NODE_ENV).toBe("production");

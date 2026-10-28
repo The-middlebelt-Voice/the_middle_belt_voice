@@ -253,7 +253,8 @@ let _adapter: StorageAdapter | undefined;
 
 /**
  * Returns the singleton storage adapter.
- * Uses S3 when S3_BUCKET is configured, otherwise falls back to local disk.
+ * Uses S3 when configured. In production, S3 must be configured (enforced at
+ * startup via env validation). In development/test, falls back to local disk.
  * Call this lazily (not at module load time) so tests can inject their own
  * adapter before the first call.
  */
@@ -262,11 +263,21 @@ export function getStorageAdapter(): StorageAdapter {
     return _adapter;
   }
 
-  if (env.S3_BUCKET) {
-    logger.info({ bucket: env.S3_BUCKET }, "Using S3 storage adapter");
+  if (env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY) {
+    logger.info(
+      { storage: "s3", bucket: env.S3_BUCKET, region: env.S3_REGION ?? env.S3_ENDPOINT },
+      "Storage driver active",
+    );
     _adapter = new S3StorageAdapter();
+  } else if (env.NODE_ENV === "production") {
+    throw new Error(
+      "S3 storage is required in production. Set S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, and S3_REGION (or S3_ENDPOINT).",
+    );
   } else {
-    logger.info("S3_BUCKET not configured; using local disk storage adapter");
+    logger.info(
+      { storage: "local", bucket: null, region: null },
+      "Storage driver active",
+    );
     _adapter = new LocalDiskStorageAdapter();
   }
 

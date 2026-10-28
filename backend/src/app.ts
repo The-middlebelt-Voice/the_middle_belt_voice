@@ -2,7 +2,6 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import { join } from "node:path";
 import { env, resolveCorsOrigins } from "./config/env.js";
 import {
   createEnvironmentContentRevalidator,
@@ -18,6 +17,7 @@ import { createLazyAdminRouter } from "./routes/admin-lazy.js";
 import { createLazyPublicContentRouter } from "./routes/content-lazy.js";
 import { createEmailWebhookRouter } from "./routes/email-webhooks.js";
 import { healthRouter } from "./routes/health.js";
+import { createPublicMediaRouter } from "./routes/public-media.js";
 
 export interface AppOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
@@ -87,21 +87,10 @@ export function createApp(options: AppOptions = {}) {
     createEmailWebhookRouter(),
   );
 
-  // Serve locally-uploaded media files in development (when S3_BUCKET is not
-  // set). In production, files are served directly from S3 / CDN.
-  // This route must come before the admin router so it is not gated by auth.
-  if (!env.S3_BUCKET) {
-    app.use(
-      `${env.API_PREFIX}/media`,
-      express.static(join(process.cwd(), "storage"), {
-        // No directory listing, no dot-files, no ETag to avoid stale cache.
-        index: false,
-        dotfiles: "deny",
-        etag: false,
-        maxAge: "1d",
-      }),
-    );
-  }
+  // Serve media files. In production S3 is required and served via this route
+  // (or via CDN if MEDIA_PUBLIC_BASE_URL is set). In development, falls back
+  // to local disk when S3 is not configured.
+  app.use(`${env.API_PREFIX}/media`, createPublicMediaRouter());
 
   app.use(
     `${env.API_PREFIX}/admin`,
