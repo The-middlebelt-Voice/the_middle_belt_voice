@@ -19,8 +19,8 @@ export function SubheadBanner() {
     <div className="w-full bg-white border-b border-line">
       <div
         className={[
-          "mx-auto flex w-full max-w-7xl justify-start px-4 transition-all duration-300 ease-out sm:px-6 lg:px-8",
-          scrolled ? "py-1" : "py-2",
+          "mx-auto flex w-full max-w-7xl justify-start transition-all duration-300 ease-out",
+          scrolled ? "py-1" : "py-0",
         ].join(" ")}
       >
         <div
