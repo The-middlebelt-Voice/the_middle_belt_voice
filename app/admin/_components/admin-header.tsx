@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import type { Socket } from "socket.io-client";
 import type { AdminSessionData } from "@/lib/admin-api";
 import { NotificationBell } from "./notification-bell";
+import { ChatIcon } from "./chat-icon";
+import { ProfileMenu } from "./profile-menu";
 
 
 interface AdminHeaderProps {
@@ -111,7 +113,8 @@ export function AdminHeader({
         </nav>
 
         {/* Right side */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
+          <ChatIcon />
           <NotificationBell socket={socket} />
 
           {/* View public site */}
@@ -137,18 +140,7 @@ export function AdminHeader({
             </svg>
           </Link>
 
-          <span className="hidden text-xs text-slate-muted sm:block">
-            {session.user.displayName}
-          </span>
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={isSigningOut}
-            className="btn-transition rounded px-2.5 py-2 text-xs font-semibold text-slate-muted hover:bg-mist hover:text-midnight disabled:cursor-not-allowed disabled:opacity-50 focus-ring"
-          >
-            {isSigningOut ? "Signing out…" : "Sign out"}
-          </button>
+          <ProfileMenu session={session} onSignOut={onSignOut} isSigningOut={isSigningOut} />
         </div>
       </div>
     </header>

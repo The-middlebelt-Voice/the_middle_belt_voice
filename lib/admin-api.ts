@@ -498,6 +498,32 @@ export const adminApi = {
     return request<void>("/admin/auth/logout", { method: "POST" }, readCsrfToken());
   },
 
+  getCurrentSession(): Promise<AdminSessionData> {
+    return request<AdminSessionData>("/admin/auth/me");
+  },
+
+  updateCurrentProfile(
+    input: { displayName: string; email: string; profileImageUrl?: string | null },
+    csrfToken: string,
+  ): Promise<AdminSessionData> {
+    return request<AdminSessionData>(
+      "/admin/auth/me",
+      { method: "PATCH", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
+  updateCurrentPassword(
+    input: { currentPassword: string; newPassword: string },
+    csrfToken: string,
+  ): Promise<{ message: string }> {
+    return request<{ message: string }>(
+      "/admin/auth/password/change",
+      { method: "POST", body: JSON.stringify(input) },
+      csrfToken,
+    );
+  },
+
   logoutAll(): Promise<void> {
     return request<void>(
       "/admin/auth/logout-all",

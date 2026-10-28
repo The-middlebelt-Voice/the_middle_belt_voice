@@ -162,6 +162,82 @@ export function createAdminAuthRouter(
     });
   });
 
+  router.patch(
+    "/me",
+    requireAuth,
+    requireCsrf,
+    requireJsonBody,
+    async (request, response) => {
+      const auth = getAuthContext(request);
+      const schema = z
+        .object({
+          displayName: z.string().trim().min(1).max(160).optional(),
+          email: z.string().email().optional(),
+          profileImageUrl: z.string().url().nullable().optional(),
+        })
+        .strict();
+      const input = parseInput(schema, request.body);
+
+      const user = await AdminUser.findByPk(auth.user.id, {
+        include: [{ model: Role, as: "role" }],
+      });
+      if (!user) {
+        response.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
+        return;
+      }
+      if (input.displayName !== undefined) user.displayName = input.displayName;
+      if (input.email !== undefined) user.email = input.email.toLowerCase();
+      if (input.profileImageUrl !== undefined) {
+        (user as any).profileImageUrl = input.profileImageUrl;
+      }
+      await user.save();
+
+      response.status(200).json({
+        data: {
+          user: serializeAdminUser(user),
+          permissions: auth.permissions,
+          csrfToken:
+            typeof request.cookies?.[CSRF_COOKIE_NAME] === "string"
+              ? (request.cookies[CSRF_COOKIE_NAME] as string)
+              : undefined,
+        },
+      });
+    },
+  );
+
+  router.post(
+    "/password/change",
+    requireAuth,
+    requireCsrf,
+    requireJsonBody,
+    async (request, response) => {
+      const auth = getAuthContext(request);
+      const schema = z
+        .object({
+          currentPassword: z.string().min(1),
+          newPassword: z.string().min(8),
+        })
+        .strict();
+      const input = parseInput(schema, request.body);
+
+      const user = await AdminUser.findByPk(auth.user.id);
+      if (!user) {
+        response.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
+        return;
+      }
+      const valid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+      if (!valid) {
+        response.status(400).json({ error: { code: "INVALID_PASSWORD", message: "Current password is incorrect" } });
+        return;
+      }
+      const passwordHash = await bcrypt.hash(input.newPassword, 12);
+      user.passwordHash = passwordHash;
+      await user.save();
+
+      response.status(200).json({ data: { message: "Password updated successfully" } });
+    },
+  );
+
   router.post(
     "/password/forgot",
     recoveryLimiter,
