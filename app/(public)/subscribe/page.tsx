@@ -1,7 +1,6 @@
 import { PageIntroHero } from "@/components/page-intro-hero";
 import { createPageMetadata } from "@/lib/metadata";
-// or, if it's a default export:
-// import PageHeroImage from "@/components/page-hero-image";
+import { SubscribeForm } from "./_client";
 
 export const metadata = createPageMetadata({
   title: "Subscribe",
