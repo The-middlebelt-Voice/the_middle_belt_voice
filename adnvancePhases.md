@@ -596,6 +596,66 @@ Implement:
 
 # Phase 5 — Engagement Trends and Top 20 Content
 
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** `feat/dashboard-analytics`
+**Commit:** `417eaee` (not pushed)
+**Notes:** Completed Phase 5 on the existing Phase 3 time-series and ranking APIs and the Phase 4 analytics workspace. Phase 6 was already implemented; Phase 5 reused its individual-content analytics links and did not change Phase 6 behavior.
+
+## Implementation Summary
+- Replaced the single daily views chart with backend-driven views-over-time and engagement-over-time charts. The charts honor the selected period and the backend's UTC day/week/month granularity.
+- Distinguished page views from eligible engagement actions. Engagement is shown as stacked likes, approved comments, and shares with a text legend and per-bucket accessible labels.
+- Added a combined Top 20 published-content ranking for articles and magazines.
+- Added ranking controls for total engagement actions, views, approved comments, likes, and engagement rate. Changing the metric requests a new ranking from the backend rather than relabeling an existing chart.
+- Added rank, title, content type, primary category, publication date, views, likes, comments, shares, total eligible engagement actions, and engagement rate to the ranking table.
+- Added stale-response protection for ranking requests and linked every ranked item to its existing individual content analytics page.
+- Added loading, empty, retry, and error states for the charts and ranking table.
+- Extended ranking entries with publication date and, for articles, the primary category. No existing analytics fields were removed.
+
+## Files Changed
+- `app/admin/analytics/page.tsx`: time-series loading, Top 20 state and metric changes, stale-response protection, and section composition.
+- `app/admin/analytics/_components/trend-charts.tsx`: views and engagement trend charts with accessible labels, legends, and empty states.
+- `app/admin/analytics/_components/top-content-ranking.tsx`: combined Top 20 table, metric selector, loading/error/empty states, and content analytics links.
+- `app/admin/analytics/_components/format.ts`: null-safe analytics date formatting for magazine publication dates.
+- `lib/admin-api.ts`: ranking publication-date and category fields.
+- `backend/src/analytics/rankings.ts`: primary-category include and publication-date/category response fields.
+- `backend/tests/analytics.test.ts`: ranking field coverage.
+- `README.md`: documented the trend charts, Top 20 ranking, and enriched ranking entries.
+- `adnvancePhases.md`: recorded Phase 5 completion and verification.
+
+## Database and API Changes
+- No database model, migration, or index change was required.
+- Reused `GET /api/admin/analytics/timeseries` and `GET /api/admin/analytics/top-content`.
+- Extended `top-content` ranking entries with `publishedAt` and `category`; all existing fields remain.
+- The endpoint remains protected by `requireAuth` and `content:manage`.
+
+## Validation
+- `pnpm typecheck` — passed.
+- `pnpm api:typecheck` — passed.
+- `pnpm exec eslint app/admin/analytics/page.tsx app/admin/analytics/_components/format.ts app/admin/analytics/_components/trend-charts.tsx app/admin/analytics/_components/top-content-ranking.tsx lib/admin-api.ts` — passed.
+- `pnpm --dir backend exec eslint src/analytics/rankings.ts tests/analytics.test.ts` — passed.
+- `pnpm --dir backend exec vitest run tests/analytics.test.ts` with disposable PostgreSQL — 11 passed.
+- Full selected DB suite with disposable PostgreSQL — 116 passed on an isolated rerun. An earlier run executed concurrently with the production build timed out in four content tests due resource contention; no content test failed on the isolated rerun.
+- `pnpm build` — passed.
+- `pnpm api:build` — passed.
+- An authenticated browser-level visual walkthrough was not performed in this environment. Contracts were verified through API integration tests, TypeScript checks, linting, and production builds.
+
+## Acceptance Criteria
+- [x] Views and engagement charts use actual backend time-series data.
+- [x] Top 20 content is ordered by the selected backend ranking metric across articles and magazines.
+- [x] Date-range changes update both charts and the Top 20 ranking.
+- [x] Empty, loading, retry, and error states are implemented.
+- [x] Clicking a ranked content item opens its individual analytics page.
+- [x] Page views remain distinct from likes, approved comments, shares, and total engagement actions.
+- [x] Existing admin navigation, authentication, and analytics sections continue to work.
+
+## Known Limitations
+- The Top 20 includes only published content that has at least one recorded event for the selected metric, consistent with the existing ranking API.
+- Magazines have no likes or comments, so magazine engagement is based on shares.
+- The ranking table uses horizontal scrolling on narrow screens to preserve long titles and all metric columns.
+- Historical views remain unavailable before view tracking was introduced and are not inferred.
+- Underperforming-content detection remains intentionally unimplemented pending a defensible age-normalized baseline.
+
 ## Objective
 Help the administrator understand how the website is performing and identify the most engaging articles and magazines.
 
@@ -668,7 +728,7 @@ Apply the selected date range consistently to the charts and rankings.
 **Completed:** 2026-10-29
 **Branch:** main
 **Commit:** `2b7e0d1` (pushed to `origin/main`)
-**Notes:** Implemented Phase 6 on the existing Phase 3 analytics APIs and Phase 4 dashboard foundation. Phase 5 remains incomplete and was not started; no Phase 5 charts, Top 20 ranking, or ranking-metric table were added.
+**Notes:** Implemented Phase 6 on the existing Phase 3 analytics APIs and Phase 4 dashboard foundation. Phase 5 was completed afterward on the same analytics foundation; Phase 5 did not require or change Phase 6 behavior.
 
 ## Implementation Summary
 - Added a category performance section to `/admin/analytics` with a metric selector, horizontal bar visualization, and a complete category ranking table.
@@ -707,7 +767,7 @@ Apply the selected date range consistently to the charts and rankings.
 - `pnpm exec eslint app/admin/analytics/page.tsx app/admin/analytics/_components/category-performance.tsx app/admin/analytics/_components/editorial-insights.tsx app/admin/analytics/_components/format.ts lib/admin-api.ts` — passed.
 - `pnpm --dir backend exec eslint src/analytics src/routes/admin-analytics.ts tests/analytics.test.ts` — passed.
 - `pnpm --dir backend exec vitest run tests/analytics.test.ts` with disposable PostgreSQL — 11 passed.
-- Full selected DB suite with disposable PostgreSQL — 113 passed, 3 pre-existing unrelated failures remain: the auth cleanup result-shape assertion and two subscription validation tests expecting `422` while the endpoint returns `400`.
+- Full selected DB suite with disposable PostgreSQL — 113 passed at Phase 6 completion. The three pre-existing auth-cleanup and subscription-validation failures were fixed afterward in `d64ea58`; the same suite then passed 116/116.
 - `pnpm build` — passed.
 - `pnpm api:build` — passed.
 - An authenticated browser-level visual walkthrough was not performed in this environment. Data contracts were verified through API integration tests, type checking, linting, and production builds.
@@ -726,7 +786,6 @@ Apply the selected date range consistently to the charts and rankings.
 - Category tables load the first 50 ranked categories because the existing analytics API caps the page limit at 50. The UI reports when more categories exist.
 - Most-commented content covers approved comments only, consistent with public comment visibility.
 - Magazines have no likes or comments, so their engagement is based on shares.
-- Phase 5 remains incomplete. Phase 6 does not add its engagement-over-time chart, Top 20 table, or ranking metric controls.
 - Underperforming-content detection remains intentionally unimplemented until a defensible age-normalized baseline is defined.
 
 ## Objective
