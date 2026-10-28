@@ -28,6 +28,12 @@ const adminNavLinks: AdminNavLink[] = [
   { href: "/admin/content/articles", label: "Articles" },
   { href: "/admin/content/categories", label: "Categories" },
   { href: "/admin/content/magazines", label: "Magazines" },
+  { href: "/admin/analytics", label: "Analytics", permission: "content:manage" },
+  {
+    href: "/admin/subscriptions",
+    label: "Subscriptions",
+    permission: "subscriptions:read",
+  },
   { href: "/admin/notifications", label: "Notifications" },
 ];
 

@@ -2,51 +2,67 @@
 
 import { useState } from "react";
 import { buildShareUrl } from "@/lib/url";
+import { PUBLIC_API_BASE } from "@/lib/api-url";
 import { Share2 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
+type ShareContentType = "article" | "magazine";
 
 interface ShareButtonProps {
   url?: string;
   title: string;
+  contentType?: ShareContentType;
   articleId?: string;
+  magazineId?: string;
 }
 
-export function ShareButton({ url, title, articleId }: ShareButtonProps) {
+export function ShareButton({
+  url,
+  title,
+  contentType = "article",
+  articleId,
+  magazineId,
+}: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const contentId = contentType === "article" ? articleId : magazineId;
 
   async function trackShare(platform?: string) {
-    if (!articleId) return;
+    if (!contentId) return;
+
     try {
-      await fetch(`${API_BASE}/analytics/share`, {
+      await fetch(`${PUBLIC_API_BASE}/analytics/share`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contentType: "article",
-          articleId,
+          contentType,
+          ...(contentType === "article"
+            ? { articleId: contentId }
+            : { magazineId: contentId }),
           platform: platform ?? "web-share",
-          referrer: typeof document !== "undefined" ? document.referrer : undefined,
+          referrer:
+            typeof document !== "undefined" ? document.referrer : undefined,
         }),
         keepalive: true,
       });
     } catch {
-      // ignore
+      // Sharing must succeed even when telemetry does not.
     }
   }
 
   async function handleShare() {
     if (isSharing) return;
-    const shareUrl = buildShareUrl(url ?? (typeof window !== "undefined" ? window.location.href : ""));
+    const shareUrl = buildShareUrl(
+      url ?? (typeof window !== "undefined" ? window.location.href : ""),
+    );
 
     if (typeof navigator !== "undefined" && "share" in navigator) {
       setIsSharing(true);
       try {
-        await (navigator as any).share({ title, url: shareUrl });
+        await navigator.share({ title, url: shareUrl });
         void trackShare("web-share");
-      } catch (error: any) {
-        if (error?.name === "AbortError") {
-          // cancelled
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          // The reader cancelled the native share sheet.
         } else {
           await handleCopy(shareUrl);
         }
@@ -87,11 +103,13 @@ export function ShareButton({ url, title, articleId }: ShareButtonProps) {
       type="button"
       onClick={handleShare}
       disabled={isSharing}
-      className="btn-transition inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-midnight hover:bg-mist disabled:opacity-50"
-      aria-label="Share article"
+      className="btn-transition inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-midnight hover:bg-mist disabled:opacity-50 focus-ring"
+      aria-label={`Share ${contentType}`}
     >
       <Share2 className="h-4 w-4" />
-      {copied ? "Article link copied!" : "Share"}
+      {copied
+        ? `${contentType === "magazine" ? "Magazine" : "Article"} link copied!`
+        : "Share"}
     </button>
   );
 }

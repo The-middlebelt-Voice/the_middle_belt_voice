@@ -109,3 +109,25 @@ export function createSubscriptionRateLimiter(
     store: storeFactory?.("subscriptions"),
   });
 }
+
+export function createAnalyticsTrackRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 60_000,
+    limit: 60,
+    store: storeFactory?.("analytics-track"),
+  });
+}
+
+export function createAnalyticsShareRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 60_000,
+    limit: 20,
+    store: storeFactory?.("analytics-share"),
+  });
+}

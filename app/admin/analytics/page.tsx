@@ -1,30 +1,106 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AdminApiError, adminApi } from "@/lib/admin-api";
+import {
+  AdminApiError,
+  adminApi,
+  type AdminAnalyticsOverview,
+  type AdminAnalyticsTopContent,
+  type AdminSessionData,
+} from "@/lib/admin-api";
 import { AdminHeader } from "@/app/admin/_components/admin-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createMessagingSocket } from "@/lib/messaging-socket";
 
-interface Overview {
-  periodDays: number;
-  totalViews: number;
-  articleViews: number;
-  magazineViews: number;
-  viewsByDay: Array<{ date: string; count: number }>;
+const DAY_OPTIONS = [
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+  { value: 90, label: "Last 90 days" },
+  { value: 365, label: "Last 365 days" },
+];
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat("en-NG").format(value);
 }
 
-interface TopContent {
-  topArticles: Array<{ id: string; title: string | null; slug: string | null; views: number }>;
-  topMagazines: Array<{ id: string; title: string | null; slug: string | null; issueNumber: string | null; views: number }>;
+function ChangeIndicator({
+  change,
+  percent,
+}: {
+  change: number;
+  percent: number | null;
+}) {
+  if (change === 0) {
+    return <span className="text-xs text-slate-muted">No change</span>;
+  }
+
+  const direction = change > 0 ? "up" : "down";
+  const tone = change > 0 ? "text-success" : "text-error";
+
+  return (
+    <span className={`text-xs font-semibold ${tone}`}>
+      {change > 0 ? "+" : ""}
+      {formatNumber(change)} {direction}
+      {percent !== null ? ` (${percent > 0 ? "+" : ""}${percent}%)` : ""}
+    </span>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-white p-5 shadow-card">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">
+        {label}
+      </p>
+      <p className="mt-2 text-3xl font-semibold text-midnight">{value}</p>
+      {children ? <div className="mt-2">{children}</div> : null}
+    </div>
+  );
+}
+
+function AnalyticsSkeleton() {
+  return (
+    <div aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading analytics…</span>
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-xl border border-line bg-white p-5 shadow-card"
+          >
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-4 h-8 w-20" />
+            <Skeleton className="mt-3 h-3 w-16" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-xl border border-line bg-white p-5 shadow-card">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="mt-6 h-48 w-full" />
+      </div>
+    </div>
+  );
 }
 
 export default function AnalyticsPage() {
   const router = useRouter();
-  const [session, setSession] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [top, setTop] = useState<TopContent | null>(null);
+  const [session, setSession] = useState<AdminSessionData | null>(null);
+  const [isSessionLoading, setIsSessionLoading] = useState(true);
+  const [isDataLoading, setIsDataLoading] = useState(false);
+  const [overview, setOverview] = useState<AdminAnalyticsOverview | null>(null);
+  const [top, setTop] = useState<AdminAnalyticsTopContent | null>(null);
   const [days, setDays] = useState(30);
   const [error, setError] = useState("");
   const [socket] = useState(() => createMessagingSocket());
@@ -32,6 +108,7 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     let active = true;
+
     adminApi
       .me()
       .then((data) => {
@@ -46,8 +123,9 @@ export default function AnalyticsPage() {
         setError(err instanceof Error ? err.message : "Session error");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setIsSessionLoading(false);
       });
+
     return () => {
       active = false;
     };
@@ -61,23 +139,39 @@ export default function AnalyticsPage() {
     };
   }, [session, socket]);
 
-  async function load() {
+  const load = useCallback(async () => {
+    setIsDataLoading(true);
+    setError("");
+
     try {
-      setError("");
-      const [o, t] = await Promise.all([
-        adminApi.request(`/analytics/overview?days=${days}`),
-        adminApi.request(`/analytics/top-content?days=${days}&limit=10`),
+      const [overviewData, topData] = await Promise.all([
+        adminApi.getAnalyticsOverview(days),
+        adminApi.getAnalyticsTopContent(days, 10),
       ]);
-      setOverview(o as Overview);
-      setTop(t as TopContent);
+      setOverview(overviewData);
+      setTop(topData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics");
+      if (err instanceof AdminApiError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      setError(
+        err instanceof Error ? err.message : "Failed to load analytics.",
+      );
+    } finally {
+      setIsDataLoading(false);
     }
-  }
+  }, [days, router]);
 
   useEffect(() => {
-    if (session) load();
-  }, [session, days]);
+    if (!session) return;
+
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, load]);
 
   async function handleLogout() {
     setIsSigningOut(true);
@@ -89,119 +183,273 @@ export default function AnalyticsPage() {
     }
   }
 
-  if (loading) {
+  if (isSessionLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-mist">
-        <p className="text-sm text-slate-muted">Loading…</p>
+        <p className="text-sm text-slate-muted" role="status">
+          Checking session…
+        </p>
       </div>
     );
   }
 
   if (!session) return null;
 
-  const maxCount = overview?.viewsByDay?.length ? Math.max(...overview.viewsByDay.map((d) => d.count), 1) : 1;
+  const maxCount =
+    overview?.viewsByDay.length
+      ? Math.max(...overview.viewsByDay.map((day) => day.count), 1)
+      : 1;
+  const hasTraffic = Boolean(overview && overview.totalViews > 0);
 
   return (
     <div className="min-h-screen bg-mist">
-      <AdminHeader session={session} socket={socket} onSignOut={handleLogout} isSigningOut={isSigningOut} />
+      <AdminHeader
+        session={session}
+        socket={socket}
+        onSignOut={handleLogout}
+        isSigningOut={isSigningOut}
+      />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-ink">Administration</p>
-            <h1 className="mt-1 font-editorial text-2xl font-semibold text-midnight">Content Analytics</h1>
-            <p className="mt-1 text-sm text-slate-muted">Views for articles and magazines</p>
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink">
+              Administration
+            </p>
+            <h1 className="mt-1 font-editorial text-2xl font-semibold text-midnight">
+              Content Analytics
+            </h1>
+            <p className="mt-1 text-sm text-slate-muted">
+              Page views and shares for published articles and magazines.
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-muted">Period</label>
-            <select value={days} onChange={(e) => setDays(parseInt(e.target.value, 10))} className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-midnight">
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
-              <option value={365}>Last 365 days</option>
+            <label
+              htmlFor="analytics-period"
+              className="text-sm text-slate-muted"
+            >
+              Period
+            </label>
+            <select
+              id="analytics-period"
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value))}
+              className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-midnight focus-ring"
+            >
+              {DAY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
 
-        {error ? <div className="mb-4 rounded-lg border border-error/20 bg-error-soft px-4 py-3 text-sm text-error">{error}</div> : null}
+        {error ? (
+          <Notice title="Analytics could not be loaded" tone="error">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="mt-3 rounded-lg border border-line bg-white px-3 py-1.5 font-semibold text-midnight hover:bg-mist focus-ring"
+            >
+              Try again
+            </button>
+          </Notice>
+        ) : null}
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">Total Views</p>
-            <p className="mt-2 text-3xl font-semibold text-midnight">{overview?.totalViews ?? 0}</p>
-          </div>
-          <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">Article Views</p>
-            <p className="mt-2 text-3xl font-semibold text-midnight">{overview?.articleViews ?? 0}</p>
-          </div>
-          <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">Magazine Views</p>
-            <p className="mt-2 text-3xl font-semibold text-midnight">{overview?.magazineViews ?? 0}</p>
-          </div>
-        </div>
+        {!error && isDataLoading && !overview ? <AnalyticsSkeleton /> : null}
 
-        <div className="mb-6 rounded-xl border border-line bg-white p-5 shadow-card">
-          <h2 className="text-sm font-semibold text-midnight">Views over time</h2>
-          <div className="mt-4 flex h-48 items-end gap-1">
-            {overview?.viewsByDay && overview.viewsByDay.length > 0 ? (
-              overview.viewsByDay.map((d, idx) => {
-                const h = (d.count / maxCount) * 100;
-                return (
-                  <div key={idx} className="flex flex-1 flex-col items-center gap-2">
-                    <div className="w-full rounded-t bg-midnight/80" style={{ height: `${Math.max(h, 4)}%` }} title={`${d.count} views on ${new Date(d.date).toLocaleDateString()}`} />
-                    <span className="hidden text-[10px] text-slate-muted sm:block">{new Date(d.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="w-full text-center text-sm text-slate-muted">No views in this period</p>
-            )}
-          </div>
-        </div>
+        {!error && overview ? (
+          <>
+            <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <SummaryCard label="Total Views" value={formatNumber(overview.totalViews)}>
+                <ChangeIndicator
+                  change={overview.comparison.viewChange}
+                  percent={overview.comparison.viewChangePercent}
+                />
+              </SummaryCard>
+              <SummaryCard
+                label="Article Views"
+                value={formatNumber(overview.articleViews)}
+              />
+              <SummaryCard
+                label="Magazine Views"
+                value={formatNumber(overview.magazineViews)}
+              />
+              <SummaryCard
+                label="Total Shares"
+                value={formatNumber(overview.totalShares)}
+              >
+                <ChangeIndicator
+                  change={overview.comparison.shareChange}
+                  percent={overview.comparison.shareChangePercent}
+                />
+              </SummaryCard>
+            </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-line bg-white shadow-card">
-            <div className="border-b border-line px-5 py-3"><h2 className="text-sm font-semibold text-midnight">Top Articles</h2></div>
-            <ul className="divide-y divide-line">
-              {top?.topArticles && top.topArticles.length > 0 ? (
-                top.topArticles.map((a, idx) => (
-                  <li key={a.id} className="flex items-center justify-between px-5 py-3">
-                    <div className="min-w-0 flex-1 flex items-center gap-3">
-                      <span className="text-xs text-slate-muted">{idx + 1}</span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-midnight">{a.title || "(Untitled)"}</p>
-                        {a.slug ? <p className="truncate text-xs text-slate-muted">/news/{a.slug}</p> : null}
+            <p className="mb-6 text-xs text-slate-muted">
+              Approximate unique visitors:{" "}
+              <span className="font-semibold text-midnight">
+                {formatNumber(overview.approximateUniqueVisitors)}
+              </span>
+              . This is a privacy-preserving estimate based on hashed
+              IP/user-agent pairs, not a count of confirmed people.
+            </p>
+
+            <div className="mb-6 rounded-xl border border-line bg-white p-5 shadow-card">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-midnight">
+                  Views over time
+                </h2>
+                {isDataLoading ? (
+                  <span className="text-xs text-slate-muted" role="status">
+                    Updating…
+                  </span>
+                ) : null}
+              </div>
+              {overview.viewsByDay.length > 0 ? (
+                <div
+                  className="mt-4 flex h-48 items-end gap-1"
+                  role="img"
+                  aria-label="Bar chart of daily page views"
+                >
+                  {overview.viewsByDay.map((day) => {
+                    const height = (day.count / maxCount) * 100;
+                    return (
+                      <div
+                        key={day.date}
+                        className="flex flex-1 flex-col items-center gap-2"
+                      >
+                        <div
+                          className="w-full rounded-t bg-midnight/80"
+                          style={{ height: `${Math.max(height, 4)}%` }}
+                          title={`${formatNumber(day.count)} views on ${new Date(day.date).toLocaleDateString()}`}
+                        />
+                        <span className="hidden text-[10px] text-slate-muted sm:block">
+                          {new Date(day.date).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </span>
                       </div>
-                    </div>
-                    <span className="ml-4 text-sm font-semibold text-midnight">{a.views}</span>
-                  </li>
-                ))
+                    );
+                  })}
+                </div>
               ) : (
-                <li className="px-5 py-4 text-sm text-slate-muted">No data</li>
+                <p className="mt-4 text-sm text-slate-muted">
+                  No views were recorded in this period.
+                </p>
               )}
-            </ul>
-          </div>
-          <div className="rounded-xl border border-line bg-white shadow-card">
-            <div className="border-b border-line px-5 py-3"><h2 className="text-sm font-semibold text-midnight">Top Magazines</h2></div>
-            <ul className="divide-y divide-line">
-              {top?.topMagazines && top.topMagazines.length > 0 ? (
-                top.topMagazines.map((m, idx) => (
-                  <li key={m.id} className="flex items-center justify-between px-5 py-3">
-                    <div className="min-w-0 flex-1 flex items-center gap-3">
-                      <span className="text-xs text-slate-muted">{idx + 1}</span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-midnight">{m.title || "Magazine"} {m.issueNumber ? `• Issue ${m.issueNumber}` : ""}</p>
-                        {m.slug ? <p className="truncate text-xs text-slate-muted">/magazines/{m.slug}</p> : null}
-                      </div>
-                    </div>
-                    <span className="ml-4 text-sm font-semibold text-midnight">{m.views}</span>
-                  </li>
-                ))
-              ) : (
-                <li className="px-5 py-4 text-sm text-slate-muted">No data</li>
-              )}
-            </ul>
-          </div>
-        </div>
+            </div>
+
+            {!hasTraffic ? (
+              <Notice title="No historical traffic yet" tone="info">
+                View tracking starts when content is opened after the analytics
+                tables were introduced. Earlier page views cannot be
+                reconstructed.
+              </Notice>
+            ) : null}
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="rounded-xl border border-line bg-white shadow-card">
+                <div className="border-b border-line px-5 py-3">
+                  <h2 className="text-sm font-semibold text-midnight">
+                    Top Articles
+                  </h2>
+                </div>
+                {top && top.topArticles.length > 0 ? (
+                  <ul className="divide-y divide-line">
+                    {top.topArticles.map((article, index) => (
+                      <li key={article.id}>
+                        <Link
+                          href={`/admin/analytics/article/${article.id}?days=${days}`}
+                          className="flex items-center justify-between px-5 py-3 hover:bg-mist focus-ring"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <span className="text-xs text-slate-muted">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-midnight">
+                                {article.title || "(Untitled)"}
+                              </p>
+                              {article.slug ? (
+                                <p className="truncate text-xs text-slate-muted">
+                                  /news/{article.slug}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          <span className="ml-4 text-sm font-semibold text-midnight">
+                            {formatNumber(article.views)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-5 py-6 text-sm text-slate-muted">
+                    No published article views in this period.
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-line bg-white shadow-card">
+                <div className="border-b border-line px-5 py-3">
+                  <h2 className="text-sm font-semibold text-midnight">
+                    Top Magazines
+                  </h2>
+                </div>
+                {top && top.topMagazines.length > 0 ? (
+                  <ul className="divide-y divide-line">
+                    {top.topMagazines.map((magazine, index) => (
+                      <li key={magazine.id}>
+                        <Link
+                          href={`/admin/analytics/magazine/${magazine.id}?days=${days}`}
+                          className="flex items-center justify-between px-5 py-3 hover:bg-mist focus-ring"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <span className="text-xs text-slate-muted">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-midnight">
+                                {magazine.title || "Magazine"}
+                                {magazine.issueNumber
+                                  ? ` • Issue ${magazine.issueNumber}`
+                                  : ""}
+                              </p>
+                              {magazine.slug ? (
+                                <p className="truncate text-xs text-slate-muted">
+                                  /magazines/{magazine.slug}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          <span className="ml-4 text-sm font-semibold text-midnight">
+                            {formatNumber(magazine.views)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-5 py-6 text-sm text-slate-muted">
+                    No published magazine views in this period.
+                  </p>
+                )}
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {!error && !isDataLoading && !overview ? (
+          <EmptyState
+            eyebrow="Analytics"
+            title="No analytics data available"
+            description="Analytics will appear after published content has been viewed."
+          />
+        ) : null}
       </main>
     </div>
   );

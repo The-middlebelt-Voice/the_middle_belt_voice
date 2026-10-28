@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { recordAuditEvent } from "../auth/audit-service.js";
 import { parseInput } from "../auth/validation.js";
 import { env } from "../config/env.js";
 import { logger } from "../config/logger.js";
@@ -38,6 +39,28 @@ export interface PublicSubscriptionRouterOptions {
 // suppressed. Identical wording is used for both new and duplicate requests.
 const SUBSCRIBE_ACCEPTED =
   "If this address is eligible, a verification link will be sent shortly.";
+
+function recordEmailFailure(
+  subscriptionId: string,
+  stage: string,
+  error: unknown,
+): void {
+  void recordAuditEvent({
+    actorId: null,
+    action: "subscription.email_failed",
+    entityType: "email_subscription",
+    entityId: subscriptionId,
+    metadata: {
+      stage,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    },
+  }).catch((auditError) => {
+    logger.error(
+      { err: auditError, subscriptionId, stage },
+      "Failed to record subscription email failure",
+    );
+  });
+}
 
 export function createPublicSubscriptionRouter(
   options: PublicSubscriptionRouterOptions = {},
@@ -108,6 +131,7 @@ export function createPublicSubscriptionRouter(
             { err: error, to: input.email },
             "Failed to dispatch subscription verification email",
           );
+          recordEmailFailure(result.subscription.id, "verification", error);
         }
       })();
 
@@ -139,6 +163,7 @@ export function createPublicSubscriptionRouter(
           { err: error },
           "Failed to dispatch manage-preferences email after verification",
         );
+        recordEmailFailure(result.subscription.id, "manage_preferences", error);
       },
     );
 

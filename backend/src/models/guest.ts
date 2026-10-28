@@ -13,6 +13,7 @@ export class Guest extends Model<
 > {
   declare id: CreationOptional<string>;
   declare tokenHash: string;
+  declare visitorHash: CreationOptional<string | null>;
   declare expiresAt: Date;
   declare lastSeenAt: CreationOptional<Date | null>;
   declare readonly createdAt: CreationOptional<Date>;
@@ -29,6 +30,11 @@ Guest.init(
     tokenHash: {
       type: DataTypes.CHAR(64),
       allowNull: false,
+      unique: true,
+    },
+    visitorHash: {
+      type: DataTypes.CHAR(64),
+      allowNull: true,
       unique: true,
     },
     expiresAt: {

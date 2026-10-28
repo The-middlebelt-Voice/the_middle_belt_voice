@@ -1,10 +1,50 @@
 import { Router } from "express";
+import { Op, col, fn } from "sequelize";
+import { z } from "zod";
+import { parseInput } from "../auth/validation.js";
+import { ApiError } from "../errors/api-error.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { ArticleAlertSent } from "../models/article-alert-sent.js";
+import { AuditLog } from "../models/audit-log.js";
+import { AdminUser } from "../models/admin-user.js";
+import { Category } from "../models/category.js";
 import { EmailSubscription as Subscription } from "../models/email-subscription.js";
 import { SubscriptionCategory } from "../models/subscription-category.js";
-import { Category } from "../models/category.js";
-import { ArticleAlertSent } from "../models/article-alert-sent.js";
-import { Op } from "sequelize";
+
+const listQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+  status: z.enum(["pending", "active", "unsubscribed"]).optional(),
+  q: z.string().trim().max(320).optional(),
+  category: z.string().uuid().optional(),
+});
+
+const subscriptionParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+function serializeSubscription(
+  subscription: Subscription,
+  lastSentAt: Date | null,
+) {
+  return {
+    id: subscription.id,
+    email: subscription.email,
+    status: subscription.status,
+    source: subscription.source,
+    consentAt: subscription.consentAt,
+    verifiedAt: subscription.verifiedAt,
+    unsubscribedAt: subscription.unsubscribedAt,
+    createdAt: subscription.createdAt,
+    updatedAt: subscription.updatedAt,
+    lastSentAt,
+    categories: (subscription.categories ?? []).map((category) => ({
+      id: category.id,
+      name: category.name,
+      slug: category.slug,
+    })),
+  };
+}
 
 export function createAdminSubscriptionsRouter(): Router {
   const router = Router();
@@ -16,65 +56,169 @@ export function createAdminSubscriptionsRouter(): Router {
   });
 
   router.get(
+    "/summary",
+    requirePermission("subscriptions:read"),
+    async (_request, response, next) => {
+      try {
+        const last30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+        const [total, pending, active, unsubscribed, newLast30Days, unsubscribedLast30Days] =
+          await Promise.all([
+            Subscription.count(),
+            Subscription.count({ where: { status: "pending" } }),
+            Subscription.count({ where: { status: "active" } }),
+            Subscription.count({ where: { status: "unsubscribed" } }),
+            Subscription.count({ where: { createdAt: { [Op.gte]: last30Days } } }),
+            Subscription.count({
+              where: { unsubscribedAt: { [Op.gte]: last30Days } },
+            }),
+          ]);
+
+        response.status(200).json({
+          data: {
+            total,
+            pending,
+            active,
+            unsubscribed,
+            newLast30Days,
+            unsubscribedLast30Days,
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.get(
     "/",
     requirePermission("subscriptions:read"),
     async (request, response, next) => {
       try {
-        const limit = Math.min(Number(request.query.limit) || 50, 200);
-        const offset = Math.max(Number(request.query.offset) || 0, 0);
-        const status =
-          typeof request.query.status === "string" &&
-          ["pending", "active", "unsubscribed", "suppressed"].includes(
-            request.query.status,
-          )
-            ? request.query.status
-            : undefined;
-        const search =
-          typeof request.query.q === "string" ? request.query.q.trim() : "";
-
+        const query = parseInput(listQuerySchema, request.query);
         const where: Record<string, unknown> = {};
-        if (status) {
-          where.status = status;
+
+        if (query.status) {
+          where.status = query.status;
         }
-        if (search) {
-          where.email = { [Op.iLike]: `%${search}%` };
+
+        if (query.q) {
+          where.email = { [Op.iLike]: `%${query.q}%` };
+        }
+
+        if (query.category) {
+          const rows = await SubscriptionCategory.findAll({
+            where: { categoryId: query.category },
+            attributes: ["subscriptionId"],
+          });
+          where.id = { [Op.in]: rows.map((row) => row.subscriptionId) };
         }
 
         const { rows, count } = await Subscription.findAndCountAll({
           where,
-          limit,
-          offset,
+          limit: query.limit,
+          offset: query.offset,
           order: [["createdAt", "DESC"]],
+          distinct: true,
+          include: [
+            {
+              model: Category,
+              as: "categories",
+              attributes: ["id", "name", "slug"],
+              through: { attributes: [] },
+              required: false,
+            },
+          ],
         });
 
-        const items = await Promise.all(
-          rows.map(async (sub) => {
-            const links = await SubscriptionCategory.findAll({
-              where: { subscriptionId: sub.id },
-              attributes: ["categoryId"],
-            });
-            const categoryIds = links.map((l) => l.categoryId);
-            const categories = await Category.findAll({
-              where: { id: categoryIds },
-              attributes: ["id", "name", "slug"],
-            });
-            return {
-              id: sub.id,
-              email: sub.email,
-              status: sub.status,
-              lastSentAt: await ArticleAlertSent.max("createdAt", {
-                where: { subscriptionId: sub.id },
-              }),
-              createdAt: sub.createdAt,
-              updatedAt: sub.updatedAt,
-              categories,
-            };
-          }),
+        const ids = rows.map((row) => row.id);
+        const lastSentRows = ids.length
+          ? await ArticleAlertSent.findAll({
+              where: { subscriptionId: { [Op.in]: ids } },
+              attributes: [
+                "subscriptionId",
+                [fn("max", col("created_at")), "lastSentAt"],
+              ],
+              group: ["subscriptionId"],
+              raw: true,
+            })
+          : [];
+        const lastSentBySubscription = new Map(
+          (
+            lastSentRows as unknown as Array<{
+              subscriptionId: string;
+              lastSentAt: string | null;
+            }>
+          ).map((row) => [
+            row.subscriptionId,
+            row.lastSentAt ? new Date(row.lastSentAt) : null,
+          ]),
         );
 
         response.status(200).json({
-          data: items,
-          meta: { total: count, limit, offset },
+          data: rows.map((subscription) =>
+            serializeSubscription(
+              subscription,
+              lastSentBySubscription.get(subscription.id) ?? null,
+            ),
+          ),
+          meta: {
+            total: count,
+            limit: query.limit,
+            offset: query.offset,
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.get(
+    "/:id/history",
+    requirePermission("subscriptions:read"),
+    async (request, response, next) => {
+      try {
+        const { id } = parseInput(subscriptionParamsSchema, request.params);
+        const subscription = await Subscription.findByPk(id, {
+          attributes: ["id"],
+        });
+
+        if (!subscription) {
+          throw new ApiError(
+            404,
+            "SUBSCRIPTION_NOT_FOUND",
+            "Subscription not found.",
+          );
+        }
+
+        const logs = await AuditLog.findAll({
+          where: { entityType: "email_subscription", entityId: id },
+          include: [
+            {
+              model: AdminUser,
+              as: "actor",
+              required: false,
+              attributes: ["id", "displayName"],
+            },
+          ],
+          order: [
+            ["createdAt", "DESC"],
+            ["id", "DESC"],
+          ],
+          limit: 100,
+        });
+
+        response.status(200).json({
+          data: logs.map((log) => ({
+            id: log.id,
+            action: log.action,
+            metadata: log.metadata,
+            createdAt: log.createdAt,
+            actor: log.actor
+              ? { id: log.actor.id, displayName: log.actor.displayName }
+              : null,
+          })),
         });
       } catch (error) {
         next(error);

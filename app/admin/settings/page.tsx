@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminApiError, adminApi, readCsrfToken } from "@/lib/admin-api";
+import { PUBLIC_API_BASE } from "@/lib/api-url";
 
 export default function AdminSettingsPage() {
   const router = useRouter();
@@ -51,8 +52,7 @@ export default function AdminSettingsPage() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("visibility", "public");
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
-      const res = await fetch(`${apiBase}/api/admin/media`, {
+      const res = await fetch(`${PUBLIC_API_BASE}/admin/media`, {
         method: "POST",
         credentials: "include",
         headers: {

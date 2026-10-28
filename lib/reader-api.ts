@@ -1,6 +1,7 @@
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api"
-).replace(/\/+$/, "");
+import { PUBLIC_API_BASE } from "@/lib/api-url";
+import { withVisitorHeader } from "@/lib/visitor-id";
+
+const API_BASE = PUBLIC_API_BASE;
 
 export interface PublicComment {
   id: string;
@@ -59,7 +60,7 @@ async function request<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const headers = new Headers(options.headers);
+  const headers = withVisitorHeader(new Headers(options.headers));
   headers.set("Accept", "application/json");
 
   if (options.body) {

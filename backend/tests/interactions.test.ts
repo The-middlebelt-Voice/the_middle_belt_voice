@@ -296,6 +296,46 @@ describeInteractions("article likes and reader comments", () => {
     expect(draftLike.headers["set-cookie"]).toBeUndefined();
   });
 
+  it("shares one like identity across tabs before a cookie exists", async () => {
+    const article = await createArticle();
+    const visitorId = randomUUID();
+    const firstTab = request(app);
+    const secondTab = request(app);
+
+    const [firstClick, secondClick] = await Promise.all([
+      firstTab
+        .post(`/api/articles/${article.slug}/likes`)
+        .set("X-MBV-Visitor", visitorId),
+      secondTab
+        .post(`/api/articles/${article.slug}/likes`)
+        .set("X-MBV-Visitor", visitorId),
+    ]);
+
+    expect(firstClick.status).toBe(200);
+    expect(secondClick.status).toBe(200);
+    expect(firstClick.body.data).toEqual({ count: 1, liked: true });
+    expect(secondClick.body.data).toEqual({ count: 1, liked: true });
+    expect(await GuestModel.count()).toBe(1);
+    expect(await GuestLikeModel.count()).toBe(1);
+
+    const refreshedTab = await request(app)
+      .post(`/api/articles/${article.slug}/likes`)
+      .set("X-MBV-Visitor", visitorId);
+    expect(refreshedTab.body.data).toEqual({ count: 1, liked: true });
+    expect(await GuestLikeModel.count()).toBe(1);
+
+    const state = await request(app)
+      .get(`/api/articles/${article.slug}/interactions`)
+      .set("X-MBV-Visitor", visitorId);
+    expect(state.body.data.likes).toEqual({ count: 1, liked: true });
+
+    const differentVisitor = await request(app)
+      .post(`/api/articles/${article.slug}/likes`)
+      .set("X-MBV-Visitor", randomUUID());
+    expect(differentVisitor.body.data).toEqual({ count: 2, liked: true });
+    expect(await GuestModel.count()).toBe(2);
+  });
+
   it("removes expired guest identities during retention cleanup", async () => {
     const now = new Date();
     const expiredTokenHash = randomUUID().replace(/-/g, "").repeat(2).slice(0, 64);

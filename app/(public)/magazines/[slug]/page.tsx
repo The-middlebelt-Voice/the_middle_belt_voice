@@ -8,6 +8,7 @@ import {
 import { siteConfig, siteUrl } from "@/lib/site";
 import { MagazineReader } from "./_reader";
 import { ViewTracker } from "./_view-tracker";
+import { ShareButton } from "../../news/[slug]/_share-button";
 
 // export const dynamic = "force-dynamic";
 // export const revalidate = 0;
@@ -119,6 +120,14 @@ export default async function MagazineDetailPage({
                   Published {publishedDate}
                 </time>
               ) : null}
+              <div className="mt-5">
+                <ShareButton
+                  title={magazine.title}
+                  url={siteUrl ? `${siteUrl}/magazines/${slug}` : undefined}
+                  contentType="magazine"
+                  magazineId={magazine.id}
+                />
+              </div>
             </div>
           </div>
         </div>

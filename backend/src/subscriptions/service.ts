@@ -1,5 +1,6 @@
 import "../models/index.js";
 import { Op } from "sequelize";
+import { recordAuditEvent } from "../auth/audit-service.js";
 import { createOpaqueToken, hashToken } from "../auth/tokens.js";
 import { normalizeEmail } from "../auth/validation.js";
 import { ApiError } from "../errors/api-error.js";
@@ -48,6 +49,24 @@ export function serializeSubscription(
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
+
+async function recordSubscriptionEvent(
+  action: string,
+  subscription: EmailSubscription,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    await recordAuditEvent({
+      actorId: null,
+      action,
+      entityType: "email_subscription",
+      entityId: subscription.id,
+      metadata,
+    });
+  } catch {
+    // Subscription flows must not fail because audit persistence failed.
+  }
+}
 
 function tokenNotFound(purpose: SubscriptionTokenPurpose): ApiError {
   const label =
@@ -215,6 +234,7 @@ export async function subscribe(input: SubscribeInput): Promise<SubscribeResult>
       existing.id,
       "manage_preferences",
     );
+    await recordSubscriptionEvent("subscription.manage_link_issued", existing);
     return { subscription: existing, verificationToken: token, isNewSubscription: false };
   }
 
@@ -232,6 +252,11 @@ export async function subscribe(input: SubscribeInput): Promise<SubscribeResult>
     );
 
     const token = await createSubscriptionToken(existing.id, "verify_email");
+    await recordSubscriptionEvent(
+      "subscription.verification_resent",
+      existing,
+      { categoryIds: validCategoryIds },
+    );
     return { subscription: existing, verificationToken: token, isNewSubscription: false };
   }
 
@@ -261,6 +286,10 @@ export async function subscribe(input: SubscribeInput): Promise<SubscribeResult>
   });
 
   const token = await createSubscriptionToken(result.id, "verify_email");
+  await recordSubscriptionEvent("subscription.requested", result, {
+    source: result.source,
+    categoryIds: validCategoryIds,
+  });
   return { subscription: result, verificationToken: token, isNewSubscription: true };
 }
 
@@ -301,6 +330,9 @@ export async function verifySubscription(rawToken: string): Promise<VerifyResult
 
   const categoryIds = categoryRows.map((r) => r.categoryId);
   const manageToken = await createSubscriptionToken(subscription.id, "manage_preferences");
+  await recordSubscriptionEvent("subscription.verified", subscription, {
+    categoryIds,
+  });
 
   return { subscription, categoryIds, manageToken };
 }
@@ -427,6 +459,10 @@ export async function updatePreferences(
     );
   });
 
+  await recordSubscriptionEvent("subscription.preferences_updated", subscription, {
+    categoryIds: validCategoryIds,
+  });
+
   return { subscription, categoryIds: validCategoryIds };
 }
 
@@ -495,6 +531,8 @@ export async function confirmUnsubscribe(rawToken: string): Promise<UnsubscribeR
       transaction: tx,
     });
   });
+
+  await recordSubscriptionEvent("subscription.unsubscribed", subscription);
 
   return { email: maskEmail(subscription.email) };
 }

@@ -6,6 +6,7 @@ import {
   Model,
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
+import type { Category } from "./category.js";
 
 export type SubscriptionStatus = "pending" | "active" | "unsubscribed";
 
@@ -22,6 +23,7 @@ export class EmailSubscription extends Model<
   declare source: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
+  declare categories?: Category[];
 }
 
 EmailSubscription.init(

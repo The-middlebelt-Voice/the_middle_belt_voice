@@ -152,16 +152,19 @@ Administrative foundations include:
 - An idempotent maintenance CLI for removing expired/revoked sessions,
   expired/used reset tokens, and expired guest identities.
 - Protected administrative pages at `/admin`.
+- An analytics-backed admin dashboard at `/admin` with publication counts,
+  period traffic, engagement, and subscription summaries, plus responsive
+  loading, empty, and error states.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
 - Structured request logging, security headers, CORS allowlisting, request body
   limits, and graceful API shutdown.
 
-Subscriptions, notifications, and full administration dashboards belong to later
-phases. Email delivery for password recovery is pending the email-subscription
-phase; use the trusted reset-link CLI in the meantime. Editorial policy,
-corrections, privacy, and terms pages remain unpublished until their content is
-approved.
+Advanced analytics views and the remaining dashboard phases are tracked in
+`adnvancePhases.md`. Email delivery for password recovery is pending the
+email-subscription phase; use the trusted reset-link CLI in the meantime.
+Editorial policy, corrections, privacy, and terms pages remain unpublished
+until their content is approved.
 
 ## Technology stack
 
@@ -669,6 +672,21 @@ are not yet part of the default validation suite.
 - Anonymous reader interaction endpoints live under `/api/articles/:slug`:
   `GET /interactions?page=&limit=`, `POST /likes`, `DELETE /likes`, and
   `POST /comments`. They return `Cache-Control: no-store` and `Vary: Cookie`.
+- Admin analytics endpoints live under `/api/admin/analytics` and require the
+  `content:manage` permission plus `Cache-Control: no-store`:
+  `GET /overview`, `GET /timeseries`, `GET /top-content`,
+  `GET /categories`, and `GET /content/:contentType/:id`.
+  - Period filters accept either `days=1..365` or an end-exclusive
+    `start`/`end` range of at most 731 days. `granularity=day|week|month` is
+    optional; time-series buckets are UTC.
+  - Rankings accept `metric=views|likes|comments|shares|engagement|engagement_rate`,
+    `contentType=all|article|magazine`, `page`, and `limit`. Magazines have no
+    likes or comments and are ranked by shares for engagement metrics.
+  - Categories accept `sort=views|engagement|published_articles|new_articles|name`,
+    `page`, and `limit`.
+  - Only currently eligible published content is included in rankings and
+    category engagement. Views, likes, comments, and shares are aggregated in
+    PostgreSQL rather than loaded into application memory.
 - Comment moderation endpoints live under `/api/admin/comments`:
   `GET /?status=&limit=&offset=`, `PATCH /:id`, and `DELETE /:id`. They require
   the `comments:moderate` permission; mutations require CSRF protection.

@@ -34,6 +34,250 @@ export interface AdminDashboardOverview {
   notifications: { unread: number };
 }
 
+export type AdminAnalyticsGranularity = "day" | "week" | "month";
+
+export interface AdminAnalyticsPeriod {
+  start: string;
+  end: string;
+  days: number;
+  granularity: AdminAnalyticsGranularity;
+}
+
+export interface AdminAnalyticsPeriodQuery {
+  days?: number;
+  start?: string;
+  end?: string;
+  granularity?: AdminAnalyticsGranularity;
+}
+
+export interface AdminAnalyticsOverview {
+  periodDays: number;
+  period: AdminAnalyticsPeriod;
+  totalViews: number;
+  allTimeViews: number;
+  allTimeShares: number;
+  articleViews: number;
+  magazineViews: number;
+  totalShares: number;
+  articleShares: number;
+  magazineShares: number;
+  approximateUniqueVisitors: number;
+  content: {
+    totalArticles: number;
+    publishedArticles: number;
+    draftArticles: number;
+    reviewArticles: number;
+    scheduledArticles: number;
+    archivedArticles: number;
+    totalMagazines: number;
+    publishedMagazines: number;
+    draftMagazines: number;
+    archivedMagazines: number;
+    totalContent: number;
+    publishedContent: number;
+  };
+  engagement: {
+    likes: number;
+    approvedComments: number;
+    shares: number;
+    engagementActions: number;
+    engagementRate: number | null;
+    previous: {
+      likes: number;
+      approvedComments: number;
+      shares: number;
+      engagementActions: number;
+      engagementRate: number | null;
+    };
+  };
+  comments: {
+    total: number;
+    pending: number;
+    submittedInPeriod: number;
+    approvedInPeriod: number;
+  };
+  subscriptions: {
+    total: number;
+    active: number;
+    pending: number;
+    unsubscribed: number;
+    newInPeriod: number;
+    unsubscribedInPeriod: number;
+    netInPeriod: number;
+  };
+  comparison: {
+    previousTotalViews: number;
+    previousTotalShares: number;
+    previousApproximateUniqueVisitors: number;
+    previousLikes: number;
+    previousApprovedComments: number;
+    previousEngagementActions: number;
+    previousEngagementRate: number | null;
+    previousNewSubscribers: number;
+    viewChange: number;
+    viewChangePercent: number | null;
+    shareChange: number;
+    shareChangePercent: number | null;
+    likeChange: number;
+    likeChangePercent: number | null;
+    commentChange: number;
+    commentChangePercent: number | null;
+    engagementChange: number;
+    engagementChangePercent: number | null;
+    subscriberChange: number;
+    subscriberChangePercent: number | null;
+  };
+  viewsByDay: Array<{ date: string; count: number }>;
+}
+
+export type AdminAnalyticsRankingMetric =
+  | "views"
+  | "likes"
+  | "comments"
+  | "shares"
+  | "engagement"
+  | "engagement_rate";
+
+export type AdminAnalyticsContentFilter = "all" | "article" | "magazine";
+
+export interface AdminAnalyticsRankingEntry {
+  id: string;
+  title: string;
+  slug: string;
+  issueNumber: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  engagementActions: number;
+  engagementRate: number | null;
+  score: number;
+}
+
+export interface AdminAnalyticsTopContent {
+  topArticles: AdminAnalyticsRankingEntry[];
+  topMagazines: AdminAnalyticsRankingEntry[];
+  meta: {
+    period: AdminAnalyticsPeriod;
+    page: number;
+    limit: number;
+    metric: AdminAnalyticsRankingMetric;
+    contentType: AdminAnalyticsContentFilter;
+    hasMore: boolean;
+  };
+}
+
+export interface AdminAnalyticsTimeSeries {
+  period: AdminAnalyticsPeriod;
+  views: Array<{ date: string; count: number }>;
+  engagement: Array<{
+    date: string;
+    likes: number;
+    comments: number;
+    shares: number;
+    total: number;
+  }>;
+  publications: Array<{
+    date: string;
+    articles: number;
+    magazines: number;
+    total: number;
+  }>;
+  subscriptions: Array<{
+    date: string;
+    newSubscriptions: number;
+    unsubscribed: number;
+    net: number;
+  }>;
+}
+
+export type AdminAnalyticsCategorySort =
+  | "views"
+  | "engagement"
+  | "published_articles"
+  | "new_articles"
+  | "name";
+
+export interface AdminAnalyticsCategory {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  publishedArticles: number;
+  newArticles: number;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  engagementActions: number;
+  engagementRate: number | null;
+}
+
+export interface AdminAnalyticsCategories {
+  period: AdminAnalyticsPeriod;
+  categories: AdminAnalyticsCategory[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    hasMore: boolean;
+    sort: AdminAnalyticsCategorySort;
+  };
+}
+
+export type AdminAnalyticsContentType = "article" | "magazine";
+
+export interface AdminAnalyticsContentDetail {
+  contentType: AdminAnalyticsContentType;
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  publishedAt: string | null;
+  editionNumber: string | null;
+  periodDays: number;
+  totalViews: number;
+  totalShares: number;
+  previousViews: number;
+  viewChange: number;
+  viewChangePercent: number | null;
+  viewsByDay: Array<{ date: string; views: number; shares: number }>;
+  sharesByPlatform: Array<{ platform: string; count: number }>;
+}
+
+export type AdminSubscriptionStatus = "pending" | "active" | "unsubscribed";
+
+export interface AdminSubscription {
+  id: string;
+  email: string;
+  status: AdminSubscriptionStatus;
+  source: string | null;
+  consentAt: string;
+  verifiedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lastSentAt: string | null;
+  categories: Array<{ id: string; name: string; slug: string }>;
+}
+
+export interface AdminSubscriptionSummary {
+  total: number;
+  pending: number;
+  active: number;
+  unsubscribed: number;
+  newLast30Days: number;
+  unsubscribedLast30Days: number;
+}
+
+export interface AdminSubscriptionEvent {
+  id: string;
+  action: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  actor: { id: string; displayName: string } | null;
+}
+
 export function getDashboardOverview(): Promise<AdminDashboardOverview> {
   return request<AdminDashboardOverview>("/admin/dashboard/overview");
 }
@@ -403,6 +647,7 @@ async function request<T>(
   path: string,
   options: RequestInit = {},
   csrfToken?: string | null,
+  unwrapEnvelope = true,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
@@ -443,7 +688,19 @@ async function request<T>(
     );
   }
 
-  return (body as ApiEnvelope<T>).data;
+  return unwrapEnvelope ? (body as ApiEnvelope<T>).data : (body as T);
+}
+
+function analyticsQuery(params: object): string {
+  const search = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) {
+      search.set(key, String(value));
+    }
+  }
+
+  return search.toString();
 }
 
 async function requestList<T>(
@@ -944,6 +1201,108 @@ export const adminApi = {
       "/admin/notifications/read-all",
       { method: "POST" },
       csrfToken,
+    );
+  },
+
+  // ── Analytics ───────────────────────────────────────────────────────────────
+
+  getAnalyticsOverview(days: number): Promise<AdminAnalyticsOverview> {
+    return request<AdminAnalyticsOverview>(
+      `/admin/analytics/overview?days=${days}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  getAnalyticsTopContent(
+    days: number,
+    limit = 10,
+    options: {
+      page?: number;
+      metric?: AdminAnalyticsRankingMetric;
+      contentType?: AdminAnalyticsContentFilter;
+    } = {},
+  ): Promise<AdminAnalyticsTopContent> {
+    return request<AdminAnalyticsTopContent>(
+      `/admin/analytics/top-content?${analyticsQuery({
+        days,
+        limit,
+        ...options,
+      })}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  getAnalyticsTimeSeries(
+    params: AdminAnalyticsPeriodQuery,
+  ): Promise<AdminAnalyticsTimeSeries> {
+    return request<AdminAnalyticsTimeSeries>(
+      `/admin/analytics/timeseries?${analyticsQuery(params)}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  getAnalyticsCategories(
+    params: AdminAnalyticsPeriodQuery & {
+      page?: number;
+      limit?: number;
+      sort?: AdminAnalyticsCategorySort;
+    },
+  ): Promise<AdminAnalyticsCategories> {
+    return request<AdminAnalyticsCategories>(
+      `/admin/analytics/categories?${analyticsQuery(params)}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  getContentAnalytics(
+    contentType: AdminAnalyticsContentType,
+    id: string,
+    days: number,
+  ): Promise<AdminAnalyticsContentDetail> {
+    return request<AdminAnalyticsContentDetail>(
+      `/admin/analytics/content/${contentType}/${id}?days=${days}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  // ── Subscriptions ───────────────────────────────────────────────────────────
+
+  listSubscriptions(params?: {
+    status?: AdminSubscriptionStatus;
+    q?: string;
+    category?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: AdminSubscription[]; meta: AdminArticleListMeta }> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.q) query.set("q", params.q);
+    if (params?.category) query.set("category", params.category);
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return requestList<AdminSubscription>(
+      `/admin/subscriptions${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getSubscriptionSummary(): Promise<AdminSubscriptionSummary> {
+    return request<AdminSubscriptionSummary>("/admin/subscriptions/summary");
+  },
+
+  getSubscriptionHistory(id: string): Promise<AdminSubscriptionEvent[]> {
+    return request<AdminSubscriptionEvent[]>(
+      `/admin/subscriptions/${id}/history`,
     );
   },
 

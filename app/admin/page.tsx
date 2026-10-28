@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AdminApiError,
   adminApi,
-  getDashboardOverview,
+  type AdminAnalyticsOverview,
   type AdminSessionData,
 } from "@/lib/admin-api";
 import { createMessagingSocket } from "@/lib/messaging-socket";
 import { AdminHeader } from "@/app/admin/_components/admin-header";
+import {
+  DashboardMetricCard,
+  formatMetricNumber,
+} from "@/app/admin/_components/dashboard-metric-card";
+import { Notice } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface DashboardLink {
   href: string;
@@ -19,6 +25,13 @@ interface DashboardLink {
   permission?: string;
   primary?: boolean;
 }
+
+const DAY_OPTIONS = [
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+  { value: 90, label: "Last 90 days" },
+  { value: 365, label: "Last 365 days" },
+];
 
 const dashboardLinks: DashboardLink[] = [
   {
@@ -58,13 +71,13 @@ const dashboardLinks: DashboardLink[] = [
     href: "/admin/subscriptions",
     label: "Subscriptions",
     description: "View subscriber lists and delivery status.",
-    permission: "subscriptions:view",
+    permission: "subscriptions:read",
   },
   {
     href: "/admin/analytics",
     label: "Analytics",
     description: "Track content views and readership trends.",
-    permission: "content:read",
+    permission: "content:manage",
   },
   {
     href: "/admin/media",
@@ -79,13 +92,68 @@ const dashboardLinks: DashboardLink[] = [
   },
 ];
 
+const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function DashboardSkeleton() {
+  return (
+    <div aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading dashboard analytics…</span>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-xl border border-line bg-white p-5 shadow-card"
+          >
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-4 h-9 w-20" />
+            <Skeleton className="mt-3 h-3 w-32" />
+            <Skeleton className="mt-4 h-8 w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-xl border border-line bg-white p-5 shadow-card"
+          >
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-4 h-7 w-16" />
+            <Skeleton className="mt-3 h-3 w-28" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminHomePage() {
   const router = useRouter();
   const [session, setSession] = useState<AdminSessionData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const [overview, setOverview] = useState<AdminAnalyticsOverview | null>(null);
+  const [days, setDays] = useState(30);
+  const [isDataLoading, setIsDataLoading] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const requestIdRef = useRef(0);
   const [socket] = useState(() => createMessagingSocket());
+
+  const canViewAnalytics = Boolean(
+    session?.permissions.includes("content:manage"),
+  );
+  const currentOverview =
+    overview?.periodDays === days ? overview : null;
+  const periodLabel =
+    DAY_OPTIONS.find((option) => option.value === days)?.label ??
+    `Last ${days} days`;
 
   useEffect(() => {
     let isActive = true;
@@ -116,14 +184,6 @@ export default function AdminHomePage() {
         if (isActive) setIsLoading(false);
       });
 
-    getDashboardOverview()
-      .then(() => {
-        // Best-effort only.
-      })
-      .catch(() => {
-        // Best-effort only.
-      });
-
     return () => {
       isActive = false;
     };
@@ -136,6 +196,53 @@ export default function AdminHomePage() {
       socket.disconnect();
     };
   }, [session, socket]);
+
+  const loadAnalytics = useCallback(async () => {
+    if (!canViewAnalytics) return;
+
+    const requestId = ++requestIdRef.current;
+    setIsDataLoading(true);
+    setError("");
+
+    try {
+      const data = await adminApi.getAnalyticsOverview(days);
+
+      if (requestId !== requestIdRef.current) return;
+
+      setOverview(data);
+      setLastUpdated(new Date());
+    } catch (requestError) {
+      if (requestId !== requestIdRef.current) return;
+
+      if (
+        requestError instanceof AdminApiError &&
+        requestError.status === 401
+      ) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Dashboard analytics could not be loaded.",
+      );
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setIsDataLoading(false);
+      }
+    }
+  }, [canViewAnalytics, days, router]);
+
+  useEffect(() => {
+    if (!session || !canViewAnalytics) return;
+
+    const timer = window.setTimeout(() => {
+      void loadAnalytics();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, canViewAnalytics, loadAnalytics]);
 
   async function handleLogout() {
     setIsSigningOut(true);
@@ -208,6 +315,15 @@ export default function AdminHomePage() {
   const visibleLinks = dashboardLinks.filter(
     (link) => !link.permission || session.permissions.includes(link.permission),
   );
+  const engagementRate = currentOverview?.engagement.engagementRate ?? null;
+  const previousEngagementRate =
+    currentOverview?.engagement.previous.engagementRate ?? null;
+  const hasNoActivity = Boolean(
+    currentOverview &&
+      currentOverview.totalViews === 0 &&
+      currentOverview.engagement.engagementActions === 0 &&
+      currentOverview.subscriptions.newInPeriod === 0,
+  );
 
   return (
     <div className="min-h-screen bg-mist">
@@ -218,76 +334,398 @@ export default function AdminHomePage() {
         isSigningOut={isSigningOut}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        {/* Page heading */}
-        <div className="animate-fade-up mb-8">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink">
-            Administration
-          </p>
-          <h1 className="mt-2 font-editorial text-3xl font-semibold text-midnight">
-            Welcome back, {session.user.displayName}
-          </h1>
-          <p className="mt-1 text-sm text-slate-muted">
-            Signed in as{" "}
-            <span className="font-medium text-charcoal">
-              {session.user.role.name}
-            </span>
-          </p>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink">
+              Editorial operations
+            </p>
+            <h1 className="mt-1 font-editorial text-3xl font-semibold text-midnight sm:text-4xl">
+              Dashboard
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-muted">
+              Welcome back, {session.user.displayName}. Here is the current
+              state of the publication and its recent readership activity.
+            </p>
+            <p className="mt-1 text-xs text-slate-muted">
+              Signed in as{" "}
+              <span className="font-medium text-charcoal">
+                {session.user.role.name}
+              </span>
+            </p>
+          </div>
+
+          {canViewAnalytics ? (
+            <div className="flex flex-col gap-2 sm:items-end">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="dashboard-period"
+                  className="text-xs font-semibold uppercase tracking-wide text-slate-muted"
+                >
+                  Date range
+                </label>
+                <select
+                  id="dashboard-period"
+                  value={days}
+                  onChange={(event) => setDays(Number(event.target.value))}
+                  className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-midnight focus-ring"
+                  aria-describedby="dashboard-period-status"
+                >
+                  {DAY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p
+                id="dashboard-period-status"
+                className="text-xs text-slate-muted"
+                role="status"
+                aria-live="polite"
+              >
+                {isDataLoading ? (
+                  "Updating…"
+                ) : !currentOverview ? (
+                  error
+                    ? "The latest update failed."
+                    : "Waiting for the latest data…"
+                ) : lastUpdated ? (
+                  <>
+                    Last updated{" "}
+                    <time dateTime={lastUpdated.toISOString()}>
+                      {dateTimeFormatter.format(lastUpdated)}
+                    </time>
+                  </>
+                ) : (
+                  "Analytics have not loaded yet."
+                )}
+              </p>
+            </div>
+          ) : null}
         </div>
 
-        {/* Error message */}
         {error ? (
-          <div
-            className="animate-fade-in mb-6 rounded-xl border border-error/20 bg-error-soft px-4 py-3 text-sm text-error"
-            role="alert"
-          >
-            {error}
+          <div role="alert" className="mb-6">
+            <Notice title="Dashboard data could not be loaded" tone="error">
+              <p>{error}</p>
+              {canViewAnalytics ? (
+                <button
+                  type="button"
+                  onClick={() => void loadAnalytics()}
+                  className="btn-transition mt-3 rounded-lg border border-line bg-white px-3 py-1.5 font-semibold text-midnight hover:bg-mist focus-ring"
+                >
+                  Try again
+                </button>
+              ) : null}
+            </Notice>
           </div>
         ) : null}
 
-        {/* Dashboard grid */}
-        <div className="animate-fade-up grid gap-4 animation-delay-100 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={[
-                "card-hover group flex flex-col rounded-xl border p-5",
-                link.primary
-                  ? "border-midnight/20 bg-midnight text-white hover:border-midnight/40 hover:bg-midnight-soft hover:shadow-card-hover"
-                  : "border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover",
-              ].join(" ")}
+        {canViewAnalytics ? (
+          <>
+            {!currentOverview && !error ? <DashboardSkeleton /> : null}
+
+            {currentOverview ? (
+              <>
+                <section
+                  aria-labelledby="performance-heading"
+                  className="animate-fade-up"
+                >
+                  <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h2
+                        id="performance-heading"
+                        className="font-editorial text-xl font-semibold text-midnight"
+                      >
+                        Performance
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-muted">
+                        {periodLabel}. Metrics update when the date range
+                        changes.
+                      </p>
+                    </div>
+                    {isDataLoading ? (
+                      <span className="text-xs text-slate-muted" role="status">
+                        Updating…
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <DashboardMetricCard
+                      label="Published content"
+                      value={formatMetricNumber(
+                        currentOverview.content.publishedContent,
+                      )}
+                      scope="Current"
+                      description={`${formatMetricNumber(
+                        currentOverview.content.publishedArticles,
+                      )} articles · ${formatMetricNumber(
+                        currentOverview.content.publishedMagazines,
+                      )} magazines`}
+                      footnote="Currently eligible for public reading."
+                    />
+                    <DashboardMetricCard
+                      label="Total views"
+                      value={formatMetricNumber(currentOverview.totalViews)}
+                      scope="Period"
+                      comparison={{
+                        previous:
+                          currentOverview.comparison.previousTotalViews,
+                        change: currentOverview.comparison.viewChange,
+                        percent:
+                          currentOverview.comparison.viewChangePercent,
+                      }}
+                      footnote={`All-time views: ${formatMetricNumber(
+                        currentOverview.allTimeViews,
+                      )}`}
+                    />
+                    <DashboardMetricCard
+                      label="Engagement actions"
+                      value={formatMetricNumber(
+                        currentOverview.engagement.engagementActions,
+                      )}
+                      scope="Period"
+                      comparison={{
+                        previous:
+                          currentOverview.comparison
+                            .previousEngagementActions,
+                        change: currentOverview.comparison.engagementChange,
+                        percent:
+                          currentOverview.comparison
+                            .engagementChangePercent,
+                      }}
+                      footnote={`${formatMetricNumber(
+                        currentOverview.engagement.likes,
+                      )} likes · ${formatMetricNumber(
+                        currentOverview.engagement.approvedComments,
+                      )} comments · ${formatMetricNumber(
+                        currentOverview.engagement.shares,
+                      )} shares`}
+                    />
+                    <DashboardMetricCard
+                      label="Engagement rate"
+                      value={
+                        engagementRate === null
+                          ? "—"
+                          : `${formatMetricNumber(engagementRate)}%`
+                      }
+                      scope="Period"
+                      description={
+                        engagementRate === null
+                          ? "No views were recorded in this period."
+                          : previousEngagementRate === null
+                            ? "No prior-period engagement-rate baseline."
+                            : "Engagement actions per 100 views."
+                      }
+                      comparison={
+                        engagementRate !== null &&
+                        previousEngagementRate !== null
+                          ? {
+                              previous: previousEngagementRate,
+                              change:
+                                engagementRate - previousEngagementRate,
+                              percent: null,
+                              unit: "percentage-point",
+                            }
+                          : undefined
+                      }
+                    />
+                  </div>
+                </section>
+
+                <section
+                  aria-labelledby="publishing-heading"
+                  className="animate-fade-up animation-delay-100 mt-8"
+                >
+                  <div className="mb-4">
+                    <h2
+                      id="publishing-heading"
+                      className="font-editorial text-xl font-semibold text-midnight"
+                    >
+                      Publishing and audience
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-muted">
+                      Current publication status alongside the selected
+                      period.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <DashboardMetricCard
+                      label="Published articles"
+                      value={formatMetricNumber(
+                        currentOverview.content.publishedArticles,
+                      )}
+                      scope="Current"
+                    />
+                    <DashboardMetricCard
+                      label="Published magazines"
+                      value={formatMetricNumber(
+                        currentOverview.content.publishedMagazines,
+                      )}
+                      scope="Current"
+                    />
+                    <DashboardMetricCard
+                      label="Drafts"
+                      value={formatMetricNumber(
+                        currentOverview.content.draftArticles +
+                          currentOverview.content.draftMagazines,
+                      )}
+                      scope="Current"
+                      description={`Articles: ${formatMetricNumber(
+                        currentOverview.content.draftArticles,
+                      )} · Magazines: ${formatMetricNumber(
+                        currentOverview.content.draftMagazines,
+                      )}`}
+                      footnote={`${formatMetricNumber(
+                        currentOverview.content.reviewArticles,
+                      )} articles awaiting review`}
+                    />
+                    <DashboardMetricCard
+                      label="Scheduled"
+                      value={formatMetricNumber(
+                        currentOverview.content.scheduledArticles,
+                      )}
+                      scope="Current"
+                      description="Articles queued for future publication."
+                    />
+                    <DashboardMetricCard
+                      label="Active subscribers"
+                      value={formatMetricNumber(
+                        currentOverview.subscriptions.active,
+                      )}
+                      scope="Current"
+                      description={`${formatMetricNumber(
+                        currentOverview.subscriptions.total,
+                      )} total subscriber records`}
+                    />
+                    <DashboardMetricCard
+                      label="New subscribers"
+                      value={formatMetricNumber(
+                        currentOverview.subscriptions.newInPeriod,
+                      )}
+                      scope="Period"
+                      comparison={{
+                        previous:
+                          currentOverview.comparison
+                            .previousNewSubscribers,
+                        change:
+                          currentOverview.comparison.subscriberChange,
+                        percent:
+                          currentOverview.comparison
+                            .subscriberChangePercent,
+                      }}
+                      footnote={`${formatMetricNumber(
+                        currentOverview.subscriptions.unsubscribedInPeriod,
+                      )} unsubscribed · ${
+                        currentOverview.subscriptions.netInPeriod >= 0
+                          ? "+"
+                          : ""
+                      }${formatMetricNumber(
+                        currentOverview.subscriptions.netInPeriod,
+                      )} net`}
+                    />
+                  </div>
+                </section>
+
+                {hasNoActivity ? (
+                  <div className="mt-6">
+                    <Notice
+                      title="No reader activity in this period"
+                      tone="info"
+                    >
+                      <p>
+                        No views, engagement actions, or new subscriptions
+                        were recorded for this date range. Historical analytics
+                        begin when view tracking was introduced, so earlier
+                        activity cannot be reconstructed.
+                      </p>
+                      <Link
+                        href="/admin/analytics"
+                        className="mt-3 inline-flex font-semibold text-midnight underline decoration-line underline-offset-4 hover:decoration-midnight focus-ring"
+                      >
+                        Open content analytics
+                      </Link>
+                    </Notice>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        ) : (
+          <div className="mb-6">
+            <Notice title="Analytics restricted" tone="info">
+              <p>
+                Your role can use the available publishing tools, but the
+                readership summary requires the{" "}
+                <code className="font-mono text-xs">content:manage</code>{" "}
+                permission.
+              </p>
+            </Notice>
+          </div>
+        )}
+
+        <section
+          aria-labelledby="manage-heading"
+          className="animate-fade-up animation-delay-200 mt-10"
+        >
+          <div className="mb-4">
+            <h2
+              id="manage-heading"
+              className="font-editorial text-xl font-semibold text-midnight"
             >
-              <span
+              Manage the publication
+            </h2>
+            <p className="mt-1 text-sm text-slate-muted">
+              Open an editorial tool or view the public website.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
                 className={[
-                  "text-sm font-semibold",
-                  link.primary ? "text-white" : "text-midnight",
-                ].join(" ")}
-              >
-                {link.label}
-              </span>
-              <span
-                className={[
-                  "mt-1.5 text-xs leading-relaxed",
-                  link.primary ? "text-white/60" : "text-slate-muted",
-                ].join(" ")}
-              >
-                {link.description}
-              </span>
-              <span
-                aria-hidden="true"
-                className={[
-                  "mt-auto pt-4 text-xs font-semibold transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none",
+                  "card-hover group flex flex-col rounded-xl border p-5",
                   link.primary
-                    ? "text-gold-soft/70 group-hover:text-gold-soft"
-                    : "text-slate-muted group-hover:text-midnight",
+                    ? "border-midnight/20 bg-midnight text-white hover:border-midnight/40 hover:bg-midnight-soft hover:shadow-card-hover"
+                    : "border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover",
                 ].join(" ")}
               >
-                Open &rarr;
-              </span>
-            </Link>
-          ))}
-        </div>
+                <span
+                  className={[
+                    "text-sm font-semibold",
+                    link.primary ? "text-white" : "text-midnight",
+                  ].join(" ")}
+                >
+                  {link.label}
+                </span>
+                <span
+                  className={[
+                    "mt-1.5 text-xs leading-relaxed",
+                    link.primary ? "text-white/60" : "text-slate-muted",
+                  ].join(" ")}
+                >
+                  {link.description}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={[
+                    "mt-auto pt-4 text-xs font-semibold transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none",
+                    link.primary
+                      ? "text-gold-soft/70 group-hover:text-gold-soft"
+                      : "text-slate-muted group-hover:text-midnight",
+                  ].join(" ")}
+                >
+                  Open &rarr;
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </main>
     </div>
   );
