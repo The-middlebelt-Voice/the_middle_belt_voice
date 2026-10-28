@@ -229,9 +229,9 @@ All periods are half-open intervals `[start, end)` and are evaluated server-side
 
 # Phase 2 — Analytics Data Foundation and View Tracking
 
-**Status:** Completed  
-**Completed:** 2026-10-28  
-**Branch:** main (changes uncommitted; no commit or push requested)  
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** main
 **Notes:** Phase 2 is implemented and verified. The authorized scope also delivered adjacent admin analytics and subscriber-management work that belongs to later phases; those phases remain incomplete and are not marked complete here.
 
 ## Implementation Summary
@@ -353,9 +353,9 @@ If needed:
 
 # Phase 3 — Backend Analytics Services and APIs
 
-**Status:** Completed  
-**Completed:** 2026-10-28  
-**Branch:** main (changes uncommitted; no commit or push requested)  
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** main
 **Notes:** Phase 3 backend services and APIs are implemented and verified. No later phase UI work was started.
 
 ## Implementation Summary
@@ -478,9 +478,9 @@ Return category-level content and engagement metrics using the existing category
 
 # Phase 4 — Core Dashboard UI and Website Overview
 
-**Status:** Completed  
-**Completed:** 2026-10-28  
-**Branch:** main (changes uncommitted; no commit or push requested)  
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** main
 **Notes:** Implemented the analytics-backed `/admin` landing dashboard. No Phase 5 charting or ranking work was started.
 
 ## Implementation Summary
@@ -660,6 +660,70 @@ Apply the selected date range consistently to the charts and rankings.
 ---
 
 # Phase 6 — Category Performance and Editorial Insights
+
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** main
+**Notes:** Implemented Phase 6 on the existing Phase 3 analytics APIs and Phase 4 dashboard foundation. Phase 5 remains incomplete and was not started; no Phase 5 charts, Top 20 ranking, or ranking-metric table were added.
+
+## Implementation Summary
+- Added a category performance section to `/admin/analytics` with a metric selector, horizontal bar visualization, and a complete category ranking table.
+- Category rankings support views, eligible engagement actions, approved comments, likes, and shares. The table also shows published posts, engagement rate, and average engagement per published post.
+- Added an additive `GET /api/admin/analytics/recent-content` endpoint that returns eligible articles and magazines published within the selected period, newest first, with period views, likes, comments, shares, engagement actions, and engagement rate.
+- Added an editorial insights section with most-commented published content and recently published content performance.
+- Existing most-viewed article and magazine lists were retained and renamed as most-viewed content for the selected period.
+- Category links open the corresponding public category page. Content links open the existing individual content analytics page.
+- Documented that category totals use each article's primary category, so multi-category content is counted once.
+- Did not add underperforming-content claims because no defensible age-normalized comparison baseline exists. The dashboard states this explicitly rather than labelling new content as underperforming.
+
+## Files Changed
+- `app/admin/analytics/page.tsx`: category and insight data loading, stale-response protection, and new sections.
+- `app/admin/analytics/_components/category-performance.tsx`: category metric selector, chart, ranking table, loading/error/empty states.
+- `app/admin/analytics/_components/editorial-insights.tsx`: most-commented and recently published content sections plus the underperforming-content policy note.
+- `app/admin/analytics/_components/format.ts`: shared analytics number, rate, and date formatting.
+- `lib/admin-api.ts`: recent-content types/client method and expanded category sort types.
+- `backend/src/analytics/recent-content.ts`: recent content query and metrics service.
+- `backend/src/analytics/categories.ts`: added comment, like, and share category sorts.
+- `backend/src/analytics/rankings.ts`: exported the existing period metric loader for reuse.
+- `backend/src/analytics/index.ts`: exported recent-content service.
+- `backend/src/routes/admin-analytics.ts`: added the protected recent-content route and query validation.
+- `backend/tests/analytics.test.ts`: category sort and recent-content coverage.
+- `README.md`: documented new endpoint, category sorting, category attribution, and recent-content metrics.
+- `adnvancePhases.md`: recorded Phase 6 completion and verification.
+
+## Database and API Changes
+- No database model or migration change was required.
+- Added `GET /api/admin/analytics/recent-content?days=...&limit=1..20`, protected by `requireAuth` and `content:manage`.
+- Extended category sorting with `comments`, `likes`, and `shares`, while retaining existing sort values.
+- No existing endpoint or response field was removed.
+
+## Validation
+- `pnpm typecheck` — passed.
+- `pnpm api:typecheck` — passed.
+- `pnpm exec eslint app/admin/analytics/page.tsx app/admin/analytics/_components/category-performance.tsx app/admin/analytics/_components/editorial-insights.tsx app/admin/analytics/_components/format.ts lib/admin-api.ts` — passed.
+- `pnpm --dir backend exec eslint src/analytics src/routes/admin-analytics.ts tests/analytics.test.ts` — passed.
+- `pnpm --dir backend exec vitest run tests/analytics.test.ts` with disposable PostgreSQL — 11 passed.
+- Full selected DB suite with disposable PostgreSQL — 113 passed, 3 pre-existing unrelated failures remain: the auth cleanup result-shape assertion and two subscription validation tests expecting `422` while the endpoint returns `400`.
+- `pnpm build` — passed.
+- `pnpm api:build` — passed.
+- An authenticated browser-level visual walkthrough was not performed in this environment. Data contracts were verified through API integration tests, type checking, linting, and production builds.
+- Redis-backed tests were not required for Phase 6 and were not run.
+
+## Acceptance Criteria
+- [x] Category results use actual assigned categories and the documented primary-category attribution.
+- [x] Rankings use the documented API calculation rules and support metric switching.
+- [x] The selected date range is applied to category rankings, most-commented content, and recent content.
+- [x] Category selection opens the corresponding public category page; content items open individual analytics.
+- [x] No unsupported underperforming-content claims are shown.
+- [x] Empty, loading, and error states are implemented for the new sections.
+- [x] Existing admin navigation, authentication, and analytics sections continue to work.
+
+## Known Limitations
+- Category tables load the first 50 ranked categories because the existing analytics API caps the page limit at 50. The UI reports when more categories exist.
+- Most-commented content covers approved comments only, consistent with public comment visibility.
+- Magazines have no likes or comments, so their engagement is based on shares.
+- Phase 5 remains incomplete. Phase 6 does not add its engagement-over-time chart, Top 20 table, or ranking metric controls.
+- Underperforming-content detection remains intentionally unimplemented until a defensible age-normalized baseline is defined.
 
 ## Objective
 Help the administrator understand which subjects and categories attract readers and engagement.

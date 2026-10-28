@@ -24,3 +24,7 @@ export {
   getCategoryAnalytics,
   type CategorySort,
 } from "./categories.js";
+export {
+  getRecentContent,
+  type RecentContentItem,
+} from "./recent-content.js";

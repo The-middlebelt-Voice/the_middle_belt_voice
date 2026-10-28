@@ -23,6 +23,7 @@ import {
   getAnalyticsSummary,
   getAnalyticsTimeSeries,
   getCategoryAnalytics,
+  getRecentContent,
   periodFields,
   rankContent,
   resolveAnalyticsPeriod,
@@ -57,6 +58,13 @@ const categoryQuerySchema = z
     limit: z.coerce.number().int().min(1).max(50).default(20),
     page: z.coerce.number().int().min(1).max(100).default(1),
     sort: z.enum(CATEGORY_SORTS).default("views"),
+  })
+  .superRefine(validatePeriodQuery);
+
+const recentContentQuerySchema = z
+  .object({
+    ...periodFields,
+    limit: z.coerce.number().int().min(1).max(20).default(6),
   })
   .superRefine(validatePeriodQuery);
 
@@ -153,6 +161,21 @@ router.get(
     );
 
     res.json(categories);
+  }),
+);
+
+router.get(
+  "/recent-content",
+  requirePermission("content:manage"),
+  asyncHandler(async (req, res) => {
+    const { limit, ...periodInput } = parseInput(
+      recentContentQuerySchema,
+      req.query,
+    );
+    const period = resolveAnalyticsPeriod(periodInput);
+    const recent = await getRecentContent(period, limit);
+
+    res.json(recent);
   }),
 );
 

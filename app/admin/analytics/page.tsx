@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AdminApiError,
   adminApi,
+  type AdminAnalyticsCategories,
   type AdminAnalyticsOverview,
+  type AdminAnalyticsRecentContent,
   type AdminAnalyticsTopContent,
   type AdminSessionData,
 } from "@/lib/admin-api";
@@ -15,6 +17,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createMessagingSocket } from "@/lib/messaging-socket";
+import {
+  CategoryPerformance,
+  type CategoryPerformanceMetric,
+} from "@/app/admin/analytics/_components/category-performance";
+import { EditorialInsights } from "@/app/admin/analytics/_components/editorial-insights";
 
 const DAY_OPTIONS = [
   { value: 7, label: "Last 7 days" },
@@ -101,10 +108,22 @@ export default function AnalyticsPage() {
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [overview, setOverview] = useState<AdminAnalyticsOverview | null>(null);
   const [top, setTop] = useState<AdminAnalyticsTopContent | null>(null);
+  const [mostCommented, setMostCommented] =
+    useState<AdminAnalyticsTopContent | null>(null);
+  const [recent, setRecent] = useState<AdminAnalyticsRecentContent | null>(null);
+  const [categories, setCategories] = useState<AdminAnalyticsCategories | null>(
+    null,
+  );
+  const [categoryMetric, setCategoryMetric] =
+    useState<CategoryPerformanceMetric>("engagement");
+  const [isCategoryLoading, setIsCategoryLoading] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
   const [days, setDays] = useState(30);
   const [error, setError] = useState("");
   const [socket] = useState(() => createMessagingSocket());
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const requestIdRef = useRef(0);
+  const categoryRequestIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -140,17 +159,28 @@ export default function AnalyticsPage() {
   }, [session, socket]);
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsDataLoading(true);
     setError("");
 
     try {
-      const [overviewData, topData] = await Promise.all([
-        adminApi.getAnalyticsOverview(days),
-        adminApi.getAnalyticsTopContent(days, 10),
-      ]);
+      const [overviewData, topData, mostCommentedData, recentData] =
+        await Promise.all([
+          adminApi.getAnalyticsOverview(days),
+          adminApi.getAnalyticsTopContent(days, 10),
+          adminApi.getAnalyticsTopContent(days, 5, { metric: "comments" }),
+          adminApi.getAnalyticsRecentContent(days, 6),
+        ]);
+
+      if (requestId !== requestIdRef.current) return;
+
       setOverview(overviewData);
       setTop(topData);
+      setMostCommented(mostCommentedData);
+      setRecent(recentData);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
+
       if (err instanceof AdminApiError && err.status === 401) {
         router.replace("/admin/login");
         return;
@@ -159,9 +189,45 @@ export default function AnalyticsPage() {
         err instanceof Error ? err.message : "Failed to load analytics.",
       );
     } finally {
-      setIsDataLoading(false);
+      if (requestId === requestIdRef.current) {
+        setIsDataLoading(false);
+      }
     }
   }, [days, router]);
+
+  const loadCategories = useCallback(async () => {
+    const requestId = ++categoryRequestIdRef.current;
+    setIsCategoryLoading(true);
+    setCategoryError("");
+
+    try {
+      const data = await adminApi.getAnalyticsCategories({
+        days,
+        limit: 50,
+        sort: categoryMetric,
+      });
+
+      if (requestId !== categoryRequestIdRef.current) return;
+      setCategories(data);
+    } catch (err) {
+      if (requestId !== categoryRequestIdRef.current) return;
+
+      if (err instanceof AdminApiError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setCategoryError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load category performance.",
+      );
+    } finally {
+      if (requestId === categoryRequestIdRef.current) {
+        setIsCategoryLoading(false);
+      }
+    }
+  }, [categoryMetric, days, router]);
 
   useEffect(() => {
     if (!session) return;
@@ -172,6 +238,16 @@ export default function AnalyticsPage() {
 
     return () => window.clearTimeout(timer);
   }, [session, load]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    const timer = window.setTimeout(() => {
+      void loadCategories();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, loadCategories]);
 
   async function handleLogout() {
     setIsSigningOut(true);
@@ -219,7 +295,8 @@ export default function AnalyticsPage() {
               Content Analytics
             </h1>
             <p className="mt-1 text-sm text-slate-muted">
-              Page views and shares for published articles and magazines.
+              Readership, engagement, and category performance for published
+              editorial content.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -354,7 +431,7 @@ export default function AnalyticsPage() {
               <div className="rounded-xl border border-line bg-white shadow-card">
                 <div className="border-b border-line px-5 py-3">
                   <h2 className="text-sm font-semibold text-midnight">
-                    Top Articles
+                    Most-viewed articles
                   </h2>
                 </div>
                 {top && top.topArticles.length > 0 ? (
@@ -397,7 +474,7 @@ export default function AnalyticsPage() {
               <div className="rounded-xl border border-line bg-white shadow-card">
                 <div className="border-b border-line px-5 py-3">
                   <h2 className="text-sm font-semibold text-midnight">
-                    Top Magazines
+                    Most-viewed magazines
                   </h2>
                 </div>
                 {top && top.topMagazines.length > 0 ? (
@@ -440,6 +517,23 @@ export default function AnalyticsPage() {
                 )}
               </div>
             </div>
+
+            <CategoryPerformance
+              data={categories}
+              days={days}
+              metric={categoryMetric}
+              onMetricChange={setCategoryMetric}
+              isLoading={isCategoryLoading}
+              error={categoryError}
+              onRetry={() => void loadCategories()}
+            />
+
+            <EditorialInsights
+              mostCommented={mostCommented}
+              recent={recent}
+              days={days}
+              isLoading={isDataLoading}
+            />
           </>
         ) : null}
 

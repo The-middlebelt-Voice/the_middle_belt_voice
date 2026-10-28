@@ -194,6 +194,9 @@ export interface AdminAnalyticsTimeSeries {
 export type AdminAnalyticsCategorySort =
   | "views"
   | "engagement"
+  | "comments"
+  | "likes"
+  | "shares"
   | "published_articles"
   | "new_articles"
   | "name";
@@ -223,6 +226,27 @@ export interface AdminAnalyticsCategories {
     hasMore: boolean;
     sort: AdminAnalyticsCategorySort;
   };
+}
+
+export interface AdminAnalyticsRecentContentItem {
+  contentType: AdminAnalyticsContentType;
+  id: string;
+  title: string;
+  slug: string;
+  issueNumber: string | null;
+  category: { id: string; name: string; slug: string } | null;
+  publishedAt: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  engagementActions: number;
+  engagementRate: number | null;
+}
+
+export interface AdminAnalyticsRecentContent {
+  period: AdminAnalyticsPeriod;
+  items: AdminAnalyticsRecentContentItem[];
 }
 
 export type AdminAnalyticsContentType = "article" | "magazine";
@@ -1256,6 +1280,18 @@ export const adminApi = {
   ): Promise<AdminAnalyticsCategories> {
     return request<AdminAnalyticsCategories>(
       `/admin/analytics/categories?${analyticsQuery(params)}`,
+      {},
+      undefined,
+      false,
+    );
+  },
+
+  getAnalyticsRecentContent(
+    days: number,
+    limit = 6,
+  ): Promise<AdminAnalyticsRecentContent> {
+    return request<AdminAnalyticsRecentContent>(
+      `/admin/analytics/recent-content?days=${days}&limit=${limit}`,
       {},
       undefined,
       false,

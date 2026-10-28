@@ -620,6 +620,111 @@ describeAnalytics("website analytics", () => {
       engagementActions: 2,
       engagementRate: 200,
     });
+
+    const commentSort = await adminAgent.get(
+      `/api/admin/analytics/categories?${query}&sort=comments&limit=50`,
+    );
+    expect(commentSort.status).toBe(200);
+    expect(commentSort.body.meta.sort).toBe("comments");
+  });
+
+  it("returns recently published content with period metrics", async () => {
+    const now = new Date();
+    const start = new Date(now.getTime() - 60 * 60 * 1000);
+    const end = new Date(now.getTime() + 60 * 60 * 1000);
+    const suffix = randomUUID().slice(0, 8);
+    const category = await CategoryModel.create({
+      name: `Recent ${suffix}`,
+      slug: `recent-${suffix}`,
+      isActive: true,
+      sortOrder: 999,
+    });
+    const article = await createArticle({
+      categoryId: category.id,
+      publishedAt: new Date(now.getTime() - 10 * 60 * 1000),
+    });
+    const olderArticle = await createArticle({
+      categoryId: category.id,
+      publishedAt: new Date(now.getTime() - 48 * 60 * 60 * 1000),
+    });
+    const magazineFile = await MediaAssetModel.create({
+      storageProvider: "test",
+      objectKey: `analytics/recent-${suffix}.pdf`,
+      originalName: "recent.pdf",
+      mimeType: "application/pdf",
+      byteSize: "1024",
+      kind: "document",
+      visibility: "private",
+    });
+    const magazine = await MagazineModel.create({
+      title: `Recent magazine ${suffix}`,
+      slug: `recent-magazine-${suffix}`,
+      editionNumber: "12",
+      status: "published",
+      publishedAt: new Date(now.getTime() - 5 * 60 * 1000),
+      fileMediaId: magazineFile.id,
+    });
+
+    await ContentViewModel.create({
+      contentType: "article",
+      articleId: article.id,
+      visitorKey: `recent-article-${suffix}`,
+      viewedAt: now,
+    });
+    await ContentViewModel.create({
+      contentType: "article",
+      articleId: olderArticle.id,
+      visitorKey: `recent-older-${suffix}`,
+      viewedAt: now,
+    });
+    await ContentShareModel.create({
+      contentType: "magazine",
+      magazineId: magazine.id,
+      visitorKey: `recent-magazine-${suffix}`,
+      platform: "copy-link",
+      sharedAt: now,
+    });
+
+    const query = `start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const response = await adminAgent.get(
+      `/api/admin/analytics/recent-content?${query}&limit=20`,
+    );
+
+    expect(response.status).toBe(200);
+    const articleItem = response.body.items.find(
+      (item: { id: string; contentType: string }) =>
+        item.id === article.id && item.contentType === "article",
+    );
+    expect(articleItem).toMatchObject({
+      title: article.title,
+      category: {
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+      },
+      views: 1,
+      shares: 0,
+      engagementActions: 0,
+      engagementRate: 0,
+    });
+
+    const magazineItem = response.body.items.find(
+      (item: { id: string; contentType: string }) =>
+        item.id === magazine.id && item.contentType === "magazine",
+    );
+    expect(magazineItem).toMatchObject({
+      issueNumber: "12",
+      category: null,
+      views: 0,
+      shares: 1,
+      engagementActions: 1,
+      engagementRate: null,
+    });
+    expect(
+      response.body.items.some(
+        (item: { id: string }) => item.id === olderArticle.id,
+      ),
+    ).toBe(false);
   });
 
   it("returns valid empty time series and protects all analytics endpoints", async () => {
@@ -636,6 +741,7 @@ describeAnalytics("website analytics", () => {
     for (const path of [
       "/api/admin/analytics/timeseries?days=30",
       "/api/admin/analytics/categories?days=30",
+      "/api/admin/analytics/recent-content?days=30",
       "/api/admin/analytics/top-content?days=30&metric=engagement",
     ]) {
       await request(app).get(path).expect(401);

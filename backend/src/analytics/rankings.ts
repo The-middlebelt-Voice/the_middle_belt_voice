@@ -268,7 +268,7 @@ async function rankContentIds(
   return rows as unknown as RankRow[];
 }
 
-async function loadContentMetrics(
+export async function loadContentMetrics(
   contentType: "article" | "magazine",
   ids: string[],
   period: AnalyticsPeriod,

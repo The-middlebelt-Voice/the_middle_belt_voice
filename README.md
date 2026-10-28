@@ -153,7 +153,9 @@ Administrative foundations include:
   expired/used reset tokens, and expired guest identities.
 - Protected administrative pages at `/admin`.
 - An analytics-backed admin dashboard at `/admin` with publication counts,
-  period traffic, engagement, and subscription summaries, plus responsive
+  period traffic, engagement, and subscription summaries. The content
+  analytics workspace at `/admin/analytics` adds category rankings,
+  most-commented content, recent publication performance, and responsive
   loading, empty, and error states.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
@@ -675,18 +677,25 @@ are not yet part of the default validation suite.
 - Admin analytics endpoints live under `/api/admin/analytics` and require the
   `content:manage` permission plus `Cache-Control: no-store`:
   `GET /overview`, `GET /timeseries`, `GET /top-content`,
-  `GET /categories`, and `GET /content/:contentType/:id`.
+  `GET /categories`, `GET /recent-content`, and
+  `GET /content/:contentType/:id`.
   - Period filters accept either `days=1..365` or an end-exclusive
     `start`/`end` range of at most 731 days. `granularity=day|week|month` is
     optional; time-series buckets are UTC.
   - Rankings accept `metric=views|likes|comments|shares|engagement|engagement_rate`,
     `contentType=all|article|magazine`, `page`, and `limit`. Magazines have no
     likes or comments and are ranked by shares for engagement metrics.
-  - Categories accept `sort=views|engagement|published_articles|new_articles|name`,
-    `page`, and `limit`.
-  - Only currently eligible published content is included in rankings and
-    category engagement. Views, likes, comments, and shares are aggregated in
-    PostgreSQL rather than loaded into application memory.
+  - Categories accept
+    `sort=views|engagement|comments|likes|shares|published_articles|new_articles|name`,
+    `page`, and `limit`. Category totals use each article's primary category,
+    so multi-category content is counted once.
+  - Recent content accepts `limit=1..20` and returns articles and magazines
+    published within the selected period, newest first, with period views,
+    likes, comments, shares, engagement actions, and engagement rate.
+  - Only currently eligible published content is included in rankings,
+    category engagement, and recent-content results. Views, likes, comments,
+    and shares are aggregated in PostgreSQL rather than loaded into
+    application memory.
 - Comment moderation endpoints live under `/api/admin/comments`:
   `GET /?status=&limit=&offset=`, `PATCH /:id`, and `DELETE /:id`. They require
   the `comments:moderate` permission; mutations require CSRF protection.

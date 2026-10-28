@@ -6,6 +6,9 @@ import type { AnalyticsPeriod } from "./period.js";
 export const CATEGORY_SORTS = [
   "views",
   "engagement",
+  "comments",
+  "likes",
+  "shares",
   "published_articles",
   "new_articles",
   "name",
@@ -181,7 +184,13 @@ export async function getCategoryAnalytics(
           ? left.newArticles
           : sort === "engagement"
             ? left.engagementActions
-            : left.views;
+            : sort === "comments"
+              ? left.comments
+              : sort === "likes"
+                ? left.likes
+                : sort === "shares"
+                  ? left.shares
+                  : left.views;
     const rightValue =
       sort === "published_articles"
         ? right.publishedArticles
@@ -189,7 +198,13 @@ export async function getCategoryAnalytics(
           ? right.newArticles
           : sort === "engagement"
             ? right.engagementActions
-            : right.views;
+            : sort === "comments"
+              ? right.comments
+              : sort === "likes"
+                ? right.likes
+                : sort === "shares"
+                  ? right.shares
+                  : right.views;
 
     return rightValue - leftValue || left.name.localeCompare(right.name);
   });
