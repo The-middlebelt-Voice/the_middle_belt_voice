@@ -13,8 +13,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const metadataBase = siteUrl ? new URL(siteUrl) : undefined;
+
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  ...(metadataBase ? { metadataBase } : {}),
   applicationName: siteConfig.name,
   title: {
     default: siteConfig.name,
