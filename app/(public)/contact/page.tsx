@@ -5,7 +5,6 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { getPublicContactEmail } from "@/lib/contact";
 import { createPageMetadata } from "@/lib/metadata";
-import { PageHeroImage } from "@/components/page-hero-image";
 // or, if it's a default export:
 // import PageHeroImage from "@/components/page-hero-image";
 
@@ -21,11 +20,10 @@ export default function ContactPage() {
 
   return (
     <>
-      <PageHeroImage index={3} />
       <PageIntroHero
         eyebrow="Contact"
-        title="Get in touch with the publication"
-        description="This page lists only contact channels that have been approved for public use. No placeholder addresses, phone numbers, or social profiles are displayed."
+        title="Get in touch"
+        description="Share a tip, request a correction, pitch an idea, or reach the editorial team. Messages are reviewed during working hours."
       />
 
       <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
