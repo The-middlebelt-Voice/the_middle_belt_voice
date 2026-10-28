@@ -60,6 +60,11 @@ export function createApp(options: AppOptions = {}) {
       maxAge: 600,
     }),
   );
+  app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
   app.use(
     express.json({
