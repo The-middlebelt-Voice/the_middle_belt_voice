@@ -97,7 +97,7 @@ export default function NewArticlePage() {
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>,
-    action: "save" | "submit-review" | "publish",
+    action: "save" | "publish",
   ) {
     event.preventDefault();
     setFormError("");
@@ -136,16 +136,7 @@ export default function NewArticlePage() {
         csrfToken,
       );
 
-      if (action === "submit-review") {
-        try {
-          article = await adminApi.submitArticleForReview(
-            article.id,
-            csrfToken,
-          );
-        } catch {
-          // Article created; non-fatal status change failure. Continue to edit page.
-        }
-      } else if (action === "publish") {
+      if (action === "publish") {
         try {
           article = await adminApi.publishArticle(article.id, csrfToken);
         } catch {
@@ -524,12 +515,12 @@ export default function NewArticlePage() {
                 new Event(
                   "submit",
                 ) as unknown as React.FormEvent<HTMLFormElement>,
-                "submit-review",
+                "publish",
               );
             }}
-            className="rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Submit for review
+            {isSaving ? "Publishing…" : "Publish"}
           </button>
           <a
             href="/admin/content/articles"

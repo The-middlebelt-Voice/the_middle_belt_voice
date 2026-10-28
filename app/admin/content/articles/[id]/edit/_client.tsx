@@ -353,13 +353,13 @@ export default function EditArticleClient({ id }: Props) {
               disabled={!!actionPending}
               onClick={() =>
                 handleStatusAction(
-                  (i, csrf) => adminApi.submitArticleForReview(i, csrf),
-                  "submit",
+                  (i, csrf) => adminApi.publishArticle(i, csrf),
+                  "publish",
                 )
               }
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {actionPending === "submit" ? "Submitting…" : "Submit for review"}
+              {actionPending === "publish" ? "Publishing…" : "Publish"}
             </button>
           )}
 
