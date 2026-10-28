@@ -335,7 +335,8 @@ describeSubscriptions("category-based email subscriptions", () => {
         categoryIds: [testCategory1.id],
       });
 
-    expect(response.status).toBe(422);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("POST /api/subscribe requires at least one category", async () => {
@@ -346,7 +347,8 @@ describeSubscriptions("category-based email subscriptions", () => {
         categoryIds: [],
       });
 
-    expect(response.status).toBe(422);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("GET /api/subscribe/verify activates the subscription", async () => {
