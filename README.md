@@ -154,7 +154,8 @@ Administrative foundations include:
 - Protected administrative pages at `/admin`.
 - An analytics-backed admin dashboard at `/admin` with publication counts,
   period traffic, engagement, and subscription summaries. The content
-  analytics workspace at `/admin/analytics` adds category rankings,
+  analytics workspace at `/admin/analytics` adds view and engagement trend
+  charts, a metric-switchable Top 20 content ranking, category rankings,
   most-commented content, recent publication performance, and responsive
   loading, empty, and error states.
 - Database constraints, indexes, and integration tests against a disposable
@@ -684,7 +685,8 @@ are not yet part of the default validation suite.
     optional; time-series buckets are UTC.
   - Rankings accept `metric=views|likes|comments|shares|engagement|engagement_rate`,
     `contentType=all|article|magazine`, `page`, and `limit`. Magazines have no
-    likes or comments and are ranked by shares for engagement metrics.
+    likes or comments and are ranked by shares for engagement metrics. Ranking
+    entries include publication date and, for articles, the primary category.
   - Categories accept
     `sort=views|engagement|comments|likes|shares|published_articles|new_articles|name`,
     `page`, and `limit`. Category totals use each article's primary category,

@@ -9,6 +9,7 @@ import {
   type AdminAnalyticsCategories,
   type AdminAnalyticsOverview,
   type AdminAnalyticsRecentContent,
+  type AdminAnalyticsTimeSeries,
   type AdminAnalyticsTopContent,
   type AdminSessionData,
 } from "@/lib/admin-api";
@@ -22,6 +23,11 @@ import {
   type CategoryPerformanceMetric,
 } from "@/app/admin/analytics/_components/category-performance";
 import { EditorialInsights } from "@/app/admin/analytics/_components/editorial-insights";
+import { TrendCharts } from "@/app/admin/analytics/_components/trend-charts";
+import {
+  TopContentRanking,
+  type TopContentMetric,
+} from "@/app/admin/analytics/_components/top-content-ranking";
 
 const DAY_OPTIONS = [
   { value: 7, label: "Last 7 days" },
@@ -108,6 +114,12 @@ export default function AnalyticsPage() {
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [overview, setOverview] = useState<AdminAnalyticsOverview | null>(null);
   const [top, setTop] = useState<AdminAnalyticsTopContent | null>(null);
+  const [series, setSeries] = useState<AdminAnalyticsTimeSeries | null>(null);
+  const [ranking, setRanking] = useState<AdminAnalyticsTopContent | null>(null);
+  const [rankingMetric, setRankingMetric] =
+    useState<TopContentMetric>("engagement");
+  const [isRankingLoading, setIsRankingLoading] = useState(false);
+  const [rankingError, setRankingError] = useState("");
   const [mostCommented, setMostCommented] =
     useState<AdminAnalyticsTopContent | null>(null);
   const [recent, setRecent] = useState<AdminAnalyticsRecentContent | null>(null);
@@ -124,6 +136,7 @@ export default function AnalyticsPage() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const requestIdRef = useRef(0);
   const categoryRequestIdRef = useRef(0);
+  const rankingRequestIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -164,13 +177,19 @@ export default function AnalyticsPage() {
     setError("");
 
     try {
-      const [overviewData, topData, mostCommentedData, recentData] =
-        await Promise.all([
-          adminApi.getAnalyticsOverview(days),
-          adminApi.getAnalyticsTopContent(days, 10),
-          adminApi.getAnalyticsTopContent(days, 5, { metric: "comments" }),
-          adminApi.getAnalyticsRecentContent(days, 6),
-        ]);
+      const [
+        overviewData,
+        topData,
+        mostCommentedData,
+        recentData,
+        seriesData,
+      ] = await Promise.all([
+        adminApi.getAnalyticsOverview(days),
+        adminApi.getAnalyticsTopContent(days, 10),
+        adminApi.getAnalyticsTopContent(days, 5, { metric: "comments" }),
+        adminApi.getAnalyticsRecentContent(days, 6),
+        adminApi.getAnalyticsTimeSeries({ days }),
+      ]);
 
       if (requestId !== requestIdRef.current) return;
 
@@ -178,6 +197,7 @@ export default function AnalyticsPage() {
       setTop(topData);
       setMostCommented(mostCommentedData);
       setRecent(recentData);
+      setSeries(seriesData);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
 
@@ -194,6 +214,36 @@ export default function AnalyticsPage() {
       }
     }
   }, [days, router]);
+
+  const loadRanking = useCallback(async () => {
+    const requestId = ++rankingRequestIdRef.current;
+    setIsRankingLoading(true);
+    setRankingError("");
+
+    try {
+      const data = await adminApi.getAnalyticsTopContent(days, 20, {
+        metric: rankingMetric,
+      });
+
+      if (requestId !== rankingRequestIdRef.current) return;
+      setRanking(data);
+    } catch (err) {
+      if (requestId !== rankingRequestIdRef.current) return;
+
+      if (err instanceof AdminApiError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setRankingError(
+        err instanceof Error ? err.message : "Failed to load top content.",
+      );
+    } finally {
+      if (requestId === rankingRequestIdRef.current) {
+        setIsRankingLoading(false);
+      }
+    }
+  }, [days, rankingMetric, router]);
 
   const loadCategories = useCallback(async () => {
     const requestId = ++categoryRequestIdRef.current;
@@ -249,6 +299,16 @@ export default function AnalyticsPage() {
     return () => window.clearTimeout(timer);
   }, [session, loadCategories]);
 
+  useEffect(() => {
+    if (!session) return;
+
+    const timer = window.setTimeout(() => {
+      void loadRanking();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, loadRanking]);
+
   async function handleLogout() {
     setIsSigningOut(true);
     try {
@@ -271,10 +331,6 @@ export default function AnalyticsPage() {
 
   if (!session) return null;
 
-  const maxCount =
-    overview?.viewsByDay.length
-      ? Math.max(...overview.viewsByDay.map((day) => day.count), 1)
-      : 1;
   const hasTraffic = Boolean(overview && overview.totalViews > 0);
 
   return (
@@ -373,50 +429,8 @@ export default function AnalyticsPage() {
               IP/user-agent pairs, not a count of confirmed people.
             </p>
 
-            <div className="mb-6 rounded-xl border border-line bg-white p-5 shadow-card">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-midnight">
-                  Views over time
-                </h2>
-                {isDataLoading ? (
-                  <span className="text-xs text-slate-muted" role="status">
-                    Updating…
-                  </span>
-                ) : null}
-              </div>
-              {overview.viewsByDay.length > 0 ? (
-                <div
-                  className="mt-4 flex h-48 items-end gap-1"
-                  role="img"
-                  aria-label="Bar chart of daily page views"
-                >
-                  {overview.viewsByDay.map((day) => {
-                    const height = (day.count / maxCount) * 100;
-                    return (
-                      <div
-                        key={day.date}
-                        className="flex flex-1 flex-col items-center gap-2"
-                      >
-                        <div
-                          className="w-full rounded-t bg-midnight/80"
-                          style={{ height: `${Math.max(height, 4)}%` }}
-                          title={`${formatNumber(day.count)} views on ${new Date(day.date).toLocaleDateString()}`}
-                        />
-                        <span className="hidden text-[10px] text-slate-muted sm:block">
-                          {new Date(day.date).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-slate-muted">
-                  No views were recorded in this period.
-                </p>
-              )}
+            <div className="mb-6">
+              <TrendCharts data={series} isLoading={isDataLoading} />
             </div>
 
             {!hasTraffic ? (
@@ -426,6 +440,16 @@ export default function AnalyticsPage() {
                 reconstructed.
               </Notice>
             ) : null}
+
+            <TopContentRanking
+              data={ranking}
+              days={days}
+              metric={rankingMetric}
+              onMetricChange={setRankingMetric}
+              isLoading={isRankingLoading}
+              error={rankingError}
+              onRetry={() => void loadRanking()}
+            />
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div className="rounded-xl border border-line bg-white shadow-card">

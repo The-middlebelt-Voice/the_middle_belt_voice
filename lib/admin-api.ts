@@ -145,6 +145,8 @@ export interface AdminAnalyticsRankingEntry {
   title: string;
   slug: string;
   issueNumber: string | null;
+  publishedAt: string | null;
+  category: { id: string; name: string; slug: string } | null;
   views: number;
   likes: number;
   comments: number;

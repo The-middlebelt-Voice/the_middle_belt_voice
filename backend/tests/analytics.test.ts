@@ -543,6 +543,10 @@ describeAnalytics("website analytics", () => {
       (item: { id: string }) => item.id === published.id,
     );
     expect(entry).toMatchObject({
+      publishedAt: published.publishedAt?.toISOString(),
+      category: {
+        id: categoryId,
+      },
       views: 2,
       likes: 1,
       comments: 1,
