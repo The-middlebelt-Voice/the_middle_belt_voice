@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { Op, fn, col } from "sequelize";
-import { ContentView, Article, MagazineEdition } from "../models/index.js";
+import { ContentView, Article, MagazineEdition, ContentShare } from "../models/index.js";
 import { requirePermission } from "../middleware/auth.js";
 
 function asyncHandler(
@@ -21,10 +21,13 @@ router.get(
     const daysNum = Math.min(Math.max(parseInt(String(days), 10) || 30, 1), 365);
     const since = new Date(Date.now() - daysNum * 24 * 60 * 60 * 1000);
 
-    const [totalViews, articleViews, magazineViews, recentViews] = await Promise.all([
+    const [totalViews, articleViews, magazineViews, totalShares, articleShares, magazineShares, recentViews] = await Promise.all([
       ContentView.count({ where: { viewedAt: { [Op.gte]: since } } }),
       ContentView.count({ where: { contentType: "article", viewedAt: { [Op.gte]: since } } }),
       ContentView.count({ where: { contentType: "magazine", viewedAt: { [Op.gte]: since } } }),
+      ContentShare.count({ where: { sharedAt: { [Op.gte]: since } } }),
+      ContentShare.count({ where: { contentType: "article", sharedAt: { [Op.gte]: since } } }),
+      ContentShare.count({ where: { contentType: "magazine", sharedAt: { [Op.gte]: since } } }),
       ContentView.findAll({
         where: { viewedAt: { [Op.gte]: since } },
         attributes: [
@@ -42,6 +45,9 @@ router.get(
       totalViews,
       articleViews,
       magazineViews,
+      totalShares,
+      articleShares,
+      magazineShares,
       viewsByDay: recentViews.map((row: any) => ({
         date: row.date,
         count: Number(row.count),

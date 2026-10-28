@@ -1,7 +1,9 @@
-import type { QueryInterface } from "sequelize";
 import { DataTypes } from "sequelize";
+import type { MigrationFunction } from "../migrator.js";
 
-export async function up(queryInterface: QueryInterface): Promise<void> {
+export const up: MigrationFunction = async ({ context }) => {
+  const queryInterface = context.sequelize.getQueryInterface();
+
   await queryInterface.createTable("content_views", {
     id: {
       type: DataTypes.UUID,
@@ -75,8 +77,9 @@ export async function up(queryInterface: QueryInterface): Promise<void> {
   await queryInterface.addIndex("content_views", ["visitor_key", "viewed_at"], {
     name: "idx_content_views_visitor_key_viewed_at",
   });
-}
+};
 
-export async function down(queryInterface: QueryInterface): Promise<void> {
+export const down: MigrationFunction = async ({ context }) => {
+  const queryInterface = context.sequelize.getQueryInterface();
   await queryInterface.dropTable("content_views");
-}
+};

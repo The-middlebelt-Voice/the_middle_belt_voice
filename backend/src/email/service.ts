@@ -4,6 +4,7 @@ import { getEmailAdapter, type SendResult } from "./adapter.js";
 import {
   renderArticleAlertEmail,
   renderManageEmail,
+  renderPasswordResetEmail,
   renderUnsubscribeEmail,
   renderVerificationEmail,
   type ArticleAlertData,
@@ -121,6 +122,39 @@ export async function sendArticleAlertEmail(
       { err: error, to, articleUrl: data.articleUrl },
       "Failed to send article alert email",
     );
+    throw error;
+  }
+}
+
+/**
+ * Emails an administrator a one-time password reset link.
+ *
+ * The token is placed in the URL fragment (#token=...), matching the
+ * admin:reset-link CLI, so it is not sent to servers in request logs or
+ * Referer headers. The raw token is never logged.
+ */
+export async function sendPasswordResetEmail(
+  to: string,
+  rawToken: string,
+  expiresAt: Date,
+): Promise<SendResult> {
+  const resetUrl = new URL("/admin/reset-password", getSiteBaseUrl());
+  resetUrl.hash = new URLSearchParams({ token: rawToken }).toString();
+
+  const expiresMinutes = Math.max(
+    1,
+    Math.round((expiresAt.getTime() - Date.now()) / 60_000),
+  );
+
+  const { subject, html, text } = renderPasswordResetEmail({
+    resetUrl: resetUrl.toString(),
+    expiresMinutes,
+  });
+
+  try {
+    return await getEmailAdapter().send({ to, subject, html, text });
+  } catch (error) {
+    logger.error({ err: error, to }, "Failed to send password reset email");
     throw error;
   }
 }

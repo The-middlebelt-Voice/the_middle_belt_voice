@@ -188,3 +188,15 @@ ContentView.belongsTo(Article, {
   foreignKey: "articleId",
   as: "article",
 });
+
+// Associations for content shares
+import { ContentShare } from "./content-share.js";
+Article.hasMany(ContentShare, {
+  foreignKey: "articleId",
+  as: "shares",
+  onDelete: "CASCADE",
+});
+ContentShare.belongsTo(Article, {
+  foreignKey: "articleId",
+  as: "article",
+});

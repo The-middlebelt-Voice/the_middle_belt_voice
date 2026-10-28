@@ -43,3 +43,18 @@ export function getCanonicalArticleUrl(slug: string, canonicalUrl?: string | nul
   const absolute = getArticleUrl(slug);
   return { canonical: `/news/${slug}`, absolute };
 }
+
+export function buildShareUrl(url: string): string {
+  try {
+    const u = new URL(url, typeof window !== "undefined" ? window.location.origin : undefined);
+    // Ensure absolute
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") {
+      if (typeof window !== "undefined" && window.location.origin && !window.location.origin.includes("localhost")) {
+        return `${window.location.origin}${u.pathname}${u.search}${u.hash}`;
+      }
+    }
+    return u.toString();
+  } catch {
+    return url;
+  }
+}

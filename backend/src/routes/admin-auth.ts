@@ -23,6 +23,7 @@ import {
   parseInput,
   passwordSchema,
 } from "../auth/validation.js";
+import { sendPasswordResetEmail } from "../email/service.js";
 import {
   getAuthContext,
   requireAuth,
@@ -51,7 +52,7 @@ const resetPasswordSchema = z.object({
 });
 
 const genericRecoveryMessage =
-  "If an administrative account exists, a password recovery request has been recorded.";
+  "If an administrative account exists, a password reset link has been sent to its email address.";
 
 export interface AdminAuthRouterOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
@@ -250,8 +251,20 @@ export function createAdminAuthRouter(
     async (request, response) => {
       const input = parseInput(forgotPasswordSchema, request.body);
 
-      await requestPasswordReset(input.email, String(request.id));
+      const reset = await requestPasswordReset(input.email, String(request.id));
 
+      if (reset) {
+        // Deliberately not awaited: a slow or failing mail server must not
+        // change the response or its timing, which would reveal whether the
+        // account exists. Failures are logged inside sendPasswordResetEmail.
+        void sendPasswordResetEmail(
+          input.email,
+          reset.rawToken,
+          reset.expiresAt,
+        ).catch(() => undefined);
+      }
+
+      // Always the same generic response, whether or not an account exists.
       response.status(202).json({
         data: {
           message: genericRecoveryMessage,

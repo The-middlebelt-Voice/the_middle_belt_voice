@@ -1,7 +1,8 @@
 import { Router, type RequestHandler } from "express";
 import crypto from "crypto";
-import { ContentView, Article, MagazineEdition } from "../models/index.js";
+import { ContentView, Article, MagazineEdition, ContentShare } from "../models/index.js";
 import { ApiError } from "../errors/api-error.js";
+import { Op } from "sequelize";
 
 function asyncHandler(
   fn: (req: any, res: any, next: any) => Promise<any>,
@@ -43,7 +44,6 @@ function hashValue(value: string): string {
 }
 
 function getVisitorKey(req: any): string {
-  // Use a stable hash of IP + user-agent for privacy (not storing raw IP)
   const ip = getClientIp(req);
   const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : "";
   const combined = `${ip}|${ua}`;
@@ -64,7 +64,6 @@ router.post(
       const article = await Article.findOne({ where: { id: articleId } });
       if (!article) throw new HttpError(404, "Article not found");
       if (article.status !== "published") {
-        // Only count views for published content
         res.status(202).json({ success: true, tracked: false });
         return;
       }
@@ -84,8 +83,6 @@ router.post(
     const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"].slice(0, 512) : null;
     const ref = typeof referrer === "string" ? referrer.slice(0, 1024) : (typeof req.headers.referer === "string" ? req.headers.referer.slice(0, 1024) : null);
 
-    // Avoid double-counting rapid reloads from same visitor within 10 seconds
-    const { Op } = await import("sequelize");
     const cutoff = new Date(Date.now() - 10000);
     const whereClause: any = {
       contentType,
@@ -110,6 +107,56 @@ router.post(
       userAgent: ua,
       referrer: ref,
       viewedAt: new Date(),
+    });
+
+    res.status(201).json({ success: true, tracked: true });
+  }),
+);
+
+router.post(
+  "/share",
+  asyncHandler(async (req, res) => {
+    const { contentType, articleId, magazineId, platform, referrer } = req.body || {};
+
+    if (contentType !== "article" && contentType !== "magazine") {
+      throw new HttpError(400, "contentType must be 'article' or 'magazine'");
+    }
+
+    if (contentType === "article") {
+      if (!articleId) throw new HttpError(400, "articleId is required");
+      const article = await Article.findOne({ where: { id: articleId } });
+      if (!article) throw new HttpError(404, "Article not found");
+      if (article.status !== "published") {
+        res.status(202).json({ success: true, tracked: false });
+        return;
+      }
+    } else if (contentType === "magazine") {
+      if (!magazineId) throw new HttpError(400, "magazineId is required");
+      const magazine = await MagazineEdition.findOne({ where: { id: magazineId } });
+      if (!magazine) throw new HttpError(404, "Magazine not found");
+      if (magazine.status !== "published") {
+        res.status(202).json({ success: true, tracked: false });
+        return;
+      }
+    }
+
+    const visitorKey = getVisitorKey(req);
+    const ip = getClientIp(req);
+    const ipHash = hashValue(ip).slice(0, 64);
+    const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"].slice(0, 512) : null;
+    const ref = typeof referrer === "string" ? referrer.slice(0, 1024) : (typeof req.headers.referer === "string" ? req.headers.referer.slice(0, 1024) : null);
+    const plat = typeof platform === "string" ? platform.slice(0, 50) : null;
+
+    await ContentShare.create({
+      contentType,
+      articleId: contentType === "article" ? articleId : null,
+      magazineId: contentType === "magazine" ? magazineId : null,
+      platform: plat,
+      visitorKey,
+      ipHash,
+      userAgent: ua,
+      referrer: ref,
+      sharedAt: new Date(),
     });
 
     res.status(201).json({ success: true, tracked: true });

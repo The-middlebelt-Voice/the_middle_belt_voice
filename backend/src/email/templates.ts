@@ -13,7 +13,18 @@ const BRAND_NAME = "The Middle Belt Voice";
 const BRAND_COLOR = "#003366"; // navy
 const ACCENT_COLOR = "#c9a84c"; // gold
 
-function htmlWrap(title: string, body: string): string {
+/**
+ * Wraps an email body in the shared layout.
+ * `footer` is optional plain text; when omitted, the default subscriber
+ * footer is used.
+ */
+function htmlWrap(title: string, body: string, footer?: string): string {
+  const footerText =
+    footer !== undefined
+      ? escHtml(footer)
+      : `You are receiving this message because you subscribed at ${escHtml(BRAND_NAME)}.
+        You can unsubscribe at any time using the link above.`;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,8 +44,7 @@ function htmlWrap(title: string, body: string): string {
     </div>
     <div style="padding:20px 32px;border-top:1px solid #e8e8e8;font-size:12px;color:#888;font-family:sans-serif;">
       <p style="margin:0;">
-        You are receiving this message because you subscribed at ${escHtml(BRAND_NAME)}.
-        You can unsubscribe at any time using the link above.
+        ${footerText}
       </p>
     </div>
   </div>
@@ -251,6 +261,53 @@ export function renderArticleAlertEmail(
   ]
     .join("\n")
     .trim();
+
+  return { subject, html, text };
+}
+
+// ─── Password-reset email (administrators) ────────────────────────────────────
+
+export interface PasswordResetEmailData {
+  resetUrl: string;
+  expiresMinutes: number;
+}
+
+export function renderPasswordResetEmail(
+  data: PasswordResetEmailData,
+): { subject: string; html: string; text: string } {
+  const subject = `Reset your ${BRAND_NAME} administrator password`;
+
+  const html = htmlWrap(
+    subject,
+    `<h1 style="margin:0 0 16px;font-size:24px;color:${BRAND_COLOR};">
+      Reset your password
+    </h1>
+    <p style="margin:0 0 12px;line-height:1.6;">
+      A password reset was requested for your administrator account.
+      The link below works once and expires in
+      ${escHtml(String(data.expiresMinutes))} minutes.
+    </p>
+    ${btn(data.resetUrl, "Reset password")}
+    <p style="margin:16px 0 0;font-size:13px;color:#666;font-family:sans-serif;word-break:break-all;">
+      Or copy this link: <a href="${escHtml(data.resetUrl)}" style="color:${BRAND_COLOR};">${escHtml(data.resetUrl)}</a>
+    </p>
+    <p style="margin:16px 0 0;font-size:13px;color:#888;font-family:sans-serif;">
+      If you did not request this, ignore this message. Your password will not
+      change.
+    </p>`,
+    "This is a security message for administrators of this site.",
+  );
+
+  const text = [
+    subject,
+    "",
+    "A password reset was requested for your administrator account.",
+    `The link below works once and expires in ${data.expiresMinutes} minutes.`,
+    "",
+    data.resetUrl,
+    "",
+    "If you did not request this, ignore this message.",
+  ].join("\n");
 
   return { subject, html, text };
 }

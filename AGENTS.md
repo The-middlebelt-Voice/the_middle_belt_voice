@@ -1101,3 +1101,296 @@ Provide a concise report containing:
 
 
 **Complete the requested scope, validate it, document it, commit and push when permitted, update `phases.md`, and stop. Do not proceed to the next phase unless explicitly instructed.**
+
+
+
+
+
+# Advanced Admin Dashboard — Phased Implementation Instructions
+
+You are working on **The Middle Belt Voice**, an existing news, blog, and digital magazine platform.
+
+Your task is to implement the Advanced Admin Dashboard and Website Analytics features according to the phases defined in `advancedPhases.md`.
+
+This is an existing project. You must preserve all existing functionality, follow the established architecture, and implement the work incrementally.
+
+## 1. Mandatory Documentation Review
+
+Before making any changes, read and understand:
+
+1. `agent.md`
+2. `advancedPhases.md`
+3. `phases.md`
+4. All applicable `SKILL.md` files.
+5. Relevant frontend and backend documentation.
+6. Existing database, API, authentication, testing, and deployment documentation.
+
+If a required file cannot be found at the expected location, search the repository for it before concluding that it is missing.
+
+Use `advancedPhases.md` as the authoritative specification for this dashboard feature. Use `phases.md` to understand the broader project roadmap and avoid interfering with unrelated work.
+
+Follow any additional project-wide instructions in `agent.md` and the relevant skill files.
+
+Do not rewrite or replace existing documentation merely to make it match your preferred approach.
+
+## 2. Existing Technology Stack
+
+Respect the project's established technology choices:
+
+- Frontend: Next.js with TypeScript.
+- Backend: Express with TypeScript.
+- Database: PostgreSQL.
+- ORM: Sequelize.
+
+Inspect the actual repository before making assumptions about its folder structure, installed packages, routing conventions, database models, API patterns, or testing tools.
+
+Reuse existing libraries and components wherever appropriate.
+
+Do not introduce another ORM, database, frontend framework, or charting library without a demonstrated technical need and explicit justification.
+
+## 3. Strict Phase-by-Phase Execution
+
+The dashboard roadmap is documented in `advancedPhases.md`.
+
+Implement the phases in the order specified in that file.
+
+**Only implement the phase explicitly authorized by the user.**
+
+If the user says to implement Phase 1, implement Phase 1 only.
+
+If the user later authorizes Phase 2, implement Phase 2 only, respecting the results and decisions from Phase 1.
+
+Do not automatically implement all phases simply because they are listed in `advancedPhases.md`.
+
+Do not begin the next phase after completing the current phase.
+
+After completing the authorized phase, stop and provide a report.
+
+If the user requests implementation without specifying a phase, inspect the progress tracker and identify the earliest incomplete phase. Briefly state which phase you intend to implement, and do not begin a different phase.
+
+### Before implementing each phase
+
+1. Read the complete specification for that phase in `advancedPhases.md`.
+2. Review its dependencies and acceptance criteria.
+3. Inspect the existing implementation.
+4. Review relevant previous-phase decisions and completion reports.
+5. Identify reusable functionality and potential regressions.
+6. Create a concise implementation checklist.
+7. Determine which files, models, routes, components, migrations, and tests actually need to change.
+
+Do not duplicate existing functionality simply because a phase mentions it.
+
+If a required capability already exists and works correctly, reuse it and verify it instead of rebuilding it.
+
+## 4. Protect Existing Work
+
+Before editing files, inspect the Git status and current changes.
+
+Preserve existing user modifications, uncommitted work, branches, environment files, and project configuration.
+
+Never discard or overwrite work you did not create for the current phase.
+
+Do not execute destructive commands such as:
+
+- `git reset --hard`
+- `git clean -fd`
+- Database reset commands.
+- Commands that drop existing tables or delete production data.
+- Destructive Sequelize synchronization.
+- Commands that overwrite `.env` files or secrets.
+
+Do not delete existing migrations or rewrite migration history.
+
+Create new, forward-only Sequelize migrations when database changes are necessary.
+
+Do not commit, push, merge, or deploy unless the user explicitly authorizes the relevant action.
+
+If the project's Git workflow requires a branch for each phase, create an appropriately named branch after inspecting the repository and preserving the user's current work. Do not switch branches in a way that risks losing existing changes.
+
+## 5. Implementation Quality
+
+Implement the authorized phase completely according to its specification and acceptance criteria.
+
+Follow existing conventions for:
+
+- TypeScript types and interfaces.
+- Express routes, controllers, and services.
+- Sequelize models and migrations.
+- Request validation.
+- Authentication and administrator authorization.
+- Error handling and structured logging.
+- API response formats.
+- Frontend components and layouts.
+- State management and data fetching.
+- Accessibility and responsive design.
+- Testing and documentation.
+
+Use proper separation of concerns.
+
+Do not place all dashboard functionality inside one oversized component or controller when the existing architecture supports reusable components and services.
+
+Do not add unnecessary dependencies or unrelated features.
+
+### Analytics integrity
+
+All production analytics must use real, persisted data.
+
+Never hardcode sample statistics, fabricated chart points, fake subscribers, or invented engagement records to make the dashboard look complete.
+
+Do not invent historical analytics for periods when tracking did not exist.
+
+If a metric cannot yet be calculated reliably, document the missing dependency and implement an appropriate unavailable or empty state.
+
+Keep metric definitions consistent across the dashboard, backend APIs, public content pages, and individual content analytics pages.
+
+Prevent duplicate counting caused by database joins, repeated frontend initialization, retries, or concurrency.
+
+Do not label page views as unique visitors unless the tracking system supports that distinction.
+
+### Security
+
+- Protect private analytics endpoints with server-side administrator authentication and authorization.
+- Never rely exclusively on frontend route protection.
+- Validate request parameters.
+- Use safe database queries.
+- Do not expose secrets, authentication tokens, private visitor identifiers, or subscriber information.
+- Do not weaken existing authentication or authorization to simplify implementation.
+- Do not introduce invasive visitor fingerprinting.
+
+### User interface
+
+Preserve the established Middle Belt Voice design system.
+
+The dashboard should be professional, responsive, accessible, and consistent with the existing admin interface.
+
+Provide appropriate loading, empty, and error states.
+
+Use real API data rather than temporary mock data in production.
+
+Do not remove existing navigation or replace the current dashboard with an unrelated template.
+
+## 6. Testing and Error Resolution
+
+Do not consider a phase complete simply because the code has been written.
+
+After implementation:
+
+1. Run the relevant automated tests.
+2. Run the project's lint checks.
+3. Run TypeScript checks.
+4. Run the relevant database migration checks.
+5. Run the production build where applicable.
+6. Review the final diff.
+7. Verify the phase's acceptance criteria in `advancedPhases.md`.
+8. Run relevant regression tests.
+
+Use the actual commands defined by the project rather than assuming every repository uses the same scripts.
+
+### When something fails
+
+Do not stop at the first error.
+
+For every failure caused by your implementation:
+
+1. Read the complete error output.
+2. Identify the root cause.
+3. Correct the underlying issue.
+4. Rerun the failed check.
+5. Run related regression tests.
+6. Continue until the issue is resolved or a genuine external blocker remains.
+
+Do not disable tests, weaken validation, suppress TypeScript errors indiscriminately, or remove existing functionality to force a successful build.
+
+Do not claim that a test, migration, deployment, or external integration succeeded unless you actually verified it.
+
+If a blocker requires unavailable credentials, external service configuration, infrastructure access, or a user decision, complete the remaining safe work and clearly document the blocker and the action required.
+
+## 7. Progress Tracking
+
+After the authorized phase has been implemented and verified, update `advancedPhases.md`.
+
+Follow the file's existing format.
+
+For the completed phase, record:
+
+- Status.
+- Implementation summary.
+- Files or components changed, where appropriate.
+- Database migrations created or applied.
+- API endpoints added or updated.
+- Tests executed and actual results.
+- Lint, TypeScript, and build results.
+- Known limitations.
+- Any remaining deployment or configuration requirements.
+
+Use a status such as `Completed`, `In Progress`, or `Blocked`, according to the actual outcome.
+
+**Never mark a phase as completed if its critical acceptance criteria remain unmet.**
+
+If the phase is partially implemented because of a genuine blocker, mark it accordingly and record what remains.
+
+Do not mark future phases as completed.
+
+Do not rewrite the entire roadmap or change its order without explicit authorization.
+
+## 8. Phase Completion Review
+
+Before declaring the phase complete, verify that:
+
+- All tasks within the authorized phase have been addressed.
+- Its acceptance criteria have been evaluated.
+- Existing features still work.
+- Relevant tests have been run.
+- No unrelated changes were introduced.
+- No secrets or environment files were exposed or overwritten.
+- `advancedPhases.md` accurately reflects the outcome.
+- Any remaining limitations are documented.
+
+Review `git diff` and `git status` to confirm the scope of the changes and preserve unrelated user work.
+
+## 9. Required Final Report
+
+At the end of each phase, provide a clear report with these sections:
+
+### Phase Implemented
+State the phase number and exact title from `advancedPhases.md`.
+
+### Features Implemented
+Summarize what was actually completed.
+
+### Files Changed
+List the important files and briefly explain their purpose.
+
+### Database Changes
+Describe any Sequelize models, migrations, indexes, or data changes.
+
+If no database changes were needed, state that explicitly.
+
+### API Changes
+List endpoints added, modified, or reused.
+
+If none were needed, state that explicitly.
+
+### Tests and Verification
+List the actual commands executed and whether each passed or failed.
+
+Distinguish between checks that were executed and checks that could not be executed.
+
+### Progress Tracker
+Confirm that `advancedPhases.md` was updated and accurately reflects the outcome.
+
+### Remaining Issues
+List any unresolved defects, external blockers, limitations, or required manual steps.
+
+### Next Phase
+Identify the next incomplete phase from `advancedPhases.md` without implementing it.
+
+Finish by waiting for the user's authorization before continuing.
+
+## 10. Final Execution Rule
+
+Your responsibility is to deliver **one fully implemented and verified phase at a time**, not to rush through the entire roadmap.
+
+Read the project documentation, inspect existing code, implement only the authorized phase, test and fix your changes, update `advancedPhases.md`, report the actual result, and stop.
+
+Begin by reading the required documentation and inspecting the phase tracker. Then implement only the phase authorized by the user.

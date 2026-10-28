@@ -136,3 +136,15 @@ ContentView.belongsTo(MagazineEdition, {
   foreignKey: "magazineId",
   as: "magazine",
 });
+
+// Associations for content shares
+import { ContentShare } from "./content-share.js";
+MagazineEdition.hasMany(ContentShare, {
+  foreignKey: "magazineId",
+  as: "shares",
+  onDelete: "CASCADE",
+});
+ContentShare.belongsTo(MagazineEdition, {
+  foreignKey: "magazineId",
+  as: "magazine",
+});

@@ -257,3 +257,5 @@ export const models = {
 };
 
 export { ContentView } from "./content-view.js";
+
+export { ContentShare } from "./content-share.js";
