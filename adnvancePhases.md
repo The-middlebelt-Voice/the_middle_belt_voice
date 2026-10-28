@@ -232,6 +232,7 @@ All periods are half-open intervals `[start, end)` and are evaluated server-side
 **Status:** Completed
 **Completed:** 2026-10-29
 **Branch:** main
+**Commit:** `2b7e0d1` (pushed to `origin/main`)
 **Notes:** Phase 2 is implemented and verified. The authorized scope also delivered adjacent admin analytics and subscriber-management work that belongs to later phases; those phases remain incomplete and are not marked complete here.
 
 ## Implementation Summary
@@ -356,6 +357,7 @@ If needed:
 **Status:** Completed
 **Completed:** 2026-10-29
 **Branch:** main
+**Commit:** `2b7e0d1` (pushed to `origin/main`)
 **Notes:** Phase 3 backend services and APIs are implemented and verified. No later phase UI work was started.
 
 ## Implementation Summary
@@ -481,6 +483,7 @@ Return category-level content and engagement metrics using the existing category
 **Status:** Completed
 **Completed:** 2026-10-29
 **Branch:** main
+**Commit:** `2b7e0d1` (pushed to `origin/main`)
 **Notes:** Implemented the analytics-backed `/admin` landing dashboard. No Phase 5 charting or ranking work was started.
 
 ## Implementation Summary
@@ -664,6 +667,7 @@ Apply the selected date range consistently to the charts and rankings.
 **Status:** Completed
 **Completed:** 2026-10-29
 **Branch:** main
+**Commit:** `2b7e0d1` (pushed to `origin/main`)
 **Notes:** Implemented Phase 6 on the existing Phase 3 analytics APIs and Phase 4 dashboard foundation. Phase 5 remains incomplete and was not started; no Phase 5 charts, Top 20 ranking, or ranking-metric table were added.
 
 ## Implementation Summary
