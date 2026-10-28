@@ -8,20 +8,20 @@ export function HomeHeroNew() {
   return (
     <section className="relative overflow-hidden border-b-0">
       <HeroCarousel />
-      <div className="relative mx-auto flex min-h-[80vh] w-full max-w-7xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6 lg:px-8">
-        <div className="max-w-5xl">
+      <div className="relative mx-auto flex min-h-[70vh] w-full max-w-7xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6 lg:px-8 lg:py-16">
+        <div className="max-w-4xl">
           <FadeIn delay={150}>
             <p className="text-xs font-semibold uppercase tracking-[0.32em] text-gold">
               The Middle Belt Voice
             </p>
           </FadeIn>
           <FadeIn delay={300}>
-            <h1 className="mt-6 text-balance font-editorial text-5xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl xl:text-8xl">
+            <h1 className="mt-4 text-balance font-editorial text-4xl font-semibold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
               Reporting from Nigeria&apos;s Middle Belt
             </h1>
           </FadeIn>
           <FadeIn delay={450}>
-            <p className="mx-auto mt-6 max-w-3xl text-pretty text-lg leading-relaxed text-white/80 sm:text-xl">
+            <p className="mx-auto mt-5 max-w-3xl text-pretty text-lg leading-relaxed text-white/80">
               Political news, public affairs, analysis and digital magazines
               focused on the people, places and issues shaping the region.
             </p>
