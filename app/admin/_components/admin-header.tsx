@@ -14,7 +14,15 @@ interface AdminHeaderProps {
   isSigningOut?: boolean;
 }
 
-const adminNavLinks = [
+// ADDED: type so `permission` is recognised as an optional field
+type AdminNavLink = {
+  href: string;
+  label: string;
+  permission?: string;
+};
+
+// CHANGED: added the `: AdminNavLink[]` annotation
+const adminNavLinks: AdminNavLink[] = [
   { href: "/admin/content/articles", label: "Articles" },
   { href: "/admin/content/categories", label: "Categories" },
   { href: "/admin/content/magazines", label: "Magazines" },
@@ -54,7 +62,7 @@ export function AdminHeader({
         <div className="h-5 w-px shrink-0 bg-line" aria-hidden="true" />
 
         {/* Nav links */}
-        <nav
+        {/* <nav
           aria-label="Administration navigation"
           className="flex flex-1 items-center gap-0.5 overflow-x-auto"
         >
@@ -65,7 +73,19 @@ export function AdminHeader({
               !permissions.includes(link.permission)
             ) {
               return null;
-            }
+            } */}
+
+            
+
+            <nav
+  aria-label="Administration navigation"
+  className="flex flex-1 items-center gap-0.5 overflow-x-auto"
+>
+  {adminNavLinks.map((link) => {
+    // Check permission if required
+    if (link.permission && !permissions.includes(link.permission)) {
+      return null;
+    }
 
             const isActive =
               pathname === link.href ||
