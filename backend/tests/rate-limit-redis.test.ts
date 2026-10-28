@@ -8,17 +8,28 @@ import {
   type SharedRateLimitStore,
 } from "../src/middleware/rate-limit-redis.js";
 
-const testRedisUrl = process.env.TEST_REDIS_URL;
+const testRedisUrl = process.env.TEST_REDIS_URL?.trim();
+const configuredRedisUrl = process.env.REDIS_URL?.trim();
 
-if (testRedisUrl) {
+if (!testRedisUrl) {
+  console.info(
+    "Redis rate-limit tests skipped: set TEST_REDIS_URL to a disposable Redis instance to run them.",
+  );
+} else {
   const protocol = new URL(testRedisUrl).protocol;
 
   if (!["redis:", "rediss:"].includes(protocol)) {
     throw new Error("TEST_REDIS_URL must use redis:// or rediss://");
   }
+
+  if (configuredRedisUrl && testRedisUrl === configuredRedisUrl) {
+    throw new Error(
+      "TEST_REDIS_URL must point to a disposable Redis instance, not the application REDIS_URL",
+    );
+  }
 }
 
-const describeRedis = testRedisUrl ? describe : describe.skip;
+const describeRedis = describe.skipIf(!testRedisUrl);
 
 function createLimitedApp(
   store: SharedRateLimitStore,

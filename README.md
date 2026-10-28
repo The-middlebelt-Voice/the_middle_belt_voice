@@ -396,7 +396,10 @@ TEST_REDIS_URL=redis://localhost:6379 pnpm --dir backend test:redis
 The tests verify shared counters across separate Redis clients, fail-closed
 behavior after the connection closes, and safe startup failure. They are skipped
 by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
-scripts set `REDIS_URL=` so a real configured Redis is never contacted.
+scripts set both `REDIS_URL=` and `TEST_REDIS_URL=` so a configured application
+Redis or stale test Redis is never contacted during the routine test flow. The
+dedicated Redis command rejects a `TEST_REDIS_URL` that is identical to the
+application `REDIS_URL`.
 
 ## Transactional email
 
