@@ -14,6 +14,7 @@ export interface PublicAdminUser {
   id: string;
   email: string;
   displayName: string;
+  profileImageUrl?: string | null;
   role: {
     id: string;
     name: string;

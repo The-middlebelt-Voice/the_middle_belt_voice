@@ -16,6 +16,7 @@ export class AdminUser extends Model<
   declare email: string;
   declare passwordHash: string;
   declare displayName: string;
+  declare profileImageUrl: CreationOptional<string | null>;
   declare roleId: string;
   declare isActive: CreationOptional<boolean>;
   declare lastLoginAt: CreationOptional<Date | null>;
@@ -43,6 +44,10 @@ AdminUser.init(
     displayName: {
       type: DataTypes.STRING(120),
       allowNull: false,
+    },
+    profileImageUrl: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     roleId: {
       type: DataTypes.UUID,

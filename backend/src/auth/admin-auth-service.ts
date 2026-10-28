@@ -60,6 +60,7 @@ export function serializeAdminUser(user: AdminUser): PublicAdminUser {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    profileImageUrl: (user as any).profileImageUrl ?? null,
     role: {
       id: user.role.id,
       name: user.role.name,

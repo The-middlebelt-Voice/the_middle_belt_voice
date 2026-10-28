@@ -15,6 +15,7 @@ export default function AdminSettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -35,6 +36,48 @@ export default function AdminSettingsPage() {
       })
       .finally(() => setIsLoading(false));
   }, [router]);
+
+  async function handleProfileImageUpload(file: File) {
+    setError("");
+    setSuccess("");
+    setIsUploading(true);
+    const csrfToken = readCsrfToken();
+    if (!csrfToken) {
+      setError("Session expired. Please sign in again.");
+      setIsUploading(false);
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("visibility", "public");
+      const apiBase = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/admin/media`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
+        body: formData,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error?.message || "Upload failed");
+      }
+      const data = await res.json();
+      const url = data?.data?.publicUrl || "";
+      if (url) {
+        setProfileImage(url);
+        setSuccess("Profile picture uploaded");
+      } else {
+        throw new Error("Upload succeeded but no URL returned");
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault();
@@ -112,13 +155,31 @@ export default function AdminSettingsPage() {
       <form onSubmit={handleProfileSave} className="mb-8 rounded-lg border border-line bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold text-midnight">Profile</h2>
         <div className="mb-4">
-          <label className="mb-1 block text-sm font-medium text-midnight">Profile Picture URL</label>
+          <label className="mb-1 block text-sm font-medium text-midnight">Profile Picture</label>
+          {profileImage ? (
+            <div className="mb-3">
+              <img src={profileImage} alt="Profile" className="h-20 w-20 rounded-full object-cover" />
+            </div>
+          ) : null}
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                void handleProfileImageUpload(file);
+              }
+            }}
+            className="w-full rounded-md border border-line px-3 py-2 text-sm"
+            disabled={isUploading}
+          />
+          {isUploading ? <p className="mt-1 text-xs text-midnight/70">Uploading...</p> : null}
           <input
             type="url"
             value={profileImage}
             onChange={(e) => setProfileImage(e.target.value)}
-            className="w-full rounded-md border border-line px-3 py-2 text-sm"
-            placeholder="https://example.com/photo.jpg"
+            className="mt-2 w-full rounded-md border border-line px-3 py-2 text-sm"
+            placeholder="https://example.com/photo.jpg or uploaded URL"
           />
         </div>
         <div className="mb-4">
