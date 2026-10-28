@@ -16,7 +16,7 @@ export function HomeHeroNew() {
             </p>
           </FadeIn>
           <FadeIn delay={300}>
-            <h1 className="mt-4 text-balance font-editorial text-4xl font-semibold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
+            <h1 className="mt-4 max-w-4xl text-balance font-editorial text-4xl font-semibold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
               Reporting from Nigeria&apos;s Middle Belt
             </h1>
           </FadeIn>
