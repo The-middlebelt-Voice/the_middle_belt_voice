@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BreakingNewsStrip } from "@/components/layout/breaking-news-strip";
+import { SubheadBanner } from "@/components/subhead-banner";
 import { fetchPublishedArticles } from "@/lib/api";
 
 type PublicFrameProps = {
@@ -36,10 +37,17 @@ export function PublicFrame({ children }: PublicFrameProps) {
         <SiteHeader />
       </Suspense>
 
-      {/* Breaking news strip — degrades gracefully if API is unavailable */}
-      <Suspense fallback={null}>
-        <NewsStrip />
-      </Suspense>
+      {/* Image and trending posts on same level */}
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+          <SubheadBanner />
+          <div className="ml-auto max-w-[40rem] overflow-hidden">
+            <Suspense fallback={null}>
+              <NewsStrip />
+            </Suspense>
+          </div>
+        </div>
+      </div>
 
       <main
         id="main-content"
