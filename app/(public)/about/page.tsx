@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { createPageMetadata } from "@/lib/metadata";
 import { coverageAreas, siteConfig } from "@/lib/site";
+import { PageHeroImage } from "@/components/page-hero-image";
+
 
 export const metadata = createPageMetadata({
   title: "About",

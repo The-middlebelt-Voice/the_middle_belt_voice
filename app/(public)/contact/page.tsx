@@ -5,6 +5,9 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { getPublicContactEmail } from "@/lib/contact";
 import { createPageMetadata } from "@/lib/metadata";
+import { PageHeroImage } from "@/components/page-hero-image";
+// or, if it's a default export:
+// import PageHeroImage from "@/components/page-hero-image";
 
 export const metadata = createPageMetadata({
   title: "Contact",
