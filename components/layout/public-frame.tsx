@@ -39,9 +39,9 @@ export function PublicFrame({ children }: PublicFrameProps) {
 
       {/* Image and trending posts on same level */}
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+        <div className="flex items-center justify-between gap-6">
           <SubheadBanner />
-          <div className="ml-auto max-w-[40rem] overflow-hidden">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <Suspense fallback={null}>
               <NewsStrip />
             </Suspense>
