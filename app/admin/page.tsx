@@ -7,6 +7,8 @@ import {
   AdminApiError,
   adminApi,
   type AdminAnalyticsOverview,
+  type AdminDashboardActivity,
+  type AdminDashboardOperations,
   type AdminSessionData,
 } from "@/lib/admin-api";
 import { createMessagingSocket } from "@/lib/messaging-socket";
@@ -15,6 +17,8 @@ import {
   DashboardMetricCard,
   formatMetricNumber,
 } from "@/app/admin/_components/dashboard-metric-card";
+import { EditorialOperations } from "@/app/admin/_components/editorial-operations";
+import { RecentActivity } from "@/app/admin/_components/recent-activity";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -143,7 +147,16 @@ export default function AdminHomePage() {
   const [days, setDays] = useState(30);
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [activity, setActivity] = useState<AdminDashboardActivity | null>(null);
+  const [isActivityLoading, setIsActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [operations, setOperations] =
+    useState<AdminDashboardOperations | null>(null);
+  const [isOperationsLoading, setIsOperationsLoading] = useState(false);
+  const [operationsError, setOperationsError] = useState("");
   const requestIdRef = useRef(0);
+  const activityRequestIdRef = useRef(0);
+  const operationsRequestIdRef = useRef(0);
   const [socket] = useState(() => createMessagingSocket());
 
   const canViewAnalytics = Boolean(
@@ -243,6 +256,85 @@ export default function AdminHomePage() {
 
     return () => window.clearTimeout(timer);
   }, [session, canViewAnalytics, loadAnalytics]);
+
+  const loadActivity = useCallback(async () => {
+    const requestId = ++activityRequestIdRef.current;
+    setIsActivityLoading(true);
+    setActivityError("");
+
+    try {
+      const data = await adminApi.getDashboardActivity(12);
+
+      if (requestId !== activityRequestIdRef.current) return;
+
+      setActivity(data);
+    } catch (requestError) {
+      if (requestId !== activityRequestIdRef.current) return;
+
+      if (
+        requestError instanceof AdminApiError &&
+        requestError.status === 401
+      ) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setActivityError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Recent editorial activity could not be loaded.",
+      );
+    } finally {
+      if (requestId === activityRequestIdRef.current) {
+        setIsActivityLoading(false);
+      }
+    }
+  }, [router]);
+
+  const loadOperations = useCallback(async () => {
+    const requestId = ++operationsRequestIdRef.current;
+    setIsOperationsLoading(true);
+    setOperationsError("");
+
+    try {
+      const data = await adminApi.getDashboardOperations();
+
+      if (requestId !== operationsRequestIdRef.current) return;
+
+      setOperations(data);
+    } catch (requestError) {
+      if (requestId !== operationsRequestIdRef.current) return;
+
+      if (
+        requestError instanceof AdminApiError &&
+        requestError.status === 401
+      ) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setOperationsError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Editorial operations could not be loaded.",
+      );
+    } finally {
+      if (requestId === operationsRequestIdRef.current) {
+        setIsOperationsLoading(false);
+      }
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    const timer = window.setTimeout(() => {
+      void loadActivity();
+      void loadOperations();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, loadActivity, loadOperations]);
 
   async function handleLogout() {
     setIsSigningOut(true);
@@ -666,6 +758,22 @@ export default function AdminHomePage() {
             </Notice>
           </div>
         )}
+
+        <EditorialOperations
+          operations={operations}
+          isLoading={isOperationsLoading}
+          error={operationsError}
+          onRetry={() => void loadOperations()}
+        />
+
+        <div className="animate-fade-up animation-delay-200 mt-8">
+          <RecentActivity
+            activity={activity}
+            isLoading={isActivityLoading}
+            error={activityError}
+            onRetry={() => void loadActivity()}
+          />
+        </div>
 
         <section
           aria-labelledby="manage-heading"

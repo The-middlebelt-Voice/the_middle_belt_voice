@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { z } from "zod";
+import { parseInput } from "../auth/validation.js";
+import {
+  getAuthContext,
+  requireAuth,
+  requirePermission,
+} from "../middleware/auth.js";
 import { Article } from "../models/article.js";
 import { Category } from "../models/category.js";
 import { MagazineEdition as Magazine } from "../models/magazine-edition.js";
@@ -9,6 +15,12 @@ import { MediaAsset } from "../models/media-asset.js";
 import { EmailSubscription as Subscription } from "../models/email-subscription.js";
 import { Notification } from "../models/notification.js";
 import { Op } from "sequelize";
+import { getDashboardActivity } from "../dashboard/activity.js";
+import { getDashboardOperations } from "../dashboard/operations.js";
+
+const activityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(30).default(12),
+});
 
 export function createAdminDashboardRouter(): Router {
   const router = Router();
@@ -18,6 +30,38 @@ export function createAdminDashboardRouter(): Router {
     response.setHeader("Cache-Control", "no-store");
     next();
   });
+
+  router.get(
+    "/activity",
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(request);
+        const query = parseInput(activityQuerySchema, request.query);
+        const activity = await getDashboardActivity({
+          limit: query.limit,
+          permissions: auth.permissions,
+        });
+
+        response.status(200).json({ data: activity });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.get(
+    "/operations",
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(request);
+        const operations = await getDashboardOperations(auth.permissions);
+
+        response.status(200).json({ data: operations });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   router.get(
     "/overview",

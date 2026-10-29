@@ -969,6 +969,69 @@ Do not duplicate subscription management or send unsolicited emails.
 
 # Phase 8 — Recent Activity and Editorial Operations
 
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** `feat/dashboard-analytics`
+**Commit:** Not created; awaiting explicit user authorization.
+**Notes:** Phase 8 reuses the existing audit log and comment records. It does not add a second activity store, fabricate background-job health, or expose private reader details.
+
+## Implementation Summary
+- Added a permission-filtered recent activity feed to `/admin`, covering article and magazine lifecycle events, category administration, comment submissions and moderation, subscription lifecycle events, and guest-conversation actions.
+- Merged persisted audit events with comment submissions from the existing comments table, sorted by stored timestamps, and applied a bounded API limit.
+- Scoped activity server-side by role permission: `content:manage`, `magazines:manage`, `comments:moderate`, `subscriptions:read`, and `messages:manage`.
+- Added an editorial operations summary for drafts, articles in review, future and overdue schedules, pending comments, and reliably detectable media issues.
+- Added links from every activity item and operation section to the relevant management page.
+- Added loading, empty, error, retry, and permission-restricted states to the dashboard.
+- Avoided exposing comment bodies, subscriber emails, guest identifiers, message contents, or private media details.
+
+## Files Changed
+- `backend/src/dashboard/activity.ts`: permission-aware activity definitions, audit/comment merge, title resolution, actors, timestamps, and admin links.
+- `backend/src/dashboard/operations.ts`: permission-scoped draft, schedule, comment, media, and unavailable background-job summaries.
+- `backend/src/routes/admin-dashboard.ts`: protected activity and operations endpoints with validated limits and `no-store`.
+- `backend/tests/dashboard.test.ts`: authorization, role scoping, privacy, merging, ordering, and operations coverage.
+- `backend/package.json`: added the dashboard integration test to the disposable-database suite.
+- `lib/admin-api.ts`: dashboard activity and operations response types and client methods.
+- `app/admin/page.tsx`: concurrent activity/operations loading, retry handling, session-expiry handling, and dashboard composition.
+- `app/admin/_components/recent-activity.tsx`: activity feed with category labels, actors, links, skeleton, empty, and error states.
+- `app/admin/_components/editorial-operations.tsx`: operational summary cards with permission-aware sections and links.
+- `README.md`: documented dashboard features and endpoints.
+- `adnvancePhases.md`: recorded Phase 8 completion and verification.
+
+## Database and API Changes
+- No database model, migration, index, stored-data, or dependency change was required.
+- Added `GET /api/admin/dashboard/activity?limit=1..30`, protected by `requireAuth` and filtered per event using server-side role permissions. It returns merged persisted audit/comment activity with no private message, email, guest, or comment-body data.
+- Added `GET /api/admin/dashboard/operations`, protected by `requireAuth`, returning only operational sections permitted for the current role.
+- No existing endpoint, response field, permission, or dashboard feature was removed or weakened.
+
+## Validation
+- `pnpm typecheck` — passed.
+- `pnpm api:typecheck` — passed.
+- Targeted ESLint for every changed frontend and backend source/test file — passed.
+- Targeted dashboard integration tests with disposable PostgreSQL — 4 passed.
+- Full selected DB suite with disposable PostgreSQL — 123 passed across 11 files.
+- `pnpm build` — passed.
+- `pnpm api:build` — passed.
+- Full repository lint remains non-green for pre-existing unrelated issues and generated build output; no changed file reported a lint error.
+- An authenticated browser-level visual walkthrough was not performed in this environment. Contracts were verified through API integration tests, TypeScript checks, targeted linting, and production builds.
+
+## Acceptance Criteria
+- [x] Activity items reflect persisted audit events or persisted comment submissions.
+- [x] Article, magazine, update, comment, subscription, and important administrative actions are represented where records exist.
+- [x] Activity links open the relevant administration pages.
+- [x] The feed is limited by the API and remains bounded with larger datasets.
+- [x] Persisted timestamps are used and private visitor/message details are not exposed.
+- [x] Drafts, upcoming and overdue schedules, pending comments, and detectable media issues are summarized from real records.
+- [x] Unavailable background-job data is reported as unsupported rather than fabricated.
+- [x] Dashboard loading, empty, error, retry, and permission-restricted states are available.
+- [x] Existing dashboard analytics, navigation, and content management remain intact.
+
+## Known Limitations
+- Recent activity is capped at 30 events by the API and shows the latest 12 on `/admin`; it is not cursor-paginated or date-filtered.
+- Audit coverage depends on events already recorded by existing services. Comment submissions come directly from the comments table because they do not have a separate audit event.
+- Sensitive authentication and staff-management audit events are intentionally excluded because this editorial feed has no matching management destination.
+- Failed background jobs cannot be reported because scheduling is currently in-process and job attempts are not persisted.
+- Media checks validate persisted references and metadata, not remote object existence or file contents. Database constraints normally prevent a published magazine from having no file; the summary still surfaces inconsistent or detached references if present.
+
 ## Objective
 Turn the dashboard into a daily control centre for the administrator.
 

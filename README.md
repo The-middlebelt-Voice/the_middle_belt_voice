@@ -158,7 +158,9 @@ Administrative foundations include:
   charts, newsletter subscriber growth and recent lifecycle activity, a
   metric-switchable Top 20 content ranking, category rankings, most-commented
   content, recent publication performance, and responsive loading, empty, and
-  error states.
+  error states. The dashboard also includes a permission-filtered recent
+  activity feed and editorial operations summary for drafts, scheduled
+  content, pending comments, and detectable media issues.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
 - Structured request logging, security headers, CORS allowlisting, request body
@@ -676,6 +678,18 @@ are not yet part of the default validation suite.
   `POST /login`, `POST /logout`, `POST /logout-all`, `GET /me`,
   `POST /password/forgot`, and `POST /password/reset`.
 - `GET /api/admin/audit-logs` is restricted to the `audit:read` permission.
+- Admin dashboard endpoints live under `/api/admin/dashboard` and require an
+  authenticated administrator plus `Cache-Control: no-store`:
+  `GET /activity?limit=1..30` and `GET /operations`.
+  - Activity merges persisted audit events with comment submissions, uses
+    stored timestamps, and filters each item against the administrator's role
+    permissions. It does not expose comment bodies, subscriber emails, guest
+    identifiers, or message contents.
+  - Operations is section-filtered by permission and reports drafts, scheduled
+    articles and overdue schedules, pending comments, and reliably detectable
+    media issues. Failed background-job counts are not reported because
+    publication scheduling is currently in-process and does not persist
+    attempts.
 - Anonymous reader interaction endpoints live under `/api/articles/:slug`:
   `GET /interactions?page=&limit=`, `POST /likes`, `DELETE /likes`, and
   `POST /comments`. They return `Cache-Control: no-store` and `Vary: Cookie`.
