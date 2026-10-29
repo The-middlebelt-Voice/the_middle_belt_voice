@@ -145,12 +145,12 @@ function SidebarContent({
           className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           aria-label="The Middle Belt Voice — Administration"
         >
-          <span
-            className="grid size-8 shrink-0 place-items-center border border-amber-400/60 bg-white/10 text-[0.55rem] font-bold tracking-[0.14em] text-white"
-            aria-hidden="true"
-          >
-            MBV
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo.png"
+            alt="The Middle Belt Voice"
+            className="h-8 w-auto shrink-0 object-contain"
+          />
           <div className="leading-tight">
             <p className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-amber-300/80">
               The Middle Belt Voice

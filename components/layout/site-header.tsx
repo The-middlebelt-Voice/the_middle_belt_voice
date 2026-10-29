@@ -21,7 +21,7 @@ export function SiteHeader() {
           className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 text-white focus-ring rounded"
         >
           <img
-            src="/images/subhead.png"
+            src="/images/logo.png"
             alt="The Middle Belt Voice"
             className="h-10 w-auto shrink-0 object-contain"
           />

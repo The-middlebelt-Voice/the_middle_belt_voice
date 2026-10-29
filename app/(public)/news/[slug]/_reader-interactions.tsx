@@ -208,14 +208,15 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
   function handleLikeToggle() {
     const current = likesRef.current;
 
-    if (!current) {
-      return;
-    }
+    // If interactions failed to load, default to unliked state (count: 0)
+    // and attempt to like. The server will return the actual state.
+    const fallback: ArticleInteractions["likes"] = { count: 0, liked: false };
+    const base = current ?? fallback;
 
-    const desiredLiked = !current.liked;
+    const desiredLiked = !base.liked;
     const optimistic = {
       liked: desiredLiked,
-      count: Math.max(0, current.count + (desiredLiked ? 1 : -1)),
+      count: Math.max(0, base.count + (desiredLiked ? 1 : -1)),
     };
 
     setLikeError("");
@@ -394,7 +395,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
             <button
               type="button"
               onClick={handleLikeToggle}
-              disabled={!interactions}
+              disabled={isLoading || isLikePending}
               aria-pressed={liked}
               aria-busy={isLikePending}
               className="btn-transition inline-flex min-h-11 items-center gap-2.5 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold text-midnight shadow-sm hover:border-midnight/40 hover:bg-mist focus-ring disabled:cursor-not-allowed disabled:opacity-60"
