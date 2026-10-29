@@ -34,6 +34,79 @@ export interface AdminDashboardOverview {
   notifications: { unread: number };
 }
 
+export type AdminDashboardActivityCategory =
+  | "content"
+  | "comments"
+  | "subscriptions"
+  | "messages"
+  | "administration";
+
+export interface AdminDashboardActivityItem {
+  id: string;
+  action: string;
+  category: AdminDashboardActivityCategory;
+  title: string;
+  description: string | null;
+  occurredAt: string;
+  actor: {
+    id: string | null;
+    displayName: string;
+    kind: "admin" | "reader" | "system";
+  };
+  href: string;
+}
+
+export interface AdminDashboardActivity {
+  items: AdminDashboardActivityItem[];
+  meta: {
+    limit: number;
+    generatedAt: string;
+  };
+}
+
+export interface AdminDashboardDraftSummary {
+  total: number;
+  articles: number;
+  articlesInReview: number;
+  magazines: number;
+  href: string;
+}
+
+export interface AdminDashboardScheduledSummary {
+  total: number;
+  overdue: number;
+  nextScheduledAt: string | null;
+  items: Array<{
+    id: string;
+    title: string;
+    scheduledFor: string;
+    href: string;
+  }>;
+  href: string;
+}
+
+export interface AdminDashboardOperations {
+  generatedAt: string;
+  drafts: AdminDashboardDraftSummary | null;
+  scheduled: AdminDashboardScheduledSummary | null;
+  comments: { pending: number; href: string } | null;
+  media: {
+    total: number;
+    items: Array<{
+      id: string;
+      contentType: "article" | "magazine";
+      title: string;
+      issue: string;
+      href: string;
+    }>;
+    href: string;
+  } | null;
+  backgroundJobs: {
+    supported: false;
+    reason: string;
+  } | null;
+}
+
 export type AdminAnalyticsGranularity = "day" | "week" | "month";
 
 export interface AdminAnalyticsPeriod {
@@ -265,14 +338,39 @@ export interface AdminAnalyticsContentDetail {
   slug: string;
   status: string;
   publishedAt: string | null;
+  category: { id: string; name: string; slug: string } | null;
   editionNumber: string | null;
   periodDays: number;
+  period: AdminAnalyticsPeriod;
   totalViews: number;
+  totalLikes: number;
+  totalComments: number;
   totalShares: number;
+  engagementActions: number;
+  engagementRate: number | null;
   previousViews: number;
+  previousLikes: number;
+  previousComments: number;
+  previousShares: number;
+  previousEngagementActions: number;
   viewChange: number;
   viewChangePercent: number | null;
-  viewsByDay: Array<{ date: string; views: number; shares: number }>;
+  likeChange: number;
+  likeChangePercent: number | null;
+  commentChange: number;
+  commentChangePercent: number | null;
+  shareChange: number;
+  shareChangePercent: number | null;
+  engagementActionsChange: number;
+  engagementActionsChangePercent: number | null;
+  viewsByDay: Array<{
+    date: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+  }>;
+  categoryPerformance: AdminAnalyticsCategory | null;
   sharesByPlatform: Array<{ platform: string; count: number }>;
 }
 
@@ -1241,6 +1339,18 @@ export const adminApi = {
       { method: "POST" },
       csrfToken,
     );
+  },
+
+  // ── Dashboard ───────────────────────────────────────────────────────────────
+
+  getDashboardActivity(limit = 12): Promise<AdminDashboardActivity> {
+    return request<AdminDashboardActivity>(
+      `/admin/dashboard/activity?limit=${limit}`,
+    );
+  },
+
+  getDashboardOperations(): Promise<AdminDashboardOperations> {
+    return request<AdminDashboardOperations>("/admin/dashboard/operations");
   },
 
   // ── Analytics ───────────────────────────────────────────────────────────────

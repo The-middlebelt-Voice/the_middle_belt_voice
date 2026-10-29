@@ -10,8 +10,8 @@ import { z } from "zod";
 import { parseInput } from "../auth/validation.js";
 import { ApiError } from "../errors/api-error.js";
 import {
-  ContentView,
   Article,
+  Category,
   MagazineEdition,
   ContentShare,
 } from "../models/index.js";
@@ -23,6 +23,8 @@ import {
   getAnalyticsSummary,
   getAnalyticsTimeSeries,
   getCategoryAnalytics,
+  getCategoryPerformance,
+  getContentAnalytics,
   getRecentContent,
   periodFields,
   rankContent,
@@ -194,7 +196,22 @@ router.get(
     const content =
       contentType === "article"
         ? await Article.findByPk(id, {
-            attributes: ["id", "title", "slug", "status", "publishedAt"],
+            attributes: [
+              "id",
+              "title",
+              "slug",
+              "status",
+              "publishedAt",
+              "categoryId",
+            ],
+            include: [
+              {
+                model: Category,
+                as: "category",
+                attributes: ["id", "name", "slug"],
+                required: false,
+              },
+            ],
           })
         : await MagazineEdition.findByPk(id, {
             attributes: [
@@ -211,91 +228,41 @@ router.get(
       throw new ApiError(404, "CONTENT_NOT_FOUND", "Content not found.");
     }
 
+    const article = contentType === "article" ? (content as Article) : null;
     const contentTypeWhere =
       contentType === "article"
         ? { contentType: "article" as const, articleId: id }
         : { contentType: "magazine" as const, magazineId: id };
+    const previousPeriod = {
+      start: previousSince,
+      end: since,
+      days: period.days,
+      granularity: period.granularity,
+    };
 
-    const [
-      totalViews,
-      previousViews,
-      totalShares,
-      dailyViews,
-      dailyShares,
-      sharesByPlatform,
-    ] = await Promise.all([
-      ContentView.count({
-        where: {
-          ...contentTypeWhere,
-          viewedAt: { [Op.gte]: since, [Op.lt]: end },
-        },
-      }),
-      ContentView.count({
-        where: {
-          ...contentTypeWhere,
-          viewedAt: { [Op.gte]: previousSince, [Op.lt]: since },
-        },
-      }),
-      ContentShare.count({
-        where: {
-          ...contentTypeWhere,
-          sharedAt: { [Op.gte]: since, [Op.lt]: end },
-        },
-      }),
-      ContentView.findAll({
-        where: {
-          ...contentTypeWhere,
-          viewedAt: { [Op.gte]: since, [Op.lt]: end },
-        },
-        attributes: [
-          [fn("date_trunc", "day", col("viewed_at")), "date"],
-          [fn("count", "*"), "count"],
-        ],
-        group: [fn("date_trunc", "day", col("viewed_at"))],
-        order: [[fn("date_trunc", "day", col("viewed_at")), "ASC"]],
-        raw: true,
-      }),
-      ContentShare.findAll({
-        where: {
-          ...contentTypeWhere,
-          sharedAt: { [Op.gte]: since, [Op.lt]: end },
-        },
-        attributes: [
-          [fn("date_trunc", "day", col("shared_at")), "date"],
-          [fn("count", "*"), "count"],
-        ],
-        group: [fn("date_trunc", "day", col("shared_at"))],
-        order: [[fn("date_trunc", "day", col("shared_at")), "ASC"]],
-        raw: true,
-      }),
-      ContentShare.findAll({
-        where: {
-          ...contentTypeWhere,
-          sharedAt: { [Op.gte]: since, [Op.lt]: end },
-        },
-        attributes: [
-          [fn("coalesce", col("platform"), "other"), "platform"],
-          [fn("count", "*"), "count"],
-        ],
-        group: [fn("coalesce", col("platform"), "other")],
-        order: [[fn("count", "*"), "DESC"]],
-        raw: true,
-      }),
-    ]);
-
-    const viewsByDate = new Map<string, number>(
-      (dailyViews as unknown as Array<{ date: string; count: number }>).map(
-        (row) => [String(row.date).slice(0, 10), Number(row.count)],
-      ),
-    );
-    const sharesByDate = new Map<string, number>(
-      (dailyShares as unknown as Array<{ date: string; count: number }>).map(
-        (row) => [String(row.date).slice(0, 10), Number(row.count)],
-      ),
-    );
-    const dates = Array.from(
-      new Set([...viewsByDate.keys(), ...sharesByDate.keys()]),
-    ).sort();
+    const [current, previous, categoryMetrics, sharesByPlatform] =
+      await Promise.all([
+        getContentAnalytics(contentType, id, period),
+        getContentAnalytics(contentType, id, previousPeriod, {
+          includeSeries: false,
+        }),
+        article?.categoryId
+          ? getCategoryPerformance(article.categoryId, period)
+          : Promise.resolve(null),
+        ContentShare.findAll({
+          where: {
+            ...contentTypeWhere,
+            sharedAt: { [Op.gte]: since, [Op.lt]: end },
+          },
+          attributes: [
+            [fn("coalesce", col("platform"), "other"), "platform"],
+            [fn("count", "*"), "count"],
+          ],
+          group: [fn("coalesce", col("platform"), "other")],
+          order: [[fn("count", "*"), "DESC"]],
+          raw: true,
+        }),
+      ]);
 
     res.json({
       contentType,
@@ -304,6 +271,13 @@ router.get(
       slug: content.slug,
       status: content.status,
       publishedAt: content.publishedAt,
+      category: article?.category
+        ? {
+            id: article.category.id,
+            name: article.category.name,
+            slug: article.category.slug,
+          }
+        : null,
       editionNumber:
         contentType === "magazine"
           ? (content as MagazineEdition).editionNumber
@@ -315,16 +289,39 @@ router.get(
         days: period.days,
         granularity: period.granularity,
       },
-      totalViews,
-      totalShares,
-      previousViews,
-      viewChange: totalViews - previousViews,
-      viewChangePercent: percentageChange(totalViews, previousViews),
-      viewsByDay: dates.map((date) => ({
-        date,
-        views: viewsByDate.get(date) ?? 0,
-        shares: sharesByDate.get(date) ?? 0,
-      })),
+      totalViews: current.views,
+      totalLikes: current.likes,
+      totalComments: current.comments,
+      totalShares: current.shares,
+      engagementActions: current.engagementActions,
+      engagementRate: current.engagementRate,
+      previousViews: previous.views,
+      previousLikes: previous.likes,
+      previousComments: previous.comments,
+      previousShares: previous.shares,
+      previousEngagementActions: previous.engagementActions,
+      viewChange: current.views - previous.views,
+      viewChangePercent: percentageChange(current.views, previous.views),
+      likeChange: current.likes - previous.likes,
+      likeChangePercent: percentageChange(current.likes, previous.likes),
+      commentChange: current.comments - previous.comments,
+      commentChangePercent: percentageChange(
+        current.comments,
+        previous.comments,
+      ),
+      shareChange: current.shares - previous.shares,
+      shareChangePercent: percentageChange(
+        current.shares,
+        previous.shares,
+      ),
+      engagementActionsChange:
+        current.engagementActions - previous.engagementActions,
+      engagementActionsChangePercent: percentageChange(
+        current.engagementActions,
+        previous.engagementActions,
+      ),
+      viewsByDay: current.series,
+      categoryPerformance: categoryMetrics,
       sharesByPlatform: (
         sharesByPlatform as unknown as Array<{
           platform: string | null;

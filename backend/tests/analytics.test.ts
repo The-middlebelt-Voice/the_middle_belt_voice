@@ -340,6 +340,8 @@ describeAnalytics("website analytics", () => {
     );
     expect(missing.status).toBe(404);
 
+    const guest = await createGuest();
+
     await ContentViewModel.create({
       contentType: "article",
       articleId: article.id,
@@ -353,6 +355,17 @@ describeAnalytics("website analytics", () => {
       platform: "copy-link",
       sharedAt: new Date(),
     });
+    await GuestLikeModel.create({
+      articleId: article.id,
+      guestId: guest.id,
+    });
+    await CommentModel.create({
+      articleId: article.id,
+      guestId: guest.id,
+      authorName: "Phase Nine Reader",
+      body: "An approved individual analytics comment.",
+      status: "approved",
+    });
 
     const detail = await adminAgent.get(
       `/api/admin/analytics/content/article/${article.id}?days=30`,
@@ -360,7 +373,28 @@ describeAnalytics("website analytics", () => {
     expect(detail.status).toBe(200);
     expect(detail.body.title).toBe(article.title);
     expect(detail.body.totalViews).toBe(1);
+    expect(detail.body.totalLikes).toBe(1);
+    expect(detail.body.totalComments).toBe(1);
     expect(detail.body.totalShares).toBe(1);
+    expect(detail.body.engagementActions).toBe(3);
+    expect(detail.body.engagementRate).toBe(300);
+    expect(detail.body.category).toMatchObject({ id: categoryId });
+    expect(detail.body.categoryPerformance).toMatchObject({
+      id: categoryId,
+      views: 1,
+      likes: 1,
+      comments: 1,
+      shares: 1,
+      engagementActions: 3,
+      engagementRate: 300,
+    });
+    expect(detail.body.period.granularity).toBe("day");
+    expect(
+      detail.body.viewsByDay.find(
+        (point: { date: string }) =>
+          point.date === new Date().toISOString().slice(0, 10),
+      ),
+    ).toMatchObject({ views: 1, likes: 1, comments: 1, shares: 1 });
     expect(detail.body.sharesByPlatform).toEqual([
       { platform: "copy-link", count: 1 },
     ]);

@@ -35,14 +35,21 @@ export async function getCategoryAnalytics(
   sort: CategorySort,
   page: number,
   limit: number,
+  categoryId?: string,
 ) {
-  const replacements = { start: period.start, end: period.end };
+  const replacements = {
+    start: period.start,
+    end: period.end,
+    ...(categoryId ? { categoryId } : {}),
+  };
+  const categoryFilter = categoryId ? "AND a.category_id = :categoryId" : "";
   const sequelize = getSequelize();
 
   const [categories, contentRows, viewRows, likeRows, commentRows, shareRows] =
     await Promise.all([
       Category.findAll({
         attributes: ["id", "name", "slug", "isActive", "sortOrder"],
+        ...(categoryId ? { where: { id: categoryId } } : {}),
         order: [
           ["sortOrder", "ASC"],
           ["name", "ASC"],
@@ -61,6 +68,7 @@ export async function getCategoryAnalytics(
             AND a.archived_at IS NULL
             AND a.published_at IS NOT NULL
             AND a.published_at <= now()
+            ${categoryFilter}
           GROUP BY a.category_id
         `,
         { replacements, type: QueryTypes.SELECT },
@@ -77,6 +85,7 @@ export async function getCategoryAnalytics(
             AND a.archived_at IS NULL
             AND a.published_at IS NOT NULL
             AND a.published_at <= now()
+            ${categoryFilter}
           GROUP BY a.category_id
         `,
         { replacements, type: QueryTypes.SELECT },
@@ -92,6 +101,7 @@ export async function getCategoryAnalytics(
             AND a.archived_at IS NULL
             AND a.published_at IS NOT NULL
             AND a.published_at <= now()
+            ${categoryFilter}
           GROUP BY a.category_id
         `,
         { replacements, type: QueryTypes.SELECT },
@@ -108,6 +118,7 @@ export async function getCategoryAnalytics(
             AND a.archived_at IS NULL
             AND a.published_at IS NOT NULL
             AND a.published_at <= now()
+            ${categoryFilter}
           GROUP BY a.category_id
         `,
         { replacements, type: QueryTypes.SELECT },
@@ -124,6 +135,7 @@ export async function getCategoryAnalytics(
             AND a.archived_at IS NULL
             AND a.published_at IS NOT NULL
             AND a.published_at <= now()
+            ${categoryFilter}
           GROUP BY a.category_id
         `,
         { replacements, type: QueryTypes.SELECT },
@@ -229,4 +241,12 @@ export async function getCategoryAnalytics(
       sort,
     },
   };
+}
+
+export async function getCategoryPerformance(
+  categoryId: string,
+  period: AnalyticsPeriod,
+) {
+  const result = await getCategoryAnalytics(period, "views", 1, 1, categoryId);
+  return result.categories[0] ?? null;
 }
