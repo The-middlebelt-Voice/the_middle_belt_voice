@@ -1526,6 +1526,53 @@ export const adminApi = {
     return (body as { data: AdminMediaAsset }).data;
   },
 
+  /**
+   * Upload multiple files (up to 20) as media assets in a single request.
+   * Uses multipart/form-data with multiple "file" fields.
+   * Returns an array of created AdminMediaAsset records.
+   */
+  async uploadMediaMultiple(
+    files: File[],
+    options: { visibility?: "public" | "private" } = {},
+    csrfToken: string,
+  ): Promise<AdminMediaAsset[]> {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("file", file);
+    }
+    formData.append("visibility", options.visibility ?? "public");
+
+    const headers = new Headers();
+    headers.set("Accept", "application/json");
+    headers.set("X-CSRF-Token", csrfToken);
+
+    const response = await fetch(`${API_BASE_URL}/admin/media/batch`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      body: formData,
+    });
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+
+    if (!response.ok) {
+      const errorBody = body as { error?: { code?: string; message?: string } } | null;
+      throw new AdminApiError(
+        response.status,
+        errorBody?.error?.code ?? "REQUEST_FAILED",
+        errorBody?.error?.message ?? "The upload could not be completed.",
+      );
+    }
+
+    return (body as { data: AdminMediaAsset[] }).data;
+  },
+
   listMedia(params?: {
     kind?: "image" | "document" | "other";
     limit?: number;
