@@ -11,6 +11,7 @@ import {
   getArticleInteractions,
   getArticleLikes,
   likeArticle,
+  serializePublicComment,
   unlikeArticle,
 } from "../interactions/service.js";
 import {
@@ -24,8 +25,8 @@ import {
 } from "../middleware/rate-limit.js";
 import { requireJsonBody } from "../middleware/auth.js";
 
-const commentReceivedMessage =
-  "Your comment was received and is awaiting moderation.";
+const commentPublishedMessage = "Your comment has been published.";
+const commentReceivedMessage = "Your comment was received.";
 
 export interface PublicInteractionRouterOptions {
   rateLimitStoreFactory?: RateLimitStoreFactory;
@@ -112,7 +113,8 @@ export function createPublicInteractionRouter(
         data: {
           id: comment.id,
           status: comment.status,
-          message: commentReceivedMessage,
+          message: commentPublishedMessage,
+          comment: serializePublicComment(comment),
         },
       });
     },

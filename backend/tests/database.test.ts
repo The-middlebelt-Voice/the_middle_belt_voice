@@ -218,6 +218,51 @@ describeDatabase("database migrations and constraints", () => {
     expect(rows[0]?.count).toBe("0");
   });
 
+  it("defaults newly inserted comments to public visibility", async () => {
+    const categoryId = await createCategory();
+    const articleId = await createArticle(categoryId);
+
+    await sequelize.query(
+      `INSERT INTO comments (article_id, author_name, body, status)
+       VALUES (?, ?, ?, ?)`,
+      {
+        replacements: [
+          articleId,
+          "Legacy Reader",
+          "A pre-existing hidden comment.",
+          "pending",
+        ],
+      },
+    );
+
+    await sequelize.query(
+      `INSERT INTO comments (article_id, author_name, body)
+       VALUES (?, ?, ?)`,
+      {
+        replacements: [
+          articleId,
+          "New Reader",
+          "A newly submitted public comment.",
+        ],
+      },
+    );
+
+    const rows = await sequelize.query<{
+      author_name: string;
+      status: string;
+    }>(
+      `SELECT author_name, status FROM comments
+       WHERE article_id = ?
+       ORDER BY author_name`,
+      { replacements: [articleId], type: QueryTypes.SELECT },
+    );
+
+    expect(rows).toEqual([
+      { author_name: "Legacy Reader", status: "pending" },
+      { author_name: "New Reader", status: "approved" },
+    ]);
+  });
+
   it("prevents duplicate likes from the same guest", async () => {
     const categoryId = await createCategory();
     const articleId = await createArticle(categoryId);

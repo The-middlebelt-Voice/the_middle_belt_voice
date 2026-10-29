@@ -633,6 +633,7 @@ export interface UpdateMagazineInput {
 
 export type CommentStatus = "pending" | "approved" | "rejected" | "spam";
 export type CommentModerationStatus = Exclude<CommentStatus, "pending">;
+export type CommentVisibility = "visible" | "hidden";
 
 export interface AdminCommentArticle {
   id: string;
@@ -647,6 +648,7 @@ export interface AdminComment {
   authorName: string;
   body: string;
   status: CommentStatus;
+  visibility: CommentVisibility;
   moderatedAt: string | null;
   moderationNote: string | null;
   moderatedBy: { id: string; displayName: string } | null;

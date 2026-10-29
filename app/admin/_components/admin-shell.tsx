@@ -131,12 +131,12 @@ export function AdminShell({ children }: AdminShellProps) {
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="ml-3 flex items-center gap-2">
-            <span
-              className="grid size-6 place-items-center border border-midnight/20 bg-midnight text-[0.45rem] font-bold tracking-[0.14em] text-white"
-              aria-hidden="true"
-            >
-              MBV
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo.png"
+              alt="The Middle Belt Voice"
+              className="h-6 w-auto shrink-0 object-contain"
+            />
             <span className="text-xs font-semibold text-midnight">
               Administration
             </span>

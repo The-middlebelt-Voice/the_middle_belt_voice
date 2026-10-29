@@ -10,6 +10,17 @@ import type { AdminUser } from "./admin-user.js";
 import type { Article } from "./article.js";
 
 export type CommentStatus = "pending" | "approved" | "rejected" | "spam";
+export type CommentVisibility = "visible" | "hidden";
+
+/**
+ * Comments are publicly visible only while approved. Rejected and spam
+ * comments are retained for moderation but hidden from readers.
+ */
+export function getCommentVisibility(
+  status: CommentStatus,
+): CommentVisibility {
+  return status === "approved" ? "visible" : "hidden";
+}
 
 export class Comment extends Model<
   InferAttributes<Comment>,
@@ -56,7 +67,7 @@ Comment.init(
     status: {
       type: DataTypes.STRING(20),
       allowNull: false,
-      defaultValue: "pending",
+      defaultValue: "approved",
     },
     moderatedById: {
       type: DataTypes.UUID,

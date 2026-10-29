@@ -15,10 +15,10 @@ import {
 const PAGE_SIZE = 20;
 
 const STATUS_LABELS: Record<CommentStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-  spam: "Spam",
+  pending: "Pending (hidden)",
+  approved: "Visible",
+  rejected: "Hidden",
+  spam: "Spam (hidden)",
 };
 
 const STATUS_COLORS: Record<CommentStatus, string> = {
@@ -30,9 +30,9 @@ const STATUS_COLORS: Record<CommentStatus, string> = {
 
 const STATUS_FILTERS: Array<{ label: string; value: CommentStatus | "" }> = [
   { label: "All", value: "" },
+  { label: "Visible", value: "approved" },
+  { label: "Hidden", value: "rejected" },
   { label: "Pending", value: "pending" },
-  { label: "Approved", value: "approved" },
-  { label: "Rejected", value: "rejected" },
   { label: "Spam", value: "spam" },
 ];
 
@@ -53,9 +53,9 @@ function formatDate(value: string): string {
 }
 
 function actionLabel(status: CommentModerationStatus): string {
-  if (status === "approved") return "Comment approved.";
-  if (status === "rejected") return "Comment rejected.";
-  return "Comment marked as spam.";
+  if (status === "approved") return "Comment is now visible on the article.";
+  if (status === "rejected") return "Comment hidden from the public article.";
+  return "Comment marked as spam and hidden.";
 }
 
 export default function CommentsAdminPage() {
@@ -249,8 +249,9 @@ export default function CommentsAdminPage() {
             Reader comments
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-stone-600">
-            Review reader submissions before they appear on published articles.
-            Internal notes are never shown publicly.
+            Comments appear publicly as soon as readers submit them. Hide a
+            comment to remove it from the article, or unhide it to publish it
+            again. Internal notes are never shown publicly.
           </p>
         </div>
         <Link
@@ -420,22 +421,29 @@ export default function CommentsAdminPage() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleModerate(comment, "approved")}
-                    disabled={pending || comment.status === "approved"}
-                    className={`${buttonClassName} border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100`}
-                  >
-                    {pending ? "Working…" : "Approve"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleModerate(comment, "rejected")}
-                    disabled={pending || comment.status === "rejected"}
-                    className={`${buttonClassName} border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}
-                  >
-                    Reject
-                  </button>
+                  {comment.visibility === "visible" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleModerate(comment, "rejected")}
+                      disabled={pending}
+                      className={`${buttonClassName} border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}
+                    >
+                      {pending ? "Working…" : "Hide comment"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleModerate(comment, "approved")}
+                      disabled={pending}
+                      className={`${buttonClassName} border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100`}
+                    >
+                      {pending
+                        ? "Working…"
+                        : comment.status === "pending"
+                          ? "Publish comment"
+                          : "Unhide comment"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleModerate(comment, "spam")}

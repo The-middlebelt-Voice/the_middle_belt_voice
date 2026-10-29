@@ -19,12 +19,12 @@ export function SiteFooter() {
               href="/"
               className="inline-flex items-center gap-2.5 text-white focus-ring rounded"
             >
-              <span
-                className="grid size-9 shrink-0 place-items-center border border-gold/40 bg-gold/10 text-[0.58rem] font-bold tracking-[0.14em] text-gold"
-                aria-hidden="true"
-              >
-                MBV
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo.png"
+                alt="The Middle Belt Voice"
+                className="h-10 w-auto shrink-0 object-contain"
+              />
               <span className="font-editorial text-lg font-semibold leading-none text-white">
                 {siteConfig.name}
               </span>

@@ -390,43 +390,67 @@ describeInteractions("article likes and reader comments", () => {
       body: payload,
     });
     expect(unsafeText.status).toBe(201);
-    expect(unsafeText.body.data.status).toBe("pending");
-    expect(unsafeText.body.data).not.toHaveProperty("body");
+    expect(unsafeText.body.data.status).toBe("approved");
+    expect(unsafeText.body.data.message).toBe(
+      "Your comment has been published.",
+    );
+    expect(unsafeText.body.data.comment).toMatchObject({
+      authorName: "Reader XSS",
+      body: payload,
+    });
+    expect(unsafeText.body.data.comment).not.toHaveProperty("status");
+    expect(unsafeText.body.data.comment).not.toHaveProperty("guestId");
 
     const stored = await CommentModel.findOne();
     expect(stored?.body).toBe(payload);
     expect(stored?.authorName).toBe("Reader XSS");
-    expect(stored?.status).toBe("pending");
+    expect(stored?.status).toBe("approved");
 
     const publicState = await request(app).get(
       `/api/articles/${article.slug}/interactions`,
     );
-    expect(publicState.body.data.comments.meta.total).toBe(0);
+    expect(publicState.body.data.comments.meta.total).toBe(1);
+    expect(publicState.body.data.comments.items[0]).toMatchObject({
+      id: unsafeText.body.data.comment.id,
+      authorName: "Reader XSS",
+      body: payload,
+    });
     expect(JSON.stringify(publicState.body)).not.toContain("Guest");
     expect(JSON.stringify(publicState.body)).not.toContain("guestId");
   });
 
-  it("publishes only approved comments and enforces moderation permissions", async () => {
+  it("publishes new comments immediately and lets moderators hide and unhide them", async () => {
     const article = await createArticle();
     const firstReader = request.agent(app);
     const secondReader = request.agent(app);
 
     const first = await submitComment(firstReader, article.slug, {
       authorName: "First Reader",
-      body: "First pending comment.",
+      body: "First public comment.",
     });
     expect(first.status).toBe(201);
+    expect(first.body.data.status).toBe("approved");
+    expect(first.body.data.comment).toMatchObject({
+      authorName: "First Reader",
+      body: "First public comment.",
+    });
 
     const second = await submitComment(secondReader, article.slug, {
       authorName: "Second Reader",
-      body: "Second pending comment.",
+      body: "Second public comment.",
     });
     expect(second.status).toBe(201);
+    expect(second.body.data.status).toBe("approved");
 
-    const pendingPublic = await request(app).get(
+    const publicBeforeModeration = await request(app).get(
       `/api/articles/${article.slug}/interactions`,
     );
-    expect(pendingPublic.body.data.comments.meta.total).toBe(0);
+    expect(publicBeforeModeration.body.data.comments.meta.total).toBe(2);
+    expect(
+      publicBeforeModeration.body.data.comments.items.map(
+        (comment: { id: string }) => comment.id,
+      ),
+    ).toEqual([first.body.data.comment.id, second.body.data.comment.id]);
 
     await request(app).get("/api/admin/comments").expect(401);
 
@@ -434,40 +458,84 @@ describeInteractions("article likes and reader comments", () => {
     expect(editorList.status).toBe(403);
 
     const moderatorList = await moderatorLogin.agent.get(
-      "/api/admin/comments?status=pending",
+      "/api/admin/comments",
     );
     expect(moderatorList.status).toBe(200);
     expect(moderatorList.body.data).toHaveLength(2);
+    expect(
+      moderatorList.body.data.every(
+        (comment: { visibility: string }) =>
+          comment.visibility === "visible",
+      ),
+    ).toBe(true);
     expect(JSON.stringify(moderatorList.body)).not.toContain("guestId");
     expect(JSON.stringify(moderatorList.body)).not.toContain("tokenHash");
 
     const missingCsrf = await moderatorLogin.agent
       .patch(`/api/admin/comments/${first.body.data.id}`)
-      .send({ status: "approved" });
+      .send({ status: "rejected" });
     expect(missingCsrf.status).toBe(403);
     expect(missingCsrf.body.error.code).toBe("INVALID_CSRF_TOKEN");
 
-    const approved = await moderatorLogin.agent
+    const hidden = await moderatorLogin.agent
       .patch(`/api/admin/comments/${first.body.data.id}`)
       .set("X-CSRF-Token", moderatorLogin.csrf)
       .send({
-        status: "approved",
-        note: "On-topic and respectful.",
+        status: "rejected",
+        note: "Hidden pending review.",
       });
-    expect(approved.status).toBe(200);
-    expect(approved.body.data.status).toBe("approved");
-    expect(approved.body.data.moderationNote).toBe(
-      "On-topic and respectful.",
-    );
-    expect(approved.body.data.moderatedBy.displayName).toBe(
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.data.status).toBe("rejected");
+    expect(hidden.body.data.visibility).toBe("hidden");
+    expect(hidden.body.data.moderationNote).toBe("Hidden pending review.");
+    expect(hidden.body.data.moderatedBy.displayName).toBe(
       "Interactions Moderator",
     );
 
-    const rejected = await moderatorLogin.agent
-      .patch(`/api/admin/comments/${second.body.data.id}`)
+    const publicWhileHidden = await request(app).get(
+      `/api/articles/${article.slug}/interactions`,
+    );
+    expect(publicWhileHidden.body.data.comments.meta.total).toBe(1);
+    expect(publicWhileHidden.body.data.comments.items[0].id).toBe(
+      second.body.data.comment.id,
+    );
+
+    const hiddenInAdmin = await moderatorLogin.agent.get(
+      "/api/admin/comments?status=rejected",
+    );
+    expect(hiddenInAdmin.status).toBe(200);
+    expect(hiddenInAdmin.body.data).toHaveLength(1);
+    expect(hiddenInAdmin.body.data[0]).toMatchObject({
+      id: first.body.data.comment.id,
+      authorName: "First Reader",
+      body: "First public comment.",
+      status: "rejected",
+      visibility: "hidden",
+      createdAt: first.body.data.comment.createdAt,
+    });
+
+    const unhidden = await moderatorLogin.agent
+      .patch(`/api/admin/comments/${first.body.data.id}`)
       .set("X-CSRF-Token", moderatorLogin.csrf)
-      .send({ status: "rejected", note: "Off topic." });
-    expect(rejected.status).toBe(200);
+      .send({ status: "approved" });
+    expect(unhidden.status).toBe(200);
+    expect(unhidden.body.data.status).toBe("approved");
+    expect(unhidden.body.data.visibility).toBe("visible");
+    expect(unhidden.body.data.createdAt).toBe(
+      first.body.data.comment.createdAt,
+    );
+    expect(unhidden.body.data.authorName).toBe("First Reader");
+    expect(unhidden.body.data.body).toBe("First public comment.");
+
+    const publicAfterUnhide = await request(app).get(
+      `/api/articles/${article.slug}/interactions`,
+    );
+    expect(publicAfterUnhide.body.data.comments.meta.total).toBe(2);
+    expect(
+      publicAfterUnhide.body.data.comments.items.map(
+        (comment: { id: string }) => comment.id,
+      ),
+    ).toEqual([first.body.data.comment.id, second.body.data.comment.id]);
 
     const markedSpam = await moderatorLogin.agent
       .patch(`/api/admin/comments/${second.body.data.id}`)
@@ -475,21 +543,24 @@ describeInteractions("article likes and reader comments", () => {
       .send({ status: "spam", note: "Repeated promotional content." });
     expect(markedSpam.status).toBe(200);
     expect(markedSpam.body.data.status).toBe("spam");
+    expect(markedSpam.body.data.visibility).toBe("hidden");
 
-    const visible = await request(app).get(
+    const publicAfterSpam = await request(app).get(
       `/api/articles/${article.slug}/interactions`,
     );
-    expect(visible.body.data.comments.meta.total).toBe(1);
-    expect(visible.body.data.comments.items[0]).toMatchObject({
-      id: first.body.data.id,
+    expect(publicAfterSpam.body.data.comments.meta.total).toBe(1);
+    expect(publicAfterSpam.body.data.comments.items[0]).toMatchObject({
+      id: first.body.data.comment.id,
       authorName: "First Reader",
-      body: "First pending comment.",
+      body: "First public comment.",
     });
-    expect(visible.body.data.comments.items[0]).not.toHaveProperty("status");
-    expect(visible.body.data.comments.items[0]).not.toHaveProperty(
+    expect(publicAfterSpam.body.data.comments.items[0]).not.toHaveProperty(
+      "status",
+    );
+    expect(publicAfterSpam.body.data.comments.items[0]).not.toHaveProperty(
       "moderationNote",
     );
-    expect(visible.body.data.comments.items[0]).not.toHaveProperty(
+    expect(publicAfterSpam.body.data.comments.items[0]).not.toHaveProperty(
       "moderatedBy",
     );
 
@@ -502,7 +573,7 @@ describeInteractions("article likes and reader comments", () => {
     expect(audit).not.toBeNull();
     expect(audit?.actorId).toBeTruthy();
     expect(JSON.stringify(audit?.metadata)).not.toContain(
-      "First pending comment.",
+      "First public comment.",
     );
   });
 
