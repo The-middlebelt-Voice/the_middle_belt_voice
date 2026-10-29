@@ -681,6 +681,8 @@ are not yet part of the default validation suite.
 - Admin dashboard endpoints live under `/api/admin/dashboard` and require an
   authenticated administrator plus `Cache-Control: no-store`:
   `GET /activity?limit=1..30` and `GET /operations`.
+  - The dashboard requests the latest 12 activity items; the API accepts a
+    maximum limit of 30. Activity is not cursor-paginated or date-filtered.
   - Activity merges persisted audit events with comment submissions, uses
     stored timestamps, and filters each item against the administrator's role
     permissions. It does not expose comment bodies, subscriber emails, guest
