@@ -1222,6 +1222,150 @@ Use the same definitions and aggregation rules across the dashboard and individu
 
 # Phase 10 — Performance, Security, Accessibility, and Final Verification
 
+**Status:** In Progress
+**Branch:** feat/dashboard-analytics
+**Notes:** Historical analytics data handling (missing data vs genuine zero traffic) was implemented as part of this phase. The admin dashboard navigation was redesigned with a vertical Midnight Navy sidebar. Remaining tasks — full performance review, accessibility audit, and regression verification — are in progress.
+
+## Historical Analytics Data Handling (Completed 2026-10-29)
+
+### Root cause
+The backend returned zero-filled time-series buckets without metadata indicating whether view tracking had ever started. The frontend `hasTraffic` check (`totalViews > 0`) therefore could not distinguish:
+- **Case A** — no view records exist at all (no tracking has started yet); and
+- **Case B** — tracking has started but the selected period had zero views.
+
+Both cases produced the same "No historical traffic yet" notice, which was misleading for Case B — a genuine zero-traffic period where the limitation is the period selection, not the absence of view tracking.
+
+### Changes made
+
+**Backend — `backend/src/analytics/tracking-start.ts` (new)**
+- `getTrackingStartDate()` queries `content_views` for the earliest `viewed_at` timestamp and returns it, or `null` if no view records exist. This is the actual first recorded event, not the migration creation date.
+
+**Backend — `backend/src/analytics/index.ts`**
+- Exported `getTrackingStartDate`.
+
+**Backend — `backend/src/analytics/summary.ts`**
+- Added `trackingStartDate: string | null` to the overview response, resolved in parallel with existing queries.
+
+**Backend — `backend/src/analytics/timeseries.ts`**
+- Added `trackingStartDate: string | null` to the time-series response.
+
+**Backend — `backend/src/routes/admin-analytics.ts`**
+- Added `trackingStartDate: string | null` to the per-content analytics response (`GET /api/admin/analytics/content/:contentType/:id`).
+- Also added `getTrackingStartDate` import and resolved it in parallel with existing content-detail queries.
+- Fixed a pre-existing regression: `categoryId` was declared on the `MagazineEdition` model class but missing from the `init()` attributes object (introduced by the `20261101090000-add-magazine-edition-category.ts` migration). Added the field to `backend/src/models/magazine-edition.ts`.
+
+**Frontend — `lib/admin-api.ts`**
+- Added `trackingStartDate: string | null` to `AdminAnalyticsOverview`, `AdminAnalyticsTimeSeries`, and `AdminAnalyticsContentDetail` interfaces.
+
+**Frontend — `app/admin/analytics/page.tsx`**
+- Added `hasTrackingStarted` derived from `overview.trackingStartDate` or `series.trackingStartDate`.
+- Replaced the single "No historical traffic yet" notice with two distinct states:
+  - `!hasTraffic && !hasTrackingStarted` → "No historical traffic yet" with the correct explanation about view tracking not having started.
+  - `!hasTraffic && hasTrackingStarted` → "No traffic recorded during this period" with a suggestion to try a different date range.
+
+**Frontend — `app/admin/analytics/_components/trend-charts.tsx`**
+- Added `trackingStarted` derived from `data.trackingStartDate`.
+- Updated the views-over-time empty state to show either "No page views were recorded in this period" (tracking started but zero in period) or the full historical-limitation explanation (no tracking yet started).
+
+**Frontend — `app/admin/analytics/[contentType]/[id]/_content-analytics.tsx`**
+- Added `contentTrackingStarted` derived from `detail.trackingStartDate`.
+- Added a prominent notice block between the stat cards and views chart when `!contentTrackingStarted`, showing the historical-limitation explanation.
+- Updated the views-over-time chart empty state to distinguish the two cases using the same `contentTrackingStarted` flag.
+
+**Tests — `backend/tests/analytics.test.ts`**
+Added 7 new integration tests (all require `TEST_DATABASE_URL`):
+1. `trackingStartDate` is `null` when no view records exist.
+2. `trackingStartDate` is non-null once any view is recorded.
+3. `trackingStartDate` is `null` in per-content analytics when no views exist.
+4. `trackingStartDate` is non-null in per-content analytics when views exist for other content (global scope).
+5. Empty time-series buckets contain real zeros, not fabricated values; `trackingStartDate` is null when no views exist.
+6. `viewChangePercent` is `null` when the previous-period baseline is zero (division-by-zero prevented).
+7. Engagement metrics (likes, approved comments) remain visible and non-zero when `trackingStartDate` is null.
+
+### How cases are handled
+| Case | `trackingStartDate` | `totalViews` | Frontend display |
+|---|---|---|---|
+| No view records at all | `null` | 0 | "No historical traffic yet" |
+| Tracking started, period has no views | non-null | 0 | "No traffic recorded during this period" |
+| Valid traffic records exist | non-null | > 0 | Charts and metrics rendered normally |
+| API request fails | n/a | n/a | Existing error state with retry |
+
+### Percentage changes
+- The backend `percentageChange()` function already returns `null` when the baseline is ≤ 0. No division-by-zero or `Infinity` is possible.
+- `DashboardMetricCard` already renders null percent as "no prior-period baseline" text instead of a percentage.
+- `ChangeHint` in the content-detail page already omits the percentage when `percent === null`.
+- No changes to percentage calculation logic were required; the existing behavior is correct.
+
+### Verification
+- `pnpm typecheck` — ✓ passed (frontend TypeScript, zero errors)
+- `pnpm api:typecheck` — pre-existing `magazine-edition.ts` error fixed as part of this work; now passes with zero errors
+- `pnpm build` — ✓ passed (all routes built successfully)
+- `pnpm api:build` — ✓ passed
+- Targeted ESLint on all changed files — ✓ passed (zero errors, zero warnings)
+- `pnpm api:test` — 21 passed, 133 skipped (DB/Redis), 5 pre-existing failures in `health.test.ts` and `media-route*.test.ts` unrelated to this work
+- 7 new integration tests added; require `TEST_DATABASE_URL` (unavailable in this environment — remote Aiven DB is production-only)
+- Repo-wide `pnpm lint` retains pre-existing unrelated errors (settings page, media-picker, site-header); no changed file introduced a new error
+
+## Admin Dashboard Sidebar Redesign (Completed 2026-10-29)
+
+### Objective
+Replace the horizontal header navigation with a persistent Midnight Navy (`#142B45`) vertical sidebar, matching the public website brand color, while preserving every existing feature, permission check, and unread counter.
+
+### Changes made
+
+**`app/admin/_components/admin-sidebar.tsx` (new)**
+- Full vertical sidebar with `#142B45` background, white labels, amber-300 active indicators, and Lucide icons.
+- 10 navigation items: Dashboard, Articles, Categories, Magazines, Analytics (`content:manage`), Comments, Messages, Notifications, Subscriptions (`subscriptions:read`), Media (`media:manage`).
+- Active state uses `bg-white/15 text-white` with a small amber dot indicator; inactive items use `text-white/70` with `hover:bg-white/10`.
+- Bottom utility area: `NotificationBell` and `ChatIcon` (both updated with `variant="sidebar"` for white-on-dark styling), public-site link, Settings link.
+- User panel: initials avatar, display name, email, and a `LogOut` icon button.
+- Desktop: fixed left sidebar, 240 px wide (`lg:w-60`).
+- Mobile/tablet: off-canvas drawer with backdrop (`-translate-x-full` / `translate-x-0` transition), `X` close button; backdrop click also closes.
+
+**`app/admin/_components/admin-shell.tsx` (new)**
+- Client wrapper providing: session fetch, 401 redirect, socket lifecycle, sidebar + mobile top bar layout.
+- Auth pages (`/admin/login`, `/admin/forgot-password`, `/admin/reset-password`) pass `children` through unchanged with no sidebar.
+- Desktop: `lg:pl-60` content offset; mobile: `h-14` sticky top bar with hamburger `Menu` icon and brand badge.
+- Session loading shows a centered "Loading…" state.
+
+**`app/admin/layout.tsx` (modified)**
+- Now exports `<Suspense fallback={null}><AdminShell>{children}</AdminShell></Suspense>` so all admin routes get the sidebar without per-page changes.
+- `Suspense` is required to avoid blocking prerendering on dynamic client hooks (`usePathname`).
+
+**`app/admin/_components/admin-header.tsx` (modified)**
+- Replaced with a zero-render compatibility shim that accepts the same props as before (`session`, `socket`, `onSignOut`, `isSigningOut`) and returns `null`.
+- Existing pages that still import `AdminHeader` compile and run without modification; they simply no longer render a second header.
+
+**`app/admin/_components/notification-bell.tsx` (modified)**
+- Added `variant?: "header" | "sidebar"` prop.
+- Sidebar variant uses `text-white/60 hover:bg-white/10 hover:text-white` instead of stone-600/stone-100.
+
+**`app/admin/_components/chat-icon.tsx` (modified)**
+- Added `variant?: "header" | "sidebar"` prop with matching color adjustment.
+
+### Navigation items preserved
+All items from the original horizontal header are preserved, plus three previously missing pages are now directly accessible from the sidebar:
+- Comments (`/admin/comments`) — was not in original header nav
+- Messages (`/admin/messages`) — was icon-only in header, now labelled nav item
+- Settings (`/admin/settings`) — was in ProfileMenu dropdown, now a named nav item
+
+Permission checks for Analytics (`content:manage`), Subscriptions (`subscriptions:read`), and Media (`media:manage`) are respected.
+
+### Responsive behavior
+- **Desktop (lg+):** Fixed 240 px sidebar, content offset by `lg:pl-60`.
+- **Mobile/tablet (<lg):** Sidebar hidden off-screen; 56 px sticky top bar shows brand + hamburger button; clicking the button slides the sidebar in; clicking a link or the backdrop closes it.
+
+### Verification
+- `pnpm typecheck` — ✓ passed
+- `pnpm build` — ✓ passed (all 14 admin routes + all public routes compiled)
+- Targeted ESLint on all changed files — ✓ passed (zero errors)
+- Public site routes (`/`, `/news`, `/categories`, `/magazines`, etc.) — unchanged; public components not touched
+- Admin auth routes (`/admin/login`, `/admin/forgot-password`, `/admin/reset-password`) — bypass the shell; rendered standalone as before
+
+### Known limitations
+- The mobile drawer does not auto-close on browser Back navigation (only closes on link click or backdrop click). This is an acceptable UX trade-off to avoid ESLint `react-hooks/set-state-in-effect` rule violations.
+- Pages that still import `AdminHeader` perform their own `adminApi.me()` session fetch in addition to the shell's fetch. Both calls are fast and idempotent; the page's local `session` state is used for its own permission-filtered content.
+
 ## Objective
 Verify that the complete dashboard is accurate, secure, maintainable, and ready for deployment.
 

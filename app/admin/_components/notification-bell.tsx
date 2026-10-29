@@ -46,9 +46,10 @@ function formatRelativeTime(dateString: string): string {
 
 interface NotificationBellProps {
   socket: Socket | null;
+  variant?: "header" | "sidebar";
 }
 
-export function NotificationBell({ socket }: NotificationBellProps) {
+export function NotificationBell({ socket, variant = "header" }: NotificationBellProps) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -242,7 +243,12 @@ export function NotificationBell({ socket }: NotificationBellProps) {
         aria-expanded={panelOpen}
         aria-haspopup="true"
         onClick={togglePanel}
-        className="btn-transition relative inline-flex items-center justify-center rounded-lg p-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-ring"
+        className={[
+          "btn-transition relative inline-flex items-center justify-center rounded-lg p-2 focus-ring",
+          variant === "sidebar"
+            ? "text-white/60 hover:bg-white/10 hover:text-white"
+            : "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+        ].join(" ")}
       >
         {/* Bell icon */}
         <svg

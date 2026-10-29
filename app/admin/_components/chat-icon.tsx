@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "@/lib/admin-api";
 
-export function ChatIcon() {
+export function ChatIcon({ variant = "header" }: { variant?: "header" | "sidebar" }) {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -36,7 +36,12 @@ export function ChatIcon() {
       href="/admin/messages"
       title="Messages"
       aria-label="Messages"
-      className="btn-transition relative inline-flex size-9 items-center justify-center rounded text-slate-muted hover:bg-mist hover:text-midnight focus-ring"
+      className={[
+        "btn-transition relative inline-flex size-9 items-center justify-center rounded focus-ring",
+        variant === "sidebar"
+          ? "text-white/60 hover:bg-white/10 hover:text-white"
+          : "text-slate-muted hover:bg-mist hover:text-midnight",
+      ].join(" ")}
     >
       <svg
         aria-hidden="true"

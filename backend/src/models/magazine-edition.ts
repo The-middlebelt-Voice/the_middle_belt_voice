@@ -66,6 +66,10 @@ MagazineEdition.init(
       allowNull: false,
       defaultValue: "draft",
     },
+    categoryId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
     coverMediaId: {
       type: DataTypes.UUID,
       allowNull: true,

@@ -897,4 +897,156 @@ describeAnalytics("website analytics", () => {
       await request(app).get(path).expect(401);
     }
   });
+
+  it("returns null trackingStartDate when no view records exist", async () => {
+    // No ContentViews — table was created but no views have been recorded yet.
+    const overview = await adminAgent.get(
+      "/api/admin/analytics/overview?days=30",
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.trackingStartDate).toBeNull();
+
+    const series = await adminAgent.get(
+      "/api/admin/analytics/timeseries?days=30",
+    );
+    expect(series.status).toBe(200);
+    expect(series.body.trackingStartDate).toBeNull();
+  });
+
+  it("returns a non-null trackingStartDate once any view is recorded", async () => {
+    const article = await createArticle();
+    const viewedAt = new Date();
+    await ContentViewModel.create({
+      contentType: "article",
+      articleId: article.id,
+      visitorKey: "tracking-start-visitor",
+      viewedAt,
+    });
+
+    const overview = await adminAgent.get(
+      "/api/admin/analytics/overview?days=30",
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.trackingStartDate).not.toBeNull();
+    expect(typeof overview.body.trackingStartDate).toBe("string");
+
+    const series = await adminAgent.get(
+      "/api/admin/analytics/timeseries?days=30",
+    );
+    expect(series.status).toBe(200);
+    expect(series.body.trackingStartDate).not.toBeNull();
+  });
+
+  it("returns null trackingStartDate in per-content analytics when no views exist", async () => {
+    const article = await createArticle();
+
+    const detail = await adminAgent.get(
+      `/api/admin/analytics/content/article/${article.id}?days=30`,
+    );
+    expect(detail.status).toBe(200);
+    expect(detail.body.trackingStartDate).toBeNull();
+    // Total views is 0 but tracking hasn't started — these are distinct states.
+    expect(detail.body.totalViews).toBe(0);
+  });
+
+  it("returns non-null trackingStartDate in per-content analytics when views exist for other content", async () => {
+    // View exists for a different article — tracking has started globally.
+    const articleWithViews = await createArticle();
+    const articleWithoutViews = await createArticle();
+    await ContentViewModel.create({
+      contentType: "article",
+      articleId: articleWithViews.id,
+      visitorKey: "tracking-global-visitor",
+      viewedAt: new Date(),
+    });
+
+    // Article with views: trackingStartDate is set, totalViews is 1.
+    const withViews = await adminAgent.get(
+      `/api/admin/analytics/content/article/${articleWithViews.id}?days=30`,
+    );
+    expect(withViews.status).toBe(200);
+    expect(withViews.body.trackingStartDate).not.toBeNull();
+    expect(withViews.body.totalViews).toBe(1);
+
+    // Article without views: trackingStartDate is still set (global), but
+    // totalViews is 0 — this is a genuine zero-traffic period, not missing history.
+    const withoutViews = await adminAgent.get(
+      `/api/admin/analytics/content/article/${articleWithoutViews.id}?days=30`,
+    );
+    expect(withoutViews.status).toBe(200);
+    expect(withoutViews.body.trackingStartDate).not.toBeNull();
+    expect(withoutViews.body.totalViews).toBe(0);
+  });
+
+  it("does not fabricate historical view records or synthetic values", async () => {
+    // The empty state must return real zeros, not synthetic back-filled rows.
+    const empty = await adminAgent.get(
+      "/api/admin/analytics/timeseries?start=2000-01-01T00:00:00.000Z&end=2000-01-03T00:00:00.000Z",
+    );
+    expect(empty.status).toBe(200);
+    // All view buckets must be exactly 0 — not fabricated values.
+    for (const point of empty.body.views as Array<{ date: string; count: number }>) {
+      expect(point.count).toBe(0);
+    }
+    // trackingStartDate must be null (no views recorded at all in beforeEach).
+    expect(empty.body.trackingStartDate).toBeNull();
+  });
+
+  it("returns null viewChangePercent when previous period baseline is zero", async () => {
+    // Record a view only in the current period so the previous period has
+    // zero views (zero baseline) and percentage change cannot be computed.
+    const article = await createArticle();
+    const now = new Date();
+    await ContentViewModel.create({
+      contentType: "article",
+      articleId: article.id,
+      visitorKey: "change-percent-visitor",
+      viewedAt: now,
+    });
+
+    // Query with a short window around now so previous period has zero views.
+    const start = new Date(now.getTime() - 2 * 60 * 1000); // 2 min ago
+    const end = new Date(now.getTime() + 2 * 60 * 1000);   // 2 min ahead
+    const query = `start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const overview = await adminAgent.get(
+      `/api/admin/analytics/overview?${query}`,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.comparison.viewChange).toBeGreaterThan(0);
+    // When baseline is 0, percentage change must be null — not Infinity or NaN.
+    expect(overview.body.comparison.viewChangePercent).toBeNull();
+  });
+
+  it("returns consistent engagement metrics with valid records alongside missing traffic history", async () => {
+    // Likes and comments exist from before any views were recorded.
+    // These valid non-traffic metrics must remain visible regardless of
+    // whether trackingStartDate is null.
+    const article = await createArticle();
+    const guest = await createGuest();
+
+    await GuestLikeModel.create({
+      articleId: article.id,
+      guestId: guest.id,
+    });
+    await CommentModel.create({
+      articleId: article.id,
+      guestId: guest.id,
+      authorName: "Engagement Reader",
+      body: "An approved engagement comment.",
+      status: "approved",
+    });
+
+    const overview = await adminAgent.get(
+      "/api/admin/analytics/overview?days=30",
+    );
+    expect(overview.status).toBe(200);
+    // No views recorded, so trackingStartDate is null.
+    expect(overview.body.trackingStartDate).toBeNull();
+    expect(overview.body.totalViews).toBe(0);
+    // Engagement metrics are still valid and non-zero.
+    expect(overview.body.engagement.likes).toBeGreaterThan(0);
+    expect(overview.body.engagement.approvedComments).toBeGreaterThan(0);
+    // Engagement rate is null when views is 0 (division by zero prevented).
+    expect(overview.body.engagement.engagementRate).toBeNull();
+  });
 });

@@ -338,6 +338,17 @@ export default function ContentAnalyticsClient() {
               />
             </div>
 
+            {!contentTrackingStarted ? (
+              <div className="mt-4 rounded-lg border border-line bg-mist px-4 py-3 text-sm text-slate-muted">
+                <strong className="font-semibold text-midnight">
+                  No historical traffic yet.
+                </strong>{" "}
+                Historical traffic data from before view tracking was introduced
+                is unavailable. Traffic insights will appear as new views are
+                recorded.
+              </div>
+            ) : null}
+
             <div className="mt-6 rounded-xl border border-line bg-white p-5 shadow-card">
               <div className="flex items-center justify-between gap-3">
                 <div>
