@@ -1,69 +1,69 @@
 "use client";
 
 import { useState } from "react";
-import { adminApi, readCsrfToken, type AdminMediaAsset } from "@/lib/admin-api";
+import { type AdminMediaAsset } from "@/lib/admin-api";
+import { MediaUploader } from "@/components/ui/media-uploader";
 
 interface MediaPickerProps {
+  /** Current magazine media asset ID (if already saved). Display-only; upload replaces it. */
   value: string | null;
   onChange: (value: string | null) => void;
   label?: string;
 }
 
+/**
+ * MediaPicker for magazine editors.
+ *
+ * Wraps MediaUploader and maps between the asset-ID model used by the
+ * magazine API and the AdminMediaAsset objects used by MediaUploader.
+ *
+ * Supports multiple={true} so the admin can upload up to 20 files in one
+ * operation. The first successfully uploaded asset is used as the magazine
+ * media ID (cover image or PDF file). Additional uploaded assets are stored
+ * in the media library.
+ */
 export function MediaPicker({ value, onChange, label = "Media" }: MediaPickerProps) {
-  const [isUploading, setIsUploading] = useState(false);
-  const [error, setError] = useState("");
+  const [uploadedAsset, setUploadedAsset] = useState<AdminMediaAsset | null>(null);
 
-  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError("");
-    setIsUploading(true);
-    const csrfToken = readCsrfToken();
-    if (!csrfToken) {
-      setError("Session expired. Please sign in again.");
-      setIsUploading(false);
-      e.target.value = "";
-      return;
-    }
-    try {
-      const asset = await adminApi.uploadMedia(file, { visibility: "public" }, csrfToken);
-      onChange(asset.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
-    } finally {
-      setIsUploading(false);
-      e.target.value = "";
-    }
+  function handleChange(asset: AdminMediaAsset | null) {
+    setUploadedAsset(asset);
+    onChange(asset?.id ?? null);
+  }
+
+  function handleBatchChange(assets: AdminMediaAsset[]) {
+    if (assets.length === 0) return;
+    const primary = assets[0];
+    setUploadedAsset(primary);
+    onChange(primary.id);
   }
 
   return (
-    <div>
-      <label className="mb-1.5 block text-xs font-semibold text-stone-700">
-        {label}
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex cursor-pointer items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50">
-          {isUploading ? "Uploading…" : "Upload media"}
-          <input
-            type="file"
-            accept="image/*,.pdf,.doc,.docx"
-            onChange={handleUpload}
-            disabled={isUploading}
-            className="hidden"
-          />
-        </label>
-        {value ? (
+    <div className="space-y-2">
+      {/* Show existing saved asset ID when no new upload has been made */}
+      {value && !uploadedAsset ? (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-mist/60 px-3 py-2 text-sm">
+          <span className="truncate text-xs text-slate-muted">
+            Current media ID: {value}
+          </span>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50"
+            className="ml-3 shrink-0 text-xs font-medium text-red-600 hover:underline"
           >
             Remove
           </button>
-        ) : null}
-      </div>
-      {value ? <p className="mt-1 text-xs text-stone-500">Media ID: {value}</p> : null}
-      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
+        </div>
+      ) : null}
+      <MediaUploader
+        value={uploadedAsset}
+        onChange={handleChange}
+        onBatchChange={handleBatchChange}
+        multiple={true}
+        visibility="public"
+        accept="any"
+        label={value && !uploadedAsset ? `${label} — upload to replace` : label}
+        hint="The first uploaded file is used as the magazine media. Up to 20 files can be uploaded to the media library in one operation."
+      />
     </div>
   );
 }
