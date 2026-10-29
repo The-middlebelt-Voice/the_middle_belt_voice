@@ -848,6 +848,73 @@ Do not treat newly published content as underperforming simply because it has ha
 
 # Phase 7 — Newsletter Subscription Analytics
 
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** `feat/dashboard-analytics`
+**Commit:** `70caa83` (not pushed)
+**Notes:** Phase 7 reuses the existing subscription records and lifecycle audit events. No duplicate subscription system, management flow, or email-sending behavior was added.
+
+## Implementation Summary
+- Added a newsletter subscription section to `/admin/analytics` for administrators with `subscriptions:read`.
+- Added summary cards for total records, active/confirmed subscribers, new records in the selected period, unconfirmed records, all-time unsubscribed records, and net period growth.
+- Added active-subscriber growth rate using the active count at the start of the selected period as the baseline. The rate is reported as unavailable when that baseline is zero.
+- Added a subscriber-growth chart that separately shows new records, unsubscribed records, net records, and active subscribers over the selected UTC day/week/month buckets.
+- Added recent subscription lifecycle activity from the existing audit log, with subscriber email addresses masked in the response and UI.
+- Linked the section to the existing subscriber-management page without duplicating management actions or sending emails.
+- Hidden the entire subscription section from administrators without `subscriptions:read`; the activity endpoint independently enforces that permission server-side.
+- Centralized the active-subscriber-at-date calculation so overview and time-series metrics use the same lifecycle rule.
+
+## Files Changed
+- `app/admin/analytics/page.tsx`: subscription activity loading, stale-response protection, permission-aware section rendering, and composition.
+- `app/admin/analytics/_components/subscription-analytics.tsx`: summary cards, growth chart, recent activity, retry/loading/empty states, and management link.
+- `app/admin/analytics/_components/format.ts`: shared UTC bucket label and label-thinning helpers.
+- `app/admin/analytics/_components/trend-charts.tsx`: reused the shared bucket-label helpers without changing chart behavior.
+- `lib/admin-api.ts`: subscription growth fields, time-series active/verified fields, activity type, and activity client method.
+- `backend/src/analytics/subscriptions.ts`: shared active-subscriber-at-date query.
+- `backend/src/analytics/summary.ts`: active-at-period-start, active change, and active growth rate.
+- `backend/src/analytics/timeseries.ts`: verified records and active subscriber count per bucket.
+- `backend/src/routes/admin-subscriptions.ts`: protected recent-activity endpoint with masked emails.
+- `backend/src/subscriptions/service.ts`: exported the existing email-masking helper for reuse.
+- `backend/tests/analytics.test.ts`: active baseline, status/date, and time-series growth coverage.
+- `backend/tests/admin-subscriptions.test.ts`: activity authorization, email masking, limit validation, and editor-permission coverage.
+- `README.md`: documented subscription analytics metrics and the activity endpoint.
+- `adnvancePhases.md`: recorded Phase 7 completion and verification.
+
+## Database and API Changes
+- No database model, migration, index, or stored-data change was required.
+- Extended `GET /api/admin/analytics/overview` subscription data with `activeAtStart`, `activeChange`, and `activeGrowthRate`.
+- Extended `GET /api/admin/analytics/timeseries` subscription points with `verifiedSubscriptions` and `active`; existing fields remain.
+- Added `GET /api/admin/subscriptions/activity?limit=1..20`, protected by `requireAuth` and `subscriptions:read`, returning recent lifecycle audit events with masked emails.
+- No existing endpoint, response field, or permission was removed or weakened.
+
+## Validation
+- `pnpm typecheck` — passed.
+- `pnpm api:typecheck` — passed.
+- Targeted ESLint for all changed frontend and backend files — passed.
+- Targeted analytics and subscription tests with disposable PostgreSQL — 18 passed.
+- Full selected DB suite with disposable PostgreSQL — 119 passed.
+- `pnpm build` — passed.
+- `pnpm api:build` — passed.
+- Full repository lint remains non-green for pre-existing unrelated issues and generated build output; backend lint retains 27 pre-existing errors. No changed file reported a lint error.
+- An authenticated browser-level visual walkthrough was not performed in this environment. Contracts were verified through API integration tests, TypeScript checks, targeted linting, and production builds.
+
+## Acceptance Criteria
+- [x] Subscriber statistics match persisted records.
+- [x] Unconfirmed and unsubscribed records follow the existing status rules.
+- [x] Active growth uses a valid period-start baseline and reports unavailable growth when that baseline is zero.
+- [x] New, unsubscribed, net, and active subscriber trends are distinguished and use persisted timestamps.
+- [x] Recent subscription events use the existing audit log and mask subscriber emails.
+- [x] Subscriber activity is restricted by server-side `subscriptions:read` authorization.
+- [x] The existing subscriber-management page is linked; no management or email-sending flow was duplicated.
+- [x] No missing subscription capability was claimed as implemented.
+
+## Known Limitations
+- Active subscriber history is reconstructed from `verifiedAt` and `unsubscribedAt`; it does not invent history before those lifecycle timestamps existed.
+- Audit activity is available only for lifecycle events already recorded by the existing subscription system.
+- Recent activity is capped at 20 events by the API and shows the latest 8 in the dashboard; it is not paginated or date-filtered.
+- Emails are masked in dashboard activity. Full addresses remain visible only on the existing subscriber-management page for authorized administrators.
+- Growth rate is unavailable when there were no active subscribers at the start of the selected period.
+
 ## Objective
 Give the administrator a reliable overview of newsletter subscription activity and growth.
 
