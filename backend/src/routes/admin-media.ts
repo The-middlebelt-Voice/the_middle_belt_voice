@@ -31,10 +31,28 @@ import type { MediaKind } from "../models/media-asset.js";
 
 // ─── Multer configuration ─────────────────────────────────────────────────────
 
+/** Shared file filter for both single and batch upload endpoints. */
+function mimeTypeFilter(
+  _req: import("express").Request,
+  file: Express.Multer.File,
+  callback: multer.FileFilterCallback,
+) {
+  if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+    callback(null, true);
+  } else {
+    callback(
+      new ApiError(
+        415,
+        "UNSUPPORTED_FILE_TYPE",
+        `Files of type '${file.mimetype}' are not accepted. Allowed types: JPEG, PNG, WebP, GIF, AVIF, PDF.`,
+      ) as unknown as Error,
+    );
+  }
+}
+
 /**
+ * Single-file upload multer — used by POST /api/admin/media.
  * Memory storage: file bytes land in req.file.buffer.
- * We validate the MIME type before touching storage.
- * The file size limit is enforced here by multer and again in the service.
  */
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -42,19 +60,20 @@ const upload = multer({
     fileSize: env.MEDIA_MAX_BYTES,
     files: 1,
   },
-  fileFilter(_req, file, callback) {
-    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      callback(null, true);
-    } else {
-      callback(
-        new ApiError(
-          415,
-          "UNSUPPORTED_FILE_TYPE",
-          `Files of type '${file.mimetype}' are not accepted. Allowed types: JPEG, PNG, WebP, GIF, AVIF, PDF.`,
-        ) as unknown as Error,
-      );
-    }
+  fileFilter: mimeTypeFilter,
+});
+
+/**
+ * Multi-file upload multer — used by POST /api/admin/media/batch.
+ * Accepts the same "file" field up to 20 times.
+ */
+const uploadMany = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: env.MEDIA_MAX_BYTES,
+    files: 20,
   },
+  fileFilter: mimeTypeFilter,
 });
 
 // ─── Zod schemas ──────────────────────────────────────────────────────────────
@@ -154,6 +173,44 @@ export function createAdminMediaRouter(): Router {
       });
 
       response.status(201).json({ data: serializeAsset(asset) });
+    },
+  );
+
+  // ── Batch upload (up to 20 files) ──────────────────────────────────────────
+
+  router.post(
+    "/batch",
+    requireCsrf,
+    uploadMany.array("file", 20),
+    async (request, response) => {
+      const files = request.files as Express.Multer.File[] | undefined;
+
+      if (!files || files.length === 0) {
+        throw new ApiError(400, "MISSING_FILE", "At least one file must be attached with the key 'file'.");
+      }
+
+      if (files.length > 20) {
+        throw new ApiError(400, "TOO_MANY_FILES", "A maximum of 20 files may be uploaded at once.");
+      }
+
+      const auth = getAuthContext(request);
+      const body = parseInput(uploadBodySchema, request.body);
+
+      const assets = await Promise.all(
+        files.map((file) =>
+          createMediaAsset({
+            buffer: file.buffer,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            uploadedById: auth.user.id,
+            visibility: body.visibility,
+            width: body.width ?? null,
+            height: body.height ?? null,
+          }),
+        ),
+      );
+
+      response.status(201).json({ data: assets.map(serializeAsset) });
     },
   );
 
