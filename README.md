@@ -714,6 +714,13 @@ are not yet part of the default validation suite.
   - Recent content accepts `limit=1..20` and returns articles and magazines
     published within the selected period, newest first, with period views,
     likes, comments, shares, engagement actions, and engagement rate.
+  - Individual content analytics accept `GET /content/article|magazine/:id`
+    with the same period filters. The response includes publication context,
+    views, likes, approved comments, shares, engagement actions, engagement
+    rate, previous-period comparisons, granularity-aligned time-series
+    buckets, shares by platform, and category performance for articles.
+    Dashboard ranking and recent-content links open this view with the active
+    period preserved.
   - The overview subscription summary includes total, active, pending,
     unsubscribed, period new/unsubscribed/net, active-at-period-start,
     active change, and active growth rate. Growth rate is `null` when no

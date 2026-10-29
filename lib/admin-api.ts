@@ -338,14 +338,39 @@ export interface AdminAnalyticsContentDetail {
   slug: string;
   status: string;
   publishedAt: string | null;
+  category: { id: string; name: string; slug: string } | null;
   editionNumber: string | null;
   periodDays: number;
+  period: AdminAnalyticsPeriod;
   totalViews: number;
+  totalLikes: number;
+  totalComments: number;
   totalShares: number;
+  engagementActions: number;
+  engagementRate: number | null;
   previousViews: number;
+  previousLikes: number;
+  previousComments: number;
+  previousShares: number;
+  previousEngagementActions: number;
   viewChange: number;
   viewChangePercent: number | null;
-  viewsByDay: Array<{ date: string; views: number; shares: number }>;
+  likeChange: number;
+  likeChangePercent: number | null;
+  commentChange: number;
+  commentChangePercent: number | null;
+  shareChange: number;
+  shareChangePercent: number | null;
+  engagementActionsChange: number;
+  engagementActionsChangePercent: number | null;
+  viewsByDay: Array<{
+    date: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+  }>;
+  categoryPerformance: AdminAnalyticsCategory | null;
   sharesByPlatform: Array<{ platform: string; count: number }>;
 }
 

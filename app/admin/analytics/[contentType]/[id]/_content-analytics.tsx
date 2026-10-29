@@ -1,8 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   AdminApiError,
   adminApi,
@@ -14,28 +20,89 @@ import { AdminHeader } from "@/app/admin/_components/admin-header";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createMessagingSocket } from "@/lib/messaging-socket";
-
+import {
+  formatAnalyticsBucketLabel,
+  formatAnalyticsDate,
+  formatAnalyticsNumber,
+  formatAnalyticsRate,
+  shouldShowAnalyticsLabel,
+} from "../../_components/format";
 
 const DAY_OPTIONS = [7, 30, 90, 365];
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("en-NG").format(value);
+function isContentType(
+  value: string | string[] | undefined,
+): value is AdminAnalyticsContentType {
+  return value === "article" || value === "magazine";
 }
 
-function isContentType(value: string | string[] | undefined): value is AdminAnalyticsContentType {
-  return value === "article" || value === "magazine";
+function resolveInitialDays(value: string | null): number {
+  const parsed = Number(value);
+  return DAY_OPTIONS.includes(parsed) ? parsed : 30;
+}
+
+function StatCard({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: ReactNode;
+  tone?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-white p-5 shadow-card">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">
+        {label}
+      </p>
+      <p className="mt-2 text-3xl font-semibold text-midnight">{value}</p>
+      {hint ? (
+        <p className={`mt-2 text-xs ${tone ?? "text-slate-muted"}`}>{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function ChangeHint({
+  change,
+  percent,
+  label,
+}: {
+  change: number;
+  percent: number | null;
+  label: string;
+}) {
+  if (change === 0) {
+    return <span>No change {label}</span>;
+  }
+
+  return (
+    <span className={change > 0 ? "text-success" : "text-error"}>
+      {change > 0 ? "+" : ""}
+      {formatAnalyticsNumber(change)}
+      {percent !== null
+        ? ` (${percent > 0 ? "+" : ""}${percent}%)`
+        : ""}{" "}
+      {label}
+    </span>
+  );
 }
 
 export default function ContentAnalyticsClient() {
   const router = useRouter();
   const params = useParams<{ contentType: string; id: string }>();
+  const searchParams = useSearchParams();
   const contentType = params?.contentType;
   const id = params?.id;
   const [session, setSession] = useState<AdminSessionData | null>(null);
   const [isSessionLoading, setIsSessionLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [detail, setDetail] = useState<AdminAnalyticsContentDetail | null>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(() =>
+    resolveInitialDays(searchParams.get("days")),
+  );
   const [error, setError] = useState("");
   const [socket] = useState(() => createMessagingSocket());
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -90,7 +157,9 @@ export default function ContentAnalyticsClient() {
         return;
       }
       setError(
-        err instanceof Error ? err.message : "Content analytics could not be loaded.",
+        err instanceof Error
+          ? err.message
+          : "Content analytics could not be loaded.",
       );
     } finally {
       setIsLoading(false);
@@ -106,6 +175,14 @@ export default function ContentAnalyticsClient() {
 
     return () => window.clearTimeout(timer);
   }, [session, load]);
+
+  const maxViews = useMemo(
+    () =>
+      detail?.viewsByDay.length
+        ? Math.max(...detail.viewsByDay.map((day) => day.views), 1)
+        : 1,
+    [detail],
+  );
 
   async function handleLogout() {
     setIsSigningOut(true);
@@ -129,9 +206,7 @@ export default function ContentAnalyticsClient() {
 
   if (!session) return null;
 
-  const maxDaily = detail?.viewsByDay.length
-    ? Math.max(...detail.viewsByDay.map((day) => day.views), 1)
-    : 1;
+  const granularity = detail?.period.granularity ?? "day";
 
   return (
     <div className="min-h-screen bg-mist">
@@ -161,13 +236,20 @@ export default function ContentAnalyticsClient() {
                 <p className="mt-1 text-sm text-slate-muted">
                   {detail.status}
                   {detail.publishedAt
-                    ? ` • published ${new Date(detail.publishedAt).toLocaleDateString()}`
+                    ? ` • published ${formatAnalyticsDate(detail.publishedAt)}`
+                    : " • not published"}
+                  {detail.category ? ` • ${detail.category.name}` : ""}
+                  {detail.editionNumber
+                    ? ` • Issue ${detail.editionNumber}`
                     : ""}
                 </p>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
-              <label htmlFor="content-period" className="text-sm text-slate-muted">
+              <label
+                htmlFor="content-period"
+                className="text-sm text-slate-muted"
+              >
                 Period
               </label>
               <select
@@ -202,8 +284,8 @@ export default function ContentAnalyticsClient() {
         {isLoading && !detail ? (
           <div aria-live="polite" aria-busy="true">
             <span className="sr-only">Loading content analytics…</span>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, index) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
                 <div
                   key={index}
                   className="rounded-xl border border-line bg-white p-5 shadow-card"
@@ -219,43 +301,53 @@ export default function ContentAnalyticsClient() {
 
         {detail ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">
-                  Views
-                </p>
-                <p className="mt-2 text-3xl font-semibold text-midnight">
-                  {formatNumber(detail.totalViews)}
-                </p>
-                <p className="mt-2 text-xs text-slate-muted">
-                  {detail.viewChangePercent !== null
-                    ? `${detail.viewChange > 0 ? "+" : ""}${detail.viewChangePercent}% vs previous period`
-                    : "No previous-period baseline"}
-                </p>
-              </div>
-              <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">
-                  Shares
-                </p>
-                <p className="mt-2 text-3xl font-semibold text-midnight">
-                  {formatNumber(detail.totalShares)}
-                </p>
-              </div>
-              <div className="rounded-xl border border-line bg-white p-5 shadow-card">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-muted">
-                  Previous period views
-                </p>
-                <p className="mt-2 text-3xl font-semibold text-midnight">
-                  {formatNumber(detail.previousViews)}
-                </p>
-              </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <StatCard
+                label="Views"
+                value={formatAnalyticsNumber(detail.totalViews)}
+                hint={`${formatAnalyticsNumber(detail.previousViews)} in the previous period`}
+              />
+              <StatCard
+                label="Likes"
+                value={formatAnalyticsNumber(detail.totalLikes)}
+              />
+              <StatCard
+                label="Approved comments"
+                value={formatAnalyticsNumber(detail.totalComments)}
+              />
+              <StatCard
+                label="Shares"
+                value={formatAnalyticsNumber(detail.totalShares)}
+              />
+              <StatCard
+                label="Engagement rate"
+                value={formatAnalyticsRate(detail.engagementRate)}
+                hint={`${formatAnalyticsNumber(detail.engagementActions)} engagement actions`}
+              />
+              <StatCard
+                label="Change in views"
+                value={`${detail.viewChange > 0 ? "+" : ""}${formatAnalyticsNumber(detail.viewChange)}`}
+                hint={
+                  <ChangeHint
+                    change={detail.viewChange}
+                    percent={detail.viewChangePercent}
+                    label="vs previous period"
+                  />
+                }
+              />
             </div>
 
             <div className="mt-6 rounded-xl border border-line bg-white p-5 shadow-card">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-midnight">
-                  Views and shares over time
-                </h2>
+                <div>
+                  <h2 className="text-sm font-semibold text-midnight">
+                    Views over time
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-muted">
+                    {formatAnalyticsNumber(detail.totalViews)} page views by{" "}
+                    {granularity} in the selected period.
+                  </p>
+                </div>
                 {isLoading ? (
                   <span className="text-xs text-slate-muted" role="status">
                     Updating…
@@ -266,46 +358,139 @@ export default function ContentAnalyticsClient() {
                 <div
                   className="mt-4 flex h-56 items-end gap-1"
                   role="img"
-                  aria-label="Bar chart of daily views with share markers"
+                  aria-label={`Bar chart of page views by ${granularity}`}
                 >
-                  {detail.viewsByDay.map((day) => (
+                  {detail.viewsByDay.map((day, index) => (
                     <div
                       key={day.date}
-                      className="flex flex-1 flex-col items-center gap-2"
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-2"
                     >
-                      <div className="flex w-full flex-1 items-end justify-center gap-0.5">
-                        <div
-                          className="w-1/2 rounded-t bg-midnight/80"
-                          style={{
-                            height: `${Math.max((day.views / maxDaily) * 100, 2)}%`,
-                          }}
-                          title={`${formatNumber(day.views)} views on ${new Date(day.date).toLocaleDateString()}`}
-                        />
-                        {day.shares > 0 ? (
-                          <div
-                            className="w-1/4 rounded-t bg-gold"
-                            style={{
-                              height: `${Math.max((day.shares / maxDaily) * 100, 2)}%`,
-                            }}
-                            title={`${formatNumber(day.shares)} shares on ${new Date(day.date).toLocaleDateString()}`}
-                          />
-                        ) : null}
-                      </div>
-                      <span className="hidden text-[10px] text-slate-muted sm:block">
-                        {new Date(day.date).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                        })}
+                      <div
+                        className="w-full rounded-t bg-midnight/80"
+                        style={{
+                          height: `${Math.max((day.views / maxViews) * 100, day.views > 0 ? 2 : 0)}%`,
+                        }}
+                        title={`${formatAnalyticsNumber(day.views)} views, ${formatAnalyticsNumber(day.likes)} likes, ${formatAnalyticsNumber(day.comments)} approved comments, ${formatAnalyticsNumber(day.shares)} shares for ${formatAnalyticsBucketLabel(day.date, granularity)}`}
+                      />
+                      <span className="min-h-3 whitespace-nowrap text-[10px] text-slate-muted">
+                        {shouldShowAnalyticsLabel(
+                          index,
+                          detail.viewsByDay.length,
+                        )
+                          ? formatAnalyticsBucketLabel(day.date, granularity)
+                          : ""}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
                 <p className="mt-4 text-sm text-slate-muted">
-                  No views or shares were recorded for this content in the
-                  selected period.
+                  No views were recorded for this content in the selected
+                  period.
                 </p>
               )}
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="rounded-xl border border-line bg-white shadow-card">
+                <div className="border-b border-line px-5 py-3">
+                  <h2 className="text-sm font-semibold text-midnight">
+                    Engagement
+                  </h2>
+                </div>
+                <dl className="divide-y divide-line">
+                  <div className="flex items-center justify-between px-5 py-3 text-sm">
+                    <dt className="text-slate-muted">Likes</dt>
+                    <dd className="font-semibold text-midnight">
+                      {formatAnalyticsNumber(detail.totalLikes)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-3 text-sm">
+                    <dt className="text-slate-muted">Approved comments</dt>
+                    <dd className="font-semibold text-midnight">
+                      {formatAnalyticsNumber(detail.totalComments)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-3 text-sm">
+                    <dt className="text-slate-muted">Shares</dt>
+                    <dd className="font-semibold text-midnight">
+                      {formatAnalyticsNumber(detail.totalShares)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-3 text-sm">
+                    <dt className="text-slate-muted">Engagement actions</dt>
+                    <dd className="font-semibold text-midnight">
+                      {formatAnalyticsNumber(detail.engagementActions)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-3 text-sm">
+                    <dt className="text-slate-muted">Engagement rate</dt>
+                    <dd className="font-semibold text-midnight">
+                      {formatAnalyticsRate(detail.engagementRate)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="rounded-xl border border-line bg-white shadow-card">
+                <div className="border-b border-line px-5 py-3">
+                  <h2 className="text-sm font-semibold text-midnight">
+                    Category performance
+                  </h2>
+                </div>
+                {detail.categoryPerformance ? (
+                  <div className="px-5 py-4">
+                    <Link
+                      href={`/categories/${detail.categoryPerformance.slug}`}
+                      className="text-sm font-semibold text-midnight underline-offset-4 hover:underline focus-ring"
+                    >
+                      {detail.categoryPerformance.name}
+                    </Link>
+                    <dl className="mt-4 space-y-2 text-sm">
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-muted">Published articles</dt>
+                        <dd className="font-semibold text-midnight">
+                          {formatAnalyticsNumber(
+                            detail.categoryPerformance.publishedArticles,
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-muted">Category views</dt>
+                        <dd className="font-semibold text-midnight">
+                          {formatAnalyticsNumber(
+                            detail.categoryPerformance.views,
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-muted">
+                          Engagement actions
+                        </dt>
+                        <dd className="font-semibold text-midnight">
+                          {formatAnalyticsNumber(
+                            detail.categoryPerformance.engagementActions,
+                          )}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-muted">Engagement rate</dt>
+                        <dd className="font-semibold text-midnight">
+                          {formatAnalyticsRate(
+                            detail.categoryPerformance.engagementRate,
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                ) : (
+                  <p className="px-5 py-6 text-sm text-slate-muted">
+                    {contentType === "magazine"
+                      ? "Magazines are not assigned to editorial categories."
+                      : "This article is not assigned to a category."}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="mt-6 rounded-xl border border-line bg-white shadow-card">
@@ -325,7 +510,7 @@ export default function ContentAnalyticsClient() {
                         {row.platform}
                       </span>
                       <span className="font-semibold text-midnight">
-                        {formatNumber(row.count)}
+                        {formatAnalyticsNumber(row.count)}
                       </span>
                     </li>
                   ))}
@@ -336,6 +521,13 @@ export default function ContentAnalyticsClient() {
                 </p>
               )}
             </div>
+
+            <p className="mt-6 text-xs text-slate-muted">
+              These figures follow the same definitions as the website
+              analytics dashboard. Public article and magazine pages are
+              tracked through the public analytics endpoint; opening admin
+              pages does not create readership events.
+            </p>
           </>
         ) : null}
       </main>

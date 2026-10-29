@@ -22,9 +22,11 @@ export {
 export {
   CATEGORY_SORTS,
   getCategoryAnalytics,
+  getCategoryPerformance,
   type CategorySort,
 } from "./categories.js";
 export {
   getRecentContent,
   type RecentContentItem,
 } from "./recent-content.js";
+export { getContentAnalytics } from "./content-detail.js";

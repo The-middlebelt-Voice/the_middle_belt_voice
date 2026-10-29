@@ -1084,6 +1084,49 @@ Each activity item should link to the relevant admin page.
 
 # Phase 9 — Individual Content Analytics Integration
 
+**Status:** Completed
+**Completed:** 2026-10-29
+**Branch:** `feat/dashboard-analytics`
+**Commit:** Not created; awaiting explicit user authorization.
+**Notes:** Reuses the existing analytics service, tracking tables, and per-content endpoint. No competing view counter, new chart library, or database migration was introduced.
+
+## Implementation Summary
+- Completed the individual content analytics endpoint so one article or magazine returns views, likes, approved comments, shares, engagement actions, engagement rate, previous-period comparison, a UTC-bucketed time series, category context, and category performance.
+- Reused `loadContentMetrics`, `getCategoryAnalytics`, the period resolver, and the existing content-view/content-share tables so dashboard and detail metrics share the same definitions.
+- Added a dedicated `getContentAnalytics` service that returns totals plus a time series aligned to the selected period granularity (day, week, or month).
+- Completed the individual content analytics page with view, like, comment, share, engagement-rate, and comparison cards; a views-over-time chart; an engagement summary; category performance; shares by platform; and loading, empty, error, and retry states.
+- Preserved the `days` query parameter when navigating from dashboard rankings, most-viewed lists, most-commented lists, and recent-content lists into the detail page.
+- Kept the existing article and magazine management routes and authorization model unchanged.
+
+## Files Changed
+- `backend/src/analytics/content-detail.ts`: new service for per-content totals and granularity-aligned time series, reusing `loadContentMetrics`.
+- `backend/src/analytics/index.ts`: exports the new content analytics service.
+- `backend/src/analytics/categories.ts`: adds category filtering and `getCategoryPerformance` so a content page can show its category context with the same rules as the category dashboard.
+- `backend/src/routes/admin-analytics.ts`: extends `GET /api/admin/analytics/content/:contentType/:id`, retains the existing response fields, and reuses the shared services.
+- `backend/tests/analytics.test.ts`: regression coverage for per-content likes, comments, shares, engagement rate, category performance, time-series buckets, validation, and authorization.
+- `lib/admin-api.ts`: typed fields for the extended content analytics response.
+- `app/admin/analytics/[contentType]/[id]/_content-analytics.tsx`: complete detail UI, URL-aware period selection, chart, category panel, and states.
+- `adnvancePhases.md`: records Phase 9 completion and verification.
+
+## Database and API Changes
+- No model, migration, index, or stored-data change was required. Existing analytics indexes and tracking tables are reused.
+- `GET /api/admin/analytics/content/:contentType/:id?days=1..365` now also returns `category`, `period`, `totalLikes`, `totalComments`, `engagementActions`, `engagementRate`, previous-period engagement values, change values, and `categoryPerformance`.
+- `viewsByDay` now returns every bucket in the selected period (including zero-value buckets) with `views`, `likes`, `comments`, and `shares`, grouped by the period granularity. Existing fields (`totalViews`, `totalShares`, `previousViews`, `viewChange`, `viewChangePercent`, `sharesByPlatform`) remain available.
+- The endpoint remains protected by `requireAuth` and `requirePermission("content:manage")` and continues to return `Cache-Control: no-store`.
+- No public endpoint, existing admin endpoint, response field, or permission was removed or weakened.
+
+## Validation
+- `pnpm api:typecheck` — passed.
+- `pnpm typecheck` — passed.
+- Targeted backend ESLint for changed analytics, route, and test files — passed.
+- Targeted frontend ESLint for the detail page and `lib/admin-api.ts` — passed.
+- Targeted analytics suite against a disposable local PostgreSQL instance — 12 passed.
+- Full selected DB suite (`pnpm api:test:db`) against a disposable local PostgreSQL instance — 123 passed across 11 files.
+- `pnpm build` — passed.
+- `pnpm api:build` — passed.
+- The configured remote Aiven test database exceeded the suite's fixed 60-second `beforeAll` timeout during migration setup, so the disposable local PostgreSQL container was used for the integration runs. No application failure was involved.
+- Authenticated browser-level visual verification was not performed in this environment; contracts were verified through API integration tests, TypeScript checks, targeted linting, and production builds.
+
 ## Objective
 Connect dashboard rankings and lists to detailed analytics for individual articles, magazines, and other supported content types.
 
@@ -1124,10 +1167,17 @@ Use the same definitions and aggregation rules across the dashboard and individu
 - Regression tests.
 
 ### Acceptance Criteria
-- Each content item opens the correct analytics view.
-- Dashboard and individual analytics metrics agree.
-- Admin page visits do not count as public readership.
-- Existing article and magazine management continues working.
+- [x] Each content item opens the correct analytics view.
+- [x] Dashboard and individual analytics metrics agree.
+- [x] Admin page visits do not count as public readership.
+- [x] Existing article and magazine management continues working.
+
+## Known Limitations
+- Views, likes, comments, and shares can only be reported for periods after the tracking tables were introduced; earlier history cannot be reconstructed.
+- Magazine content has no editorial category, so its category performance panel shows an explicit unavailable state.
+- Category rows on the analytics dashboard still open the public category page because category performance lists categories, not individual content items. Individual content navigation is available from the Top 20 ranking, most-viewed, most-commented, and recent-content lists.
+- Admin analytics and management pages do not contain the public view tracker; opening them creates no readership events. An administrator viewing a public article or magazine page is indistinguishable from any other reader and can be counted.
+- The detail endpoint is restricted to staff with `content:manage`, consistent with the rest of the analytics dashboard.
 
 **Dependency:** Phases 3, 5, and 6.
 
