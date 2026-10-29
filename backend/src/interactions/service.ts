@@ -10,7 +10,7 @@ import { getPublicArticleBySlug } from "../content/article-service.js";
 import { ApiError } from "../errors/api-error.js";
 import { AdminUser } from "../models/admin-user.js";
 import { Article } from "../models/article.js";
-import { Comment, type CommentStatus } from "../models/comment.js";
+import { Comment, getCommentVisibility, type CommentStatus } from "../models/comment.js";
 import { GuestLike } from "../models/guest-like.js";
 
 const DUPLICATE_COMMENT_WINDOW_MS = 5 * 60_000;
@@ -117,6 +117,7 @@ export function serializeAdminComment(comment: Comment) {
     authorName: comment.authorName,
     body: comment.body,
     status: comment.status,
+    visibility: getCommentVisibility(comment.status),
     moderatedAt: comment.moderatedAt,
     moderationNote: comment.moderationNote,
     moderatedBy: comment.moderatedBy
@@ -273,7 +274,7 @@ export async function createComment(
     guestId,
     authorName: input.authorName,
     body: input.body,
-    status: "pending",
+    status: "approved",
     moderatedById: null,
     moderatedAt: null,
     moderationNote: null,

@@ -36,8 +36,9 @@ export interface LikeSummary {
 
 export interface CommentSubmissionResult {
   id?: string;
-  status: "pending";
+  status: "pending" | "approved" | "rejected" | "spam";
   message: string;
+  comment?: PublicComment;
 }
 
 export class ReaderApiError extends Error {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import {
@@ -57,6 +57,11 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
 
   const [likeError, setLikeError] = useState("");
   const [isLikePending, setIsLikePending] = useState(false);
+  const likesRef = useRef<ArticleInteractions["likes"] | null>(null);
+  const confirmedLikesRef = useRef<ArticleInteractions["likes"] | null>(null);
+  const likeIntentRef = useRef<boolean | null>(null);
+  const likeInFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState("");
@@ -70,6 +75,14 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    isMountedRef.current = true;
+
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     let isActive = true;
 
@@ -81,6 +94,8 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
       .then((data) => {
         if (isActive) {
           setInteractions(data);
+          likesRef.current = data.likes;
+          confirmedLikesRef.current = data.likes;
         }
       })
       .catch((error: unknown) => {
@@ -107,36 +122,106 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
     };
   }, [articleSlug, reloadKey]);
 
+  function applyLikes(next: ArticleInteractions["likes"]) {
+    likesRef.current = next;
+
+    if (isMountedRef.current) {
+      setInteractions((current) =>
+        current ? { ...current, likes: next } : current,
+      );
+    }
+  }
+
+  async function flushLikeIntent() {
+    if (likeInFlightRef.current) {
+      return;
+    }
+
+    likeInFlightRef.current = true;
+    setIsLikePending(true);
+
+    try {
+      while (likeIntentRef.current !== null) {
+        const intent = likeIntentRef.current;
+        likeIntentRef.current = null;
+
+        try {
+          const summary = intent
+            ? await likeArticle(articleSlug)
+            : await unlikeArticle(articleSlug);
+
+          confirmedLikesRef.current = summary;
+
+          // A newer click arrived while this request was in flight. Keep the
+          // optimistic state and send the latest intent instead of letting a
+          // stale response overwrite it.
+          if (likeIntentRef.current === null) {
+            applyLikes(summary);
+            if (isMountedRef.current) {
+              setLikeError("");
+            }
+          }
+        } catch (error: unknown) {
+          if (likeIntentRef.current === null) {
+            const confirmed = confirmedLikesRef.current;
+
+            if (confirmed) {
+              applyLikes(confirmed);
+            }
+
+            if (isMountedRef.current) {
+              setLikeError(
+                errorMessage(
+                  error,
+                  "Your like could not be updated. Try again.",
+                ),
+              );
+            }
+
+            break;
+          }
+        }
+      }
+    } finally {
+      likeInFlightRef.current = false;
+
+      if (isMountedRef.current) {
+        setIsLikePending(false);
+      }
+
+      if (likeIntentRef.current !== null) {
+        void flushLikeIntent();
+      }
+    }
+  }
+
   function handleRetryLoad() {
     setIsLoading(true);
     setLoadError("");
     setInteractions(null);
+    likesRef.current = null;
+    confirmedLikesRef.current = null;
+    likeIntentRef.current = null;
     setReloadKey((value) => value + 1);
   }
 
-  async function handleLikeToggle() {
-    if (!interactions || isLikePending) {
+  function handleLikeToggle() {
+    const current = likesRef.current;
+
+    if (!current) {
       return;
     }
 
+    const desiredLiked = !current.liked;
+    const optimistic = {
+      liked: desiredLiked,
+      count: Math.max(0, current.count + (desiredLiked ? 1 : -1)),
+    };
+
     setLikeError("");
-    setIsLikePending(true);
-
-    try {
-      const summary = interactions.likes.liked
-        ? await unlikeArticle(articleSlug)
-        : await likeArticle(articleSlug);
-
-      setInteractions((current) =>
-        current ? { ...current, likes: summary } : current,
-      );
-    } catch (error: unknown) {
-      setLikeError(
-        errorMessage(error, "Your like could not be updated. Try again."),
-      );
-    } finally {
-      setIsLikePending(false);
-    }
+    applyLikes(optimistic);
+    likeIntentRef.current = desiredLiked;
+    void flushLikeIntent();
   }
 
   async function handleLoadMore() {
@@ -159,10 +244,17 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
           return data;
         }
 
+        const existingIds = new Set(
+          current.comments.items.map((comment) => comment.id),
+        );
+        const newItems = data.comments.items.filter(
+          (comment) => !existingIds.has(comment.id),
+        );
+
         return {
           ...current,
           comments: {
-            items: [...current.comments.items, ...data.comments.items],
+            items: [...current.comments.items, ...newItems],
             meta: data.comments.meta,
           },
         };
@@ -217,6 +309,39 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
         website,
       });
 
+      const submittedComment = result.comment;
+
+      if (submittedComment) {
+        setInteractions((current) => {
+          if (!current) {
+            return current;
+          }
+
+          if (
+            current.comments.items.some(
+              (comment) => comment.id === submittedComment.id,
+            )
+          ) {
+            return current;
+          }
+
+          const total = current.comments.meta.total + 1;
+          const pageSize = Math.max(1, current.comments.meta.pageSize);
+
+          return {
+            ...current,
+            comments: {
+              items: [...current.comments.items, submittedComment],
+              meta: {
+                ...current.comments.meta,
+                total,
+                totalPages: Math.ceil(total / pageSize),
+              },
+            },
+          };
+        });
+      }
+
       setBody("");
       setWebsite("");
       setFieldErrors({});
@@ -258,8 +383,9 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
               Join the discussion
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-muted">
-              No account is needed. Comments are reviewed before publication,
-              and your anonymous reader cookie remembers your like and helps
+              No account is needed. New comments appear immediately, and the
+              editorial team can hide any comment that breaks our guidelines.
+              Your anonymous reader cookie remembers your like and helps
               prevent duplicate submissions.
             </p>
           </div>
@@ -268,8 +394,9 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
             <button
               type="button"
               onClick={handleLikeToggle}
-              disabled={!interactions || isLikePending}
+              disabled={!interactions}
               aria-pressed={liked}
+              aria-busy={isLikePending}
               className="btn-transition inline-flex min-h-11 items-center gap-2.5 rounded-full border border-midnight/20 bg-white px-5 py-2.5 text-sm font-semibold text-midnight shadow-sm hover:border-midnight/40 hover:bg-mist focus-ring disabled:cursor-not-allowed disabled:opacity-60"
             >
               {/* Heart icon — transitions color; plays like-pop when liked */}
@@ -290,17 +417,16 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
                   d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656Z"
                 />
               </svg>
-              {isLikePending
-                ? "Updating…"
-                : liked
-                  ? "Liked"
-                  : "Like this article"}
+              {liked ? "Liked" : "Like this article"}
               <span
                 className="rounded-full bg-mist px-2 py-0.5 text-xs tabular-nums text-slate-muted"
                 aria-label={`${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
               >
                 {likeCount}
               </span>
+              {isLikePending ? (
+                <span className="sr-only">Updating like…</span>
+              ) : null}
             </button>
             {likeError ? (
               <p
@@ -344,7 +470,7 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
                 Leave a comment
               </h3>
               <p className="mt-1 text-sm text-slate-muted">
-                Your comment will appear after editorial review. Do not include
+                Your comment will be published immediately. Do not include
                 private or sensitive information.
               </p>
 

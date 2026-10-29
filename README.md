@@ -63,14 +63,18 @@ Phase 9 continues to provide anonymous reader interaction:
 
 - Article likes and unlikes backed by a server-issued, HttpOnly reader cookie;
   guest tokens are stored only as SHA-256 hashes.
+- Optimistic like updates: the heart, label, and count respond immediately and
+  reconcile with the authoritative API response, with rollback on failure.
 - Duplicate-like prevention, accurate live counts, and concurrent-like handling
   through a unique database constraint.
 - Anonymous comments with display-name and body validation, a hidden honeypot
-  field, duplicate-submission checks, and pre-moderation.
-- Approval-based comment visibility: only approved comments appear publicly;
-  pending, rejected, and spam comments remain private.
+  field, and duplicate-submission checks.
+- Public-by-default comment visibility: newly submitted comments appear
+  immediately. Only approved comments appear publicly; hidden, pending, and spam
+  comments remain private.
 - Protected comment moderation at `/admin/comments` with status filters,
-  internal notes, approve/reject/spam actions, and permanent deletion.
+  internal notes, hide/unhide/publish actions, spam marking, and permanent
+  deletion.
 - Separate rate limits for likes and comments, optional shared Redis-backed
   counters, `no-store` responses, and CSRF protection for administrative
   moderation actions.
@@ -695,6 +699,8 @@ are not yet part of the default validation suite.
 - Anonymous reader interaction endpoints live under `/api/articles/:slug`:
   `GET /interactions?page=&limit=`, `POST /likes`, `DELETE /likes`, and
   `POST /comments`. They return `Cache-Control: no-store` and `Vary: Cookie`.
+  Successful comment submissions return the saved public comment so the client
+  can insert it immediately without a page reload.
 - Admin analytics endpoints live under `/api/admin/analytics` and require the
   `content:manage` permission plus `Cache-Control: no-store`:
   `GET /overview`, `GET /timeseries`, `GET /top-content`,
@@ -795,8 +801,9 @@ are not yet part of the default validation suite.
   maintenance cleanup, and comments retain their content without the guest
   reference.
 - Like and comment endpoints are rate-limited and return no-store responses.
-  Comments remain hidden until an authorized moderator approves them, and are
-  rendered as plain text rather than interpreted HTML.
+  New comments are published immediately, while authorized moderators can hide
+  them without deleting their content. Comments are rendered as plain text
+  rather than interpreted HTML.
 - Guest conversation access tokens are 256-bit values stored as SHA-256 hashes.
   The raw token is returned only once and stored in browser `localStorage` so a
   reader can return to their conversation after a refresh; it is never included
