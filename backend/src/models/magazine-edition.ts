@@ -7,6 +7,7 @@ import {
 } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
 import type { AdminUser } from "./admin-user.js";
+import type { Category } from "./category.js";
 import type { MediaAsset } from "./media-asset.js";
 
 export type MagazineStatus = "draft" | "published" | "archived";
@@ -21,6 +22,7 @@ export class MagazineEdition extends Model<
   declare editionNumber: CreationOptional<string | null>;
   declare description: CreationOptional<string | null>;
   declare status: CreationOptional<MagazineStatus>;
+  declare categoryId: CreationOptional<string | null>;
   declare coverMediaId: CreationOptional<string | null>;
   declare fileMediaId: CreationOptional<string | null>;
   declare downloadEnabled: CreationOptional<boolean>;
@@ -29,6 +31,7 @@ export class MagazineEdition extends Model<
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
   declare deletedAt: CreationOptional<Date | null>;
+  declare category?: Category | null;
   declare coverMedia?: MediaAsset | null;
   declare fileMedia?: MediaAsset | null;
   declare createdBy?: AdminUser | null;
