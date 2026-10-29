@@ -13,6 +13,7 @@ import {
   dateKey,
   type AnalyticsPeriod,
 } from "./period.js";
+import { countActiveSubscribersAt } from "./subscriptions.js";
 
 type CountRow = { bucket: Date | string; count: number | string };
 
@@ -47,7 +48,9 @@ export async function getAnalyticsTimeSeries(
     articleRows,
     magazineRows,
     newSubscriberRows,
+    verifiedSubscriberRows,
     unsubscribedRows,
+    activeSubscribersAtStart,
   ] = await Promise.all([
     ContentView.findAll({
       where: { viewedAt: timeRange },
@@ -122,6 +125,15 @@ export async function getAnalyticsTimeSeries(
       raw: true,
     }),
     EmailSubscription.findAll({
+      where: { verifiedAt: timeRange },
+      attributes: [
+        [bucket("verified_at"), "bucket"],
+        [fn("count", "*"), "count"],
+      ],
+      group: [bucket("verified_at")],
+      raw: true,
+    }),
+    EmailSubscription.findAll({
       where: { unsubscribedAt: timeRange },
       attributes: [
         [bucket("unsubscribed_at"), "bucket"],
@@ -130,6 +142,7 @@ export async function getAnalyticsTimeSeries(
       group: [bucket("unsubscribed_at")],
       raw: true,
     }),
+    countActiveSubscribersAt(start),
   ]);
 
   const views = toCountMap(viewRows as unknown as CountRow[]);
@@ -141,8 +154,12 @@ export async function getAnalyticsTimeSeries(
   const newSubscriptions = toCountMap(
     newSubscriberRows as unknown as CountRow[],
   );
+  const verifiedSubscriptions = toCountMap(
+    verifiedSubscriberRows as unknown as CountRow[],
+  );
   const unsubscribed = toCountMap(unsubscribedRows as unknown as CountRow[]);
   const buckets = analyticsBuckets(period);
+  let activeSubscribers = activeSubscribersAtStart;
 
   return {
     period: {
@@ -181,13 +198,17 @@ export async function getAnalyticsTimeSeries(
     }),
     subscriptions: buckets.map((date) => {
       const created = newSubscriptions.get(date) ?? 0;
+      const verified = verifiedSubscriptions.get(date) ?? 0;
       const removed = unsubscribed.get(date) ?? 0;
+      activeSubscribers += verified - removed;
 
       return {
         date,
         newSubscriptions: created,
+        verifiedSubscriptions: verified,
         unsubscribed: removed,
         net: created - removed,
+        active: activeSubscribers,
       };
     }),
   };

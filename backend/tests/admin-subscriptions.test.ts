@@ -130,6 +130,7 @@ describeAdminSubscriptions("admin subscription management", () => {
   it("requires an authenticated administrator", async () => {
     await request(app).get("/api/admin/subscriptions").expect(401);
     await request(app).get("/api/admin/subscriptions/summary").expect(401);
+    await request(app).get("/api/admin/subscriptions/activity").expect(401);
   });
 
   it("summarizes and filters persisted subscriptions", async () => {
@@ -201,6 +202,67 @@ describeAdminSubscriptions("admin subscription management", () => {
     const serialized = JSON.stringify(history.body);
     expect(serialized).not.toContain(email);
     expect(serialized).not.toContain("tokenHash");
+  });
+
+  it("returns masked recent subscription activity", async () => {
+    const email = uniqueEmail();
+    const created = await service.subscribe({
+      email,
+      categoryIds: [categoryId],
+    });
+    await service.verifySubscription(created.verificationToken);
+
+    const response = await adminAgent.get(
+      "/api/admin/subscriptions/activity?limit=10",
+    );
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.data)).toBe(true);
+
+    const actions = response.body.data.map(
+      (event: { action: string }) => event.action,
+    );
+    expect(actions).toContain("subscription.requested");
+    expect(actions).toContain("subscription.verified");
+
+    const [local = "", domain = ""] = email.split("@");
+    const maskedEmail = `${local.slice(0, 2)}***@${domain}`;
+    expect(
+      response.body.data.some(
+        (event: { email: string | null }) => event.email === maskedEmail,
+      ),
+    ).toBe(true);
+
+    const serialized = JSON.stringify(response.body);
+    expect(serialized).not.toContain(email);
+    expect(serialized).not.toContain("tokenHash");
+
+    await adminAgent
+      .get("/api/admin/subscriptions/activity?limit=21")
+      .expect(400);
+  });
+
+  it("restricts recent subscription activity to subscription readers", async () => {
+    const role = await RoleModel.findOne({ where: { name: "editor" } });
+
+    if (!role) {
+      throw new Error("Editor role was not seeded");
+    }
+
+    const editor = await AdminUserModel.create({
+      email: `subscriptions-editor-${randomUUID()}@example.test`,
+      passwordHash: await hashPassword(testPassword),
+      displayName: "Subscriptions Editor",
+      roleId: role.id,
+      isActive: true,
+      lastLoginAt: null,
+    });
+    const editorAgent = request.agent(app);
+    const login = await editorAgent
+      .post("/api/admin/auth/login")
+      .send({ email: editor.email, password: testPassword });
+    expect(login.status).toBe(200);
+
+    await editorAgent.get("/api/admin/subscriptions/activity").expect(403);
   });
 
   it("validates malformed subscription ids", async () => {

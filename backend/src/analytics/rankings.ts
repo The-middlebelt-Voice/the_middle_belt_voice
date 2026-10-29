@@ -2,6 +2,7 @@ import { Op, QueryTypes, col, fn } from "sequelize";
 import { getSequelize } from "../database/sequelize.js";
 import {
   Article,
+  Category,
   Comment,
   ContentShare,
   ContentView,
@@ -32,6 +33,8 @@ export interface RankingEntry {
   title: string;
   slug: string;
   issueNumber: string | null;
+  publishedAt: string | null;
+  category: { id: string; name: string; slug: string } | null;
   views: number;
   likes: number;
   comments: number;
@@ -376,7 +379,22 @@ export async function rankContent(
     contentType === "article"
       ? Article.findAll({
           where: { id: { [Op.in]: ids } },
-          attributes: ["id", "title", "slug", "status", "publishedAt", "archivedAt"],
+          attributes: [
+            "id",
+            "title",
+            "slug",
+            "status",
+            "publishedAt",
+            "archivedAt",
+          ],
+          include: [
+            {
+              model: Category,
+              as: "category",
+              attributes: ["id", "name", "slug"],
+              required: false,
+            },
+          ],
         })
       : MagazineEdition.findAll({
           where: { id: { [Op.in]: ids } },
@@ -413,6 +431,9 @@ export async function rankContent(
     const shares = metrics.shares.get(item.id) ?? 0;
     const engagementActions = likes + comments + shares;
 
+    const article =
+      contentType === "article" ? (item as Article) : null;
+
     entries.push({
       id: item.id,
       title: item.title,
@@ -421,6 +442,14 @@ export async function rankContent(
         contentType === "magazine"
           ? (item as MagazineEdition).editionNumber
           : null,
+      publishedAt: item.publishedAt?.toISOString() ?? null,
+      category: article?.category
+        ? {
+            id: article.category.id,
+            name: article.category.name,
+            slug: article.category.slug,
+          }
+        : null,
       views,
       likes,
       comments,

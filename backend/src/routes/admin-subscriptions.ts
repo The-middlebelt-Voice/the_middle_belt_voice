@@ -10,6 +10,7 @@ import { AdminUser } from "../models/admin-user.js";
 import { Category } from "../models/category.js";
 import { EmailSubscription as Subscription } from "../models/email-subscription.js";
 import { SubscriptionCategory } from "../models/subscription-category.js";
+import { maskEmail } from "../subscriptions/service.js";
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -21,6 +22,10 @@ const listQuerySchema = z.object({
 
 const subscriptionParamsSchema = z.object({
   id: z.string().uuid(),
+});
+
+const activityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(10),
 });
 
 function serializeSubscription(
@@ -167,6 +172,72 @@ export function createAdminSubscriptionsRouter(): Router {
             limit: query.limit,
             offset: query.offset,
           },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.get(
+    "/activity",
+    requirePermission("subscriptions:read"),
+    async (request, response, next) => {
+      try {
+        const { limit } = parseInput(activityQuerySchema, request.query);
+        const logs = await AuditLog.findAll({
+          where: { entityType: "email_subscription" },
+          include: [
+            {
+              model: AdminUser,
+              as: "actor",
+              required: false,
+              attributes: ["id", "displayName"],
+            },
+          ],
+          order: [
+            ["createdAt", "DESC"],
+            ["id", "DESC"],
+          ],
+          limit,
+        });
+
+        const subscriptionIds = Array.from(
+          new Set(
+            logs
+              .map((log) => log.entityId)
+              .filter((id): id is string => id !== null),
+          ),
+        );
+        const subscriptions = subscriptionIds.length
+          ? await Subscription.findAll({
+              where: { id: { [Op.in]: subscriptionIds } },
+              attributes: ["id", "email"],
+            })
+          : [];
+        const emailBySubscription = new Map(
+          subscriptions.map((subscription) => [
+            subscription.id,
+            subscription.email,
+          ]),
+        );
+
+        response.status(200).json({
+          data: logs.map((log) => {
+            const email = log.entityId
+              ? emailBySubscription.get(log.entityId)
+              : undefined;
+
+            return {
+              id: log.id,
+              action: log.action,
+              email: email ? maskEmail(email) : null,
+              createdAt: log.createdAt,
+              actor: log.actor
+                ? { id: log.actor.id, displayName: log.actor.displayName }
+                : null,
+            };
+          }),
         });
       } catch (error) {
         next(error);

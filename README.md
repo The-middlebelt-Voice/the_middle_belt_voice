@@ -154,9 +154,11 @@ Administrative foundations include:
 - Protected administrative pages at `/admin`.
 - An analytics-backed admin dashboard at `/admin` with publication counts,
   period traffic, engagement, and subscription summaries. The content
-  analytics workspace at `/admin/analytics` adds category rankings,
-  most-commented content, recent publication performance, and responsive
-  loading, empty, and error states.
+  analytics workspace at `/admin/analytics` adds view and engagement trend
+  charts, newsletter subscriber growth and recent lifecycle activity, a
+  metric-switchable Top 20 content ranking, category rankings, most-commented
+  content, recent publication performance, and responsive loading, empty, and
+  error states.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
 - Structured request logging, security headers, CORS allowlisting, request body
@@ -395,7 +397,10 @@ TEST_REDIS_URL=redis://localhost:6379 pnpm --dir backend test:redis
 The tests verify shared counters across separate Redis clients, fail-closed
 behavior after the connection closes, and safe startup failure. They are skipped
 by the normal API test command when `TEST_REDIS_URL` is not set. The normal test
-scripts set `REDIS_URL=` so a real configured Redis is never contacted.
+scripts set both `REDIS_URL=` and `TEST_REDIS_URL=` so a configured application
+Redis or stale test Redis is never contacted during the routine test flow. The
+dedicated Redis command rejects a `TEST_REDIS_URL` that is identical to the
+application `REDIS_URL`.
 
 ## Transactional email
 
@@ -684,7 +689,8 @@ are not yet part of the default validation suite.
     optional; time-series buckets are UTC.
   - Rankings accept `metric=views|likes|comments|shares|engagement|engagement_rate`,
     `contentType=all|article|magazine`, `page`, and `limit`. Magazines have no
-    likes or comments and are ranked by shares for engagement metrics.
+    likes or comments and are ranked by shares for engagement metrics. Ranking
+    entries include publication date and, for articles, the primary category.
   - Categories accept
     `sort=views|engagement|comments|likes|shares|published_articles|new_articles|name`,
     `page`, and `limit`. Category totals use each article's primary category,
@@ -692,6 +698,16 @@ are not yet part of the default validation suite.
   - Recent content accepts `limit=1..20` and returns articles and magazines
     published within the selected period, newest first, with period views,
     likes, comments, shares, engagement actions, and engagement rate.
+  - The overview subscription summary includes total, active, pending,
+    unsubscribed, period new/unsubscribed/net, active-at-period-start,
+    active change, and active growth rate. Growth rate is `null` when no
+    active subscriber existed at the start of the comparison period.
+  - Subscription time-series points include new records, verified records,
+    unsubscribed records, net records, and the active subscriber count at the
+    end of each UTC bucket.
+  - `GET /api/admin/subscriptions/activity?limit=1..20` requires the
+    `subscriptions:read` permission and returns recent subscription audit
+    events with masked email addresses only.
   - Only currently eligible published content is included in rankings,
     category engagement, and recent-content results. Views, likes, comments,
     and shares are aggregated in PostgreSQL rather than loaded into

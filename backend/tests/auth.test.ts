@@ -42,11 +42,7 @@ describeAuthentication("administrative authentication", () => {
   let AdminSessionModel: typeof AdminSession;
   let AdminPasswordResetTokenModel: typeof import("../src/models/admin-password-reset-token.js").AdminPasswordResetToken;
   let RoleModel: typeof import("../src/models/role.js").Role;
-  let cleanupExpiredAuthRecords: (now?: Date) => Promise<{
-    deletedSessions: number;
-    deletedPasswordResetTokens: number;
-    deletedGuests: number;
-  }>;
+  let cleanupExpiredAuthRecords: typeof import("../src/auth/cleanup-service.js").cleanupExpiredAuthRecords;
   let closeDatabase: () => Promise<void>;
 
   async function getRoleId(roleName: string): Promise<string> {
@@ -502,6 +498,8 @@ describeAuthentication("administrative authentication", () => {
       deletedSessions: 2,
       deletedPasswordResetTokens: 2,
       deletedGuests: 0,
+      deletedSubscriptionTokens: 0,
+      deletedArticleAlerts: 0,
     });
 
     await expect(
@@ -527,6 +525,8 @@ describeAuthentication("administrative authentication", () => {
       deletedSessions: 0,
       deletedPasswordResetTokens: 0,
       deletedGuests: 0,
+      deletedSubscriptionTokens: 0,
+      deletedArticleAlerts: 0,
     });
   });
 
