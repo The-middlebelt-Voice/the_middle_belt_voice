@@ -34,6 +34,7 @@ export function TrendCharts({
     return isLoading ? <ChartSkeleton /> : null;
   }
 
+  const trackingStarted = Boolean(data.trackingStartDate);
   const hasViews = data.views.some((point) => point.count > 0);
   const hasEngagement = data.engagement.some((point) => point.total > 0);
   const maxViews = Math.max(...data.views.map((point) => point.count), 1);
@@ -102,7 +103,9 @@ export function TrendCharts({
           </div>
         ) : (
           <p className="mt-6 rounded-lg border border-line bg-mist px-4 py-3 text-sm text-slate-muted">
-            No page views were recorded in this period.
+            {trackingStarted
+              ? "No page views were recorded in this period."
+              : "Historical traffic data from before view tracking was introduced is unavailable. Traffic insights will appear as new views are recorded."}
           </p>
         )}
       </section>

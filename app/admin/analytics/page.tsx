@@ -389,6 +389,9 @@ export default function AnalyticsPage() {
   if (!session) return null;
 
   const hasTraffic = Boolean(overview && overview.totalViews > 0);
+  const hasTrackingStarted =
+    Boolean(overview?.trackingStartDate) ||
+    Boolean(series?.trackingStartDate);
 
   return (
     <div className="min-h-screen bg-mist">
@@ -507,11 +510,18 @@ export default function AnalyticsPage() {
             ) : null}
 
             {!hasTraffic ? (
-              <Notice title="No historical traffic yet" tone="info">
-                View tracking starts when content is opened after the analytics
-                tables were introduced. Earlier page views cannot be
-                reconstructed.
-              </Notice>
+              hasTrackingStarted ? (
+                <Notice title="No traffic recorded during this period" tone="info">
+                  No page views were recorded for published content during the
+                  selected period. Try selecting a different date range.
+                </Notice>
+              ) : (
+                <Notice title="No historical traffic yet" tone="info">
+                  Historical traffic data from before view tracking was
+                  introduced is unavailable. Traffic insights will appear as
+                  new views are recorded.
+                </Notice>
+              )
             ) : null}
 
             <TopContentRanking

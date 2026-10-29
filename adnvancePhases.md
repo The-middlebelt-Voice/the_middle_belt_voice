@@ -33,17 +33,18 @@ Never use fabricated analytics data in production. Do not reset the database, de
 # Phase 1 — Codebase Audit and Analytics Architecture
 
 **Status:** Completed  
-**Completed:** 2026-10-28 (re-audited against the current repository)  
-**Branch:** main  
-**Notes:** Documentation-only audit. No application code, migration, environment file, or secret was modified. The pre-existing uncommitted `.gitignore` change was preserved. The roadmap file in this repository is named `adnvancePhases.md` (not `advancedPhases.md`).
+**Completed:** 2026-10-28 (re-audited 2026-10-29 against the current repository after Phases 2–9)  
+**Branch:** feat/dashboard-analytics  
+**Notes:** Documentation-only audit. No application code, migration, environment file, or secret was modified. This re-audit was conducted after Phases 2–9 were implemented on the `feat/dashboard-analytics` branch. The audit sections below have been updated to reflect the current repository state. The roadmap file in this repository is named `adnvancePhases.md` (not `advancedPhases.md`).
 
 ## Objective
 Understand the existing application and create a safe, detailed implementation plan without prematurely building the complete dashboard.
 
 ## Audit Scope
-- Read the project agent instructions, this roadmap, `PHASES.md`, `README.md`, and the `admin-dashboard`, `project-architecture`, `database`, `authentication-authorization`, `email-subscriptions`, `notifications`, `reader-interactions`, and `design-system` skill files.
-- Inspected the Next.js 16 App Router frontend, the Express + TypeScript backend, Sequelize models/migrations, authentication, permissions, analytics routes, admin pages, public content pages, and tests.
+- Read the project agent instructions (`AGENTS.md`), this roadmap (`adnvancePhases.md`), `PHASES.md`, `README.md`, and the `admin-dashboard`, `project-architecture`, `database`, `authentication-authorization`, `email-subscriptions`, `notifications`, `reader-interactions`, `design-system`, `frontend-architecture`, `backend-architecture`, `testing`, and `security` skill files.
+- Inspected the Next.js App Router frontend, the Express + TypeScript backend, Sequelize models/migrations, authentication, permissions, analytics routes, admin pages, public content pages, and tests.
 - Verified the currently registered analytics routes, data models, indexes, trackers, UI, and environment-variable usage.
+- Re-audited on 2026-10-29 against the `feat/dashboard-analytics` branch after Phases 2–9 were implemented, confirming that the audit document accurately reflects the current repository state.
 - This phase changes no code. No test suite, migration, or build was run because there is nothing new to compile or migrate. Existing test commands are identified below for later phases.
 
 ## Verified Current State
@@ -51,114 +52,143 @@ Understand the existing application and create a safe, detailed implementation p
 ### 1. Architecture and authentication
 - Single repository: Next.js frontend in `app/`, Express API in `backend/`, PostgreSQL + Sequelize models and forward-only migrations.
 - Admin API is mounted at `/api/admin` through `createLazyAdminRouter`. The analytics router is mounted at `/api/admin/analytics`.
-- Admin analytics endpoints require a valid session and the `content:manage` permission via `requireAuth`/`requirePermission`. They return `Cache-Control: no-store`.
-- Public analytics is mounted separately at `/api/analytics` and does not require authentication.
-- The permission registry contains: `audit:read`, `staff:manage`, `content:manage`, `magazines:manage`, `comments:moderate`, `messages:manage`, `subscriptions:read`, `media:manage`, `settings:manage`. There is no `content:read` permission.
+- Admin analytics endpoints require a valid session and the `content:manage` permission via `requireAuth`/`requirePermission`. They return `Cache-Control: no-store`. All endpoints are now Zod-validated.
+- Public analytics is mounted separately at `/api/analytics` and does not require authentication. Both endpoints use Zod validation, PostgreSQL advisory-lock deduplication, and rate limiting.
+- The permission registry contains: `audit:read`, `staff:manage`, `content:manage`, `magazines:manage`, `comments:moderate`, `messages:manage`, `subscriptions:read`, `media:manage`, `settings:manage`. There is no `content:read` permission; `content:manage` is used consistently for analytics.
+- Dashboard activity and operations endpoints are at `/api/admin/dashboard/activity` and `/api/admin/dashboard/operations`, both behind `requireAuth` and permission-filtered per event/section.
 
 ### 2. Persisted analytics data
 - `content_views` (`ContentView` model, migration `20261029000000-create-content-views.ts`):
   - `content_type` (`article` | `magazine`), `article_id`, `magazine_id`, `visitor_key`, `ip_hash`, `user_agent`, `referrer`, `viewed_at`, timestamps.
   - Foreign keys to `articles` and `magazine_editions` with `ON DELETE CASCADE`.
-  - Indexes: `(article_id, viewed_at)`, `(magazine_id, viewed_at)`, `(content_type, viewed_at)`, `(visitor_key, viewed_at)`.
-  - No unique constraint, no check constraint linking `content_type` to the populated reference, and no index on `viewed_at` alone.
+  - Indexes: `(article_id, viewed_at)`, `(magazine_id, viewed_at)`, `(content_type, viewed_at)`, `(visitor_key, viewed_at)`, and `(viewed_at)` added in Phase 2 migration.
+  - No unique constraint and no check constraint linking `content_type` to the populated reference. Dedup is enforced at the application level using PostgreSQL advisory transaction locks, not a database constraint.
 - `content_shares` (`ContentShare` model, migration `20261029100000-create-content-shares.ts`):
   - `content_type`, `article_id`, `magazine_id`, `platform`, `visitor_key`, `ip_hash`, `user_agent`, `referrer`, `shared_at`, timestamps.
-  - Indexes: `(article_id, shared_at)`, `(magazine_id, shared_at)`, `(content_type, shared_at)`.
-  - No dedupe constraint and no `visitor_key`/`shared_at` index.
+  - Indexes: `(article_id, shared_at)`, `(magazine_id, shared_at)`, `(content_type, shared_at)`, and `(visitor_key, shared_at)` added in Phase 2 migration.
+  - Dedup is enforced at the application level using advisory locks per `(content, visitor, platform)` within a 10-second window. Platform is normalized to an allowlist; unknown values stored as `other`.
+- `guests` has `visitor_hash` (unique, nullable) added in Phase 2 migration for multi-tab anonymous visitor identity resolution.
+- Aggregation indexes added in Phase 3 migration: `guest_likes(created_at)`, `comments(status, created_at)`, `email_subscriptions(unsubscribed_at)`.
 
 ### 3. Public tracking behavior
 - `POST /api/analytics/track`:
-  - Accepts `contentType`, `articleId`/`magazineId`, and `referrer`.
+  - Accepts `contentType`, `articleId`/`magazineId`, and `referrer` via Zod validation.
   - Rejects unknown content types and missing IDs; returns 404 when the content record does not exist.
-  - Accepts a view only when the record's `status === "published"`. It does not check `publishedAt <= now` or `archivedAt`, unlike the public content queries.
+  - Accepts a view only when the record passes `isEligibleArticle`/`isEligibleMagazine` (status='published', archived_at IS NULL for articles, published_at <= now). This now matches the public content queries.
   - Builds `visitorKey = sha256(ip|user-agent)`, `ipHash = sha256(ip)`, truncates user agent to 512 and referrer to 1024 characters.
-  - Suppresses a repeat for the same `(contentType, contentId, visitorKey)` within a fixed 10-second window using a read-then-insert check.
-  - Returns 201 when recorded, 200 when suppressed as recent, and 202 when the content is not published.
+  - Suppresses a repeat for the same `(contentType, contentId, visitorKey)` within a fixed 10-second window using a PostgreSQL advisory transaction lock (`pg_advisory_xact_lock`), making it race-safe.
+  - Returns 201 when recorded, 200 when suppressed as recent, and 202 when the content is not eligible.
+  - Rate limited: 60 requests per minute per client identity.
 - `POST /api/analytics/share`:
-  - Records a `content_shares` row for published content with `platform` truncated to 50 characters.
-  - Has no duplicate suppression, no rate limiting, and no platform allowlist.
-- Both public endpoints have no rate limiter, no CSRF requirement (correct for public telemetry), and no bot filtering.
-- The read-then-insert dedupe is race-prone: concurrent requests can both pass the existence check and insert. There is no transaction, lock, or unique constraint to make it idempotent.
-- `app/(public)/news/[slug]/_view-tracker.tsx` and `app/(public)/magazines/[slug]/_view-tracker.tsx` guard against repeat calls with a React `useRef`. They use `navigator.sendBeacon` with an `application/json` blob, falling back to `fetch` with `keepalive`. A component remount or a repeat visit after 10 seconds counts as another view.
-- `app/(public)/news/[slug]/_share-button.tsx` calls the share endpoint after Web Share or clipboard copy. Magazines have no share button, although the share API supports magazines.
-- Trackers use `NEXT_PUBLIC_API_BASE`; the rest of the public client uses `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_API_BASE_URL`, or the hard-coded `/api` rewrite. This inconsistency must be resolved before relying on tracking in all deployments.
+  - Records a `content_shares` row for eligible published content with `platform` truncated to 50 characters and normalized to an allowlist.
+  - Has 10-second per-content/visitor/platform deduplication using advisory locks. Unknown platforms stored as `other`.
+  - Rate limited: 20 requests per minute per client identity.
+- Both public endpoints have rate limiting (no CSRF requirement, correct for public telemetry) and no bot filtering.
+- `app/(public)/news/[slug]/_view-tracker.tsx` and `app/(public)/magazines/[slug]/_view-tracker.tsx` guard against repeat calls with a React `useRef`. They use `fetch` with `keepalive` and `PUBLIC_API_BASE` from `lib/api-url.ts`. A component remount or a repeat visit after 10 seconds counts as another view.
+- `app/(public)/news/[slug]/_share-button.tsx` calls the share endpoint after Web Share or clipboard copy. Magazines also have a share button (added in Phase 2).
+- Trackers and share buttons now consistently use `PUBLIC_API_BASE` from `lib/api-url.ts`.
 
-### 4. Admin analytics APIs (existing contracts)
-- `GET /api/admin/analytics/overview?days=1..365`:
-  - Returns `periodDays`, `totalViews`, `articleViews`, `magazineViews`, `totalShares`, `articleShares`, `magazineShares`, and `viewsByDay` grouped with `date_trunc('day', viewed_at)`.
-  - Uses hard-coded `parseInt`/clamping instead of validated schemas. Counts are not filtered by current content status.
-- `GET /api/admin/analytics/top-content?days=1..365&limit=1..50`:
-  - Returns top articles and magazines by view count, including title/slug/edition number.
-  - Does not restrict results to currently published content.
+### 4. Admin analytics APIs (current contracts)
+- `GET /api/admin/analytics/overview?days=1..365` or `?start=&end=`:
+  - Returns `periodDays`, `period`, `totalViews`, `allTimeViews`, `articleViews`, `magazineViews`, `totalShares`, `allTimeShares`, `articleShares`, `magazineShares`, `approximateUniqueVisitors`, `content` (totalArticles, publishedArticles, draftArticles, reviewArticles, scheduledArticles, archivedArticles, totalMagazines, publishedMagazines, draftMagazines, archivedMagazines), `engagement` (likes, approvedComments, shares, engagementActions, engagementRate, previous), `comments` (total, pending, submittedInPeriod, approvedInPeriod), `subscriptions` (total, active, pending, unsubscribed, newInPeriod, unsubscribedInPeriod, netInPeriod, activeAtStart, activeChange, activeGrowthRate), `comparison` (all previous-period values with changes and percentages), and `viewsByDay`.
+  - Uses Zod validation with period fields. Counts are aligned with public content queries (published_at <= now, archived_at IS NULL).
+- `GET /api/admin/analytics/timeseries?days=1..365` or `?start=&end=`:
+  - Returns `period`, `views` (date + count), `engagement` (date + likes + comments + shares + total), `publications` (date + articles + magazines + total), and `subscriptions` (date + newSubscriptions + verifiedSubscriptions + unsubscribed + net + active).
+  - Granularity: `day`, `week`, or `month`; automatic granularity is day for ≤31 days, week for ≤180 days, month beyond that. All buckets are UTC.
+- `GET /api/admin/analytics/top-content?days=1..365&metric=views|likes|comments|shares|engagement|engagement_rate&contentType=all|article|magazine&page=&limit=`:
+  - Returns `topArticles` and `topMagazines` with title/slug, views, likes, comments, shares, engagementActions, engagementRate, score, publishedAt, and category (for articles). Pagination metadata in `meta`.
+  - Only currently eligible published content is included. Magazines have no likes/comments and are ranked by shares for engagement metrics.
+- `GET /api/admin/analytics/categories?days=1..365&sort=views|engagement|comments|likes|shares|published_articles|new_articles|name&page=&limit=`:
+  - Returns category-level content, traffic, and engagement metrics. Category totals use each article's primary category.
+- `GET /api/admin/analytics/recent-content?days=1..365&limit=1..20`:
+  - Returns eligible articles and magazines published within the selected period, newest first, with period metrics.
 - `GET /api/admin/analytics/content/:contentType/:id?days=1..365`:
-  - Returns total views and daily views for one article or magazine.
-  - Validates only that `contentType` is `article` or `magazine`; the UUID is not validated, so malformed IDs can reach PostgreSQL and produce a 500 instead of a 400.
-- All three endpoints aggregate in PostgreSQL with `COUNT`/`GROUP BY`; they do not load every row into application memory.
-- No endpoint yet returns engagement, comments, likes, shares by time, category performance, subscription growth, comparison periods, or editorial activity.
+  - Returns per-content views, likes, approved comments, shares, engagement actions, engagement rate, previous-period comparisons, granularity-aligned time-series buckets, shares by platform, category context, and category performance (for articles).
+  - UUID is validated with Zod. ContentType validated as `article` or `magazine`.
+- All endpoints aggregate in PostgreSQL with `COUNT`/`GROUP BY`; they do not load every row into application memory. Rankings use eligibility joins and database aggregation.
+- `GET /api/admin/dashboard/activity?limit=1..30`: Returns permission-filtered merged audit/comment activity. Does not expose comment bodies, subscriber emails, guest identifiers, or message contents.
+- `GET /api/admin/dashboard/operations`: Returns permission-scoped draft, schedule, comment, media, and unavailable background-job summaries.
+- `GET /api/admin/subscriptions/activity?limit=1..20`: Returns recent subscription lifecycle audit events with masked email addresses. Requires `subscriptions:read`.
 
-### 5. Admin UI (existing)
-- `app/admin/analytics/page.tsx` is a client page that loads the overview and top-content endpoints and renders three summary cards, a custom div-based views chart, and top article/magazine lists. It has a period selector (7/30/90/365 days).
-- The page has error handling and a basic "No data" state, but no skeleton loading, no share metrics, no pagination, no clickable content links, no comparison indicators, and no individual content analytics page.
-- `app/admin/page.tsx` lists an Analytics card only when the session contains the `content:read` permission. That permission does not exist, so the card is never shown to any role. The admin header does not include an Analytics link either.
+### 5. Admin UI (current)
+- `app/admin/analytics/page.tsx` is a client page that loads overview, top-content, timeseries, most-commented, recent-content, categories, and subscription activity from the admin API. It renders summary cards with comparison indicators, a views trend chart, an engagement trend chart (stacked likes/comments/shares), a Top 20 ranking with metric selector (engagement, views, comments, likes, engagement rate), category performance with metric selector and chart, editorial insights (most-commented and recent content), subscription analytics (summary cards, growth chart, recent activity), most-viewed article and magazine lists with links, and a period selector (7/30/90/365 days).
+- It has skeleton loading states, error states with retry, empty states, and a "No historical traffic yet" notice. Stale-response protection prevents older API responses from overwriting newer data during rapid filter changes.
+- Individual content analytics at `/admin/analytics/[contentType]/[id]` shows views, likes, comments, shares, engagement rate, comparison cards, views-over-time chart, engagement summary, category performance panel, shares by platform, loading/empty/error/retry states, and preserves the `days` parameter when navigated from dashboard sections.
+- The admin header (`app/admin/_components/admin-header.tsx`) includes an Analytics link gated by the `content:manage` permission.
 - `GET /api/admin/dashboard/overview` returns article counts by status, active categories, magazine total (not a published split), pending comments, open conversations, media total, active subscriptions, and unread notifications. It returns no traffic metrics.
-- Existing reusable UI: `AdminHeader`, card patterns, `components/ui/skeleton.tsx`, `empty-state.tsx`, `notice.tsx`, and the design-system tokens. Charting is custom CSS/divs; no charting library is installed.
+- `GET /api/admin/dashboard/activity` and `GET /api/admin/dashboard/operations` feed the recent activity feed and editorial operations summary on `/admin`.
+- Existing reusable UI: `AdminHeader`, card patterns, `components/ui/skeleton.tsx`, `empty-state.tsx`, `notice.tsx`, and the design-system tokens. Charting is custom CSS/divs; no charting library is installed. Dashboard components include `DashboardMetricCard`, `RecentActivity`, `EditorialOperations`, `TrendCharts`, `TopContentRanking`, `CategoryPerformance`, `EditorialInsights`, and `SubscriptionAnalytics`.
 
 ### 6. Engagement, subscriptions, and activity sources
-- Comments: `comments.status` = `pending` | `approved` | `rejected` | `spam`; public interaction reads only `approved`; moderation is transactional and writes audit events `comment.<status>` and `comment.deleted`.
-- Likes: `guest_likes` has a unique `(article_id, guest_id)` constraint and an index on `guest_id`.
-- Shares: now tracked in `content_shares` (the earlier audit incorrectly listed shares as untracked), but without dedupe or rate limiting.
-- Subscriptions: `email_subscriptions.status` = `pending` | `active` | `unsubscribed`; timestamps `consentAt`, `verifiedAt`, `unsubscribedAt`, `createdAt`; optional `source`; categories are many-to-many; `email_suppressions` records unsubscribed addresses. Admin subscription listing exists but the `/admin/subscriptions` page is still a placeholder.
-- Audit logs: `audit_logs` records article/category/magazine lifecycle, comment moderation/deletion, conversation replies/status changes, authentication events, and staff creation. The read endpoint is limited to the latest 50 logs and requires `audit:read`.
-- Notifications: persisted for `new_conversation`, `new_guest_message`, and `new_comment`; dedupe keyed by recipient; Socket.IO delivers live signals.
-- Subscription lifecycle is not written to `audit_logs`; it can only be inferred from `createdAt`/`verifiedAt`/`unsubscribedAt`.
+- Comments: `comments.status` = `pending` | `approved` | `rejected` | `spam`; public interaction reads only `approved`; moderation is transactional and writes audit events `comment.<status>` and `comment.deleted`. Dashboard overview provides `submittedInPeriod` and `approvedInPeriod` counts.
+- Likes: `guest_likes` has a unique `(article_id, guest_id)` constraint, an index on `guest_id`, and an index on `created_at` (added in Phase 3). Period attribution uses `created_at`.
+- Shares: tracked in `content_shares` with 10-second per-content/visitor/platform deduplication, platform normalization/allowlist, and rate limiting (20/min).
+- Subscriptions: `email_subscriptions.status` = `pending` | `active` | `unsubscribed`; timestamps `consentAt`, `verifiedAt`, `unsubscribedAt`, `createdAt`; optional `source`; categories are many-to-many; `email_suppressions` records unsubscribed addresses. Admin subscription listing and a functional subscriber-management page at `/admin/subscriptions` exist. Subscription lifecycle audit events are now recorded. Analytics overview provides total, active, pending, unsubscribed, newInPeriod, unsubscribedInPeriod, netInPeriod, activeAtStart, activeChange, and activeGrowthRate. Time-series provides new, verified, unsubscribed, net, and active per bucket.
+- Audit logs: `audit_logs` records article/category/magazine lifecycle, comment moderation/deletion, conversation replies/status changes, authentication events, staff creation, and subscription lifecycle events. The dashboard activity endpoint merges persisted audit events with comment submissions, sorted by stored timestamps, and filters each item against the administrator's role permissions. The audit-log read endpoint is still limited to the latest 50 rows.
+- Notifications: persisted for `new_conversation`, `new_guest_message`, and `new_comment`; dedupe keyed by recipient; Socket.IO delivers live signals. Dashboard operations summary reports unread notifications.
 
 ### 7. Testing and configuration
-- There are backend tests for auth, content, interactions, messaging, notifications, subscriptions, email, media, rate limiting, and the database. None cover `/api/analytics/track`, `/api/analytics/share`, or the admin analytics endpoints.
+- Backend tests now cover analytics: `backend/tests/analytics.test.ts` has 12 tests covering view tracking dedup/concurrency, content eligibility (draft/scheduled/archived), share dedup/normalization, admin analytics authorization (401 without session), per-content analytics validation (malformed UUID → 400, missing → 404, full metrics), overview summary extensions, subscriber baseline/growth time-series, UTC-bucketed time-series with validation, ranking eligibility/exclusion, category metrics/sorts, recent content with period filtering, and empty datasets with 401 protection on all endpoints.
+- `backend/tests/dashboard.test.ts` has 4 tests covering dashboard activity authorization, role scoping, privacy, and operations summaries.
+- `backend/tests/admin-subscriptions.test.ts` has 4 tests covering subscription activity authorization, email masking, limit validation, and editor permission coverage.
+- `backend/tests/interactions.test.ts` covers like/comment behavior including rate limits and guest identity.
 - Available commands: `pnpm typecheck`, `pnpm lint`, `pnpm api:typecheck`, `pnpm api:lint`, `pnpm api:test`, `pnpm api:test:db`, `pnpm api:test:redis`, `pnpm build`, `pnpm api:build`, and the aggregate `pnpm check`.
-- Database integration tests require a disposable `TEST_DATABASE_URL`; Redis-backed rate-limit tests require `REDIS_URL`.
+- Database integration tests require a disposable `TEST_DATABASE_URL`; Redis-backed rate-limit tests require `TEST_REDIS_URL`.
 - No additional external service is required for analytics. Redis is optional for shared rate limiting.
 
-## Existing Metrics
+## Existing Metrics (Re-Audited 2026-10-29)
 | Metric | Source | Current calculation | Reliability | Limitations |
 | --- | --- | --- | --- | --- |
-| Published articles | `articles` | `COUNT(status='published')` in the admin dashboard | Medium | Does not require `publishedAt <= now`/`archivedAt IS NULL` as public queries do |
-| Published magazines | `magazine_editions` | Only total magazines in the dashboard | Low | No published/draft split |
-| Draft/review/scheduled | `articles.status` | Counts by status; draft+review are combined in the dashboard | High | Review is not separated in the overview |
-| Article/magazine views | `content_views` + tracker | Count of accepted events in a period | Medium-High | Only post-migration events; 10-second dedupe; no bot filter; race-prone dedupe |
-| Shares | `content_shares` + share button | Count of share events | Medium | No dedupe or rate limit; article UI only |
-| Comments | `comments` | Counts by status; public count is approved only | High | Submission/moderation timestamps are both available but not used consistently |
-| Likes | `guest_likes` | Count per article; unique guest/article | High | Anonymous only; no time-series endpoint |
-| Newsletter subscribers | `email_subscriptions` | Active count on dashboard; list on admin API | High | No aggregate growth/analytics; admin page placeholder |
-| Subscriber status changes | subscription timestamps | Inferred from `createdAt`, `verifiedAt`, `unsubscribedAt` | Medium | No explicit status-change event log |
-| Publication activity | `articles.publishedAt`, `magazine_editions.publishedAt` | Available but not aggregated | High | No time-series endpoint |
-| Categories | `categories`, `articles.categoryId` | Counts/relations only | High | No category performance aggregation |
-| Recent admin activity | `audit_logs`, `notifications` | Query-based | High | No dashboard feed; audit endpoint limited to 50 rows |
+| Published articles | `articles` | `COUNT(status='published' AND archived_at IS NULL AND published_at <= now())` in analytics overview | High | Now aligned with public content queries (Phase 2 fix) |
+| Published magazines | `magazine_editions` | `COUNT(status='published' AND published_at <= now())` in analytics overview | High | Published/draft/archived split now available in overview |
+| Draft/review/scheduled | `articles.status` | Separate counts for draft, review, and scheduled in analytics overview | High | Review is now separated from drafts in the overview |
+| Article/magazine views | `content_views` + tracker | Count of accepted events in a period; advisory-lock dedup | High | Only post-migration events; 10-second dedupe with PostgreSQL advisory lock; no bot filter |
+| Shares | `content_shares` + share button | Count of share events; 10-second per-content/visitor/platform dedup | High | Now has dedup, rate limiting, and platform normalization; article and magazine UI both supported |
+| Comments | `comments` | Counts by status; public count is approved only; period attribution by `created_at` | High | Both submitted and approved counts available in overview |
+| Likes | `guest_likes` | Count per article; unique guest/article; period attribution by `created_at` | High | Anonymous only; available in rankings, overview, and per-content analytics |
+| Newsletter subscribers | `email_subscriptions` | Active/pending/unsubscribed counts; new/net/unsubscribed in period; growth rate | High | Aggregate growth analytics implemented; subscriber management page functional |
+| Subscriber status changes | subscription timestamps + audit events | Lifecycle audit events recorded; `createdAt`/`verifiedAt`/`unsubscribedAt` available | Medium-High | Audit events now recorded for subscription lifecycle; activity endpoint shows masked emails |
+| Publication activity | `articles.publishedAt`, `magazine_editions.publishedAt` | Aggregated in time-series endpoint | High | Available as time-series with day/week/month granularity |
+| Categories | `categories`, `articles.categoryId` | Category analytics endpoint with views, engagement, comments, likes, shares, published/new articles, engagement rate | High | Category performance fully implemented with sort options and pagination |
+| Recent admin activity | `audit_logs`, `notifications`, `comments` | Permission-filtered dashboard activity feed merging audit events and comment submissions | High | Activity feed implemented; audit endpoint still limited to 50 rows |
 
-## Missing Capabilities
-- A shared analytics service for aggregation, comparisons, and consistent metric definitions.
-- Time-series APIs for views, engagement, publication activity, and subscription growth.
-- Ranking APIs by likes, comments, shares, engagement actions, and engagement rate.
-- Category analytics and editorial insight endpoints.
-- Comparison-period calculations with zero-baseline guards.
-- Subscription summary/growth endpoints and a functional subscriber-management UI.
-- A recent-activity/editorial-operations feed linked to management pages.
-- Individual content analytics UI and links from dashboard rankings.
-- Idempotent view counting under concurrency.
-- Rate limiting for view/share tracking.
-- Bot filtering policy and a defensible unique-visitor definition.
-- Analytics tests (tracking, dedupe, authorization, date filtering, empty datasets).
-- Alignment of environment variables used by trackers.
-- Historical reconstruction before the `content_views` migration (impossible; must be documented as unavailable).
+## Missing Capabilities (Re-Audited 2026-10-29)
+The following capabilities were originally listed as missing in the initial audit. Most have been implemented through Phases 2–9. Remaining gaps are marked accordingly.
+
+**Now implemented (Phases 2–9):**
+- ✅ A shared analytics service for aggregation, comparisons, and consistent metric definitions (`backend/src/analytics/`).
+- ✅ Time-series APIs for views, engagement, publication activity, and subscription growth (`GET /api/admin/analytics/timeseries`).
+- ✅ Ranking APIs by likes, comments, shares, engagement actions, and engagement rate (`GET /api/admin/analytics/top-content`).
+- ✅ Category analytics and editorial insight endpoints (`GET /api/admin/analytics/categories`, `GET /api/admin/analytics/recent-content`).
+- ✅ Comparison-period calculations with zero-baseline guards (overview, per-content, and time-series comparisons).
+- ✅ Subscription summary/growth endpoints and a functional subscriber-management UI (`GET /api/admin/subscriptions/activity`, `/admin/subscriptions` page).
+- ✅ A recent-activity/editorial-operations feed linked to management pages (`GET /api/admin/dashboard/activity`, `GET /api/admin/dashboard/operations`).
+- ✅ Individual content analytics UI and links from dashboard rankings (`/admin/analytics/[contentType]/[id]`).
+- ✅ Idempotent view counting under concurrency (PostgreSQL advisory transaction locks in Phase 2).
+- ✅ Rate limiting for view/share tracking (60/min views, 20/min shares per client).
+- ✅ Analytics tests covering tracking, dedupe, authorization, date filtering, and empty datasets (`backend/tests/analytics.test.ts`, `backend/tests/dashboard.test.ts`).
+- ✅ Alignment of environment variables used by trackers (`lib/api-url.ts` with `PUBLIC_API_BASE`).
+- ✅ Share deduplication and platform normalization with an allowlist.
+- ✅ Admin header analytics link with `content:manage` permission gate.
+- ✅ Zod validation on all analytics endpoints (period, ranking, category, content params).
+- ✅ Published-content eligibility filtering in rankings, category analytics, and recent content.
+- ✅ Subscription lifecycle audit events and masked-email activity feed.
+
+**Still missing (not in scope of Phases 2–9, documented for Phase 10):**
+- ❌ Bot filtering policy and a defensible unique-visitor definition (approximate visitors use IP+UA hash; no bot UA exclusion).
+- ❌ Historical reconstruction before the `content_views` migration (impossible; dashboard shows honest "no historical data" state).
+- ❌ True unique visitors (only approximate `COUNT(DISTINCT visitor_key)` is available; never labelled as unique people).
+- ❌ Audit-log pagination beyond the latest 50 rows (dashboard activity feed is bounded by `limit=1..30`; audit-log read endpoint is still capped at 50).
 
 ## Metric Definitions (Authoritative for Phases 2–10)
 All periods are half-open intervals `[start, end)` and are evaluated server-side. Day grouping defaults to UTC (`date_trunc('day', timestamp)`) unless a later phase explicitly introduces a publication timezone; display labels may localize the date.
 
 | ID | Metric | Definition | Primary source | Availability / notes |
 | --- | --- | --- | --- | --- |
-| M1 | Published articles | `articles.status='published' AND archived_at IS NULL AND published_at <= now()`; soft-deleted rows excluded | `articles` | Available; dashboard must be aligned with public queries |
+| M1 | Published articles | `articles.status='published' AND archived_at IS NULL AND published_at <= now()`; soft-deleted rows excluded | `articles` | Available; analytics overview now aligned with public queries |
 | M2 | Published magazines | `magazine_editions.status='published' AND published_at <= now()`; soft-deleted rows excluded | `magazine_editions` | Available |
 | M3 | Draft articles | `articles.status='draft'` | `articles` | Available |
-| M4 | Articles in review | `articles.status='review'` | `articles` | Available; currently combined with drafts |
+| M4 | Articles in review | `articles.status='review'` | `articles` | Available; separated from drafts in the analytics overview |
 | M5 | Scheduled articles | `articles.status='scheduled'` | `articles` | Available |
 | M6 | Page view event | One accepted `content_views` row with server-generated `viewed_at` | `content_views` | Available after migration; not a unique person |
 | M7 | Total page views | Count of M6 rows with `viewed_at` in the period | `content_views` | Available |
@@ -166,41 +196,46 @@ All periods are half-open intervals `[start, end)` and are evaluated server-side
 | M9 | Approximate unique visitors | `COUNT(DISTINCT visitor_key)` for M6 rows in the period | `content_views` | Optional; approximate only (IP+UA hash collisions, NAT, UA changes). Never label as true unique people |
 | M10 | Likes | Count of `guest_likes` created in the period | `guest_likes` | Available; unique per guest/article |
 | M11 | Approved comments | Count of comments with `status='approved'`, attributed by `created_at` | `comments` | Available; pending/rejected/spam are separate moderation counts |
-| M12 | Shares | Count of `content_shares` rows with `shared_at` in the period | `content_shares` | Available but repeated actions currently inflate it |
+| M12 | Shares | Count of `content_shares` rows with `shared_at` in the period | `content_shares` | Available; 10-second dedup per content/visitor/platform with advisory locks |
 | M13 | Engagement actions | M10 + M11 + M12 for the same period | `guest_likes`, `comments`, `content_shares` | Available; counts actions, not people |
 | M14 | Engagement rate | `M13 / M7 * 100`; show `null`/unavailable when `M7 = 0` | Derived | Available; do not show a percentage from a zero denominator |
 | M15 | Active subscribers | Count of `email_subscriptions` with `status='active'` | `email_subscriptions` | Available |
 | M16 | New subscriptions | Count of subscriptions created in the period; suppressed/no-op submissions create no row | `email_subscriptions.createdAt` | Available |
-| M17 | Unsubscribes / churn | Count of subscriptions with `unsubscribed_at` in the period | `email_subscriptions.unsubscribedAt` | Available; no full status-change history |
+| M17 | Unsubscribes / churn | Count of subscriptions with `unsubscribed_at` in the period | `email_subscriptions.unsubscribedAt` | Available; subscription lifecycle audit events now recorded |
 | M18 | Net subscriber growth | M16 − M17 for the period; growth rate only when the previous-period baseline is non-zero | Derived | Available with the stated limitation |
 | M19 | Publication activity | Published articles (M1 with `published_at` in period) + published magazines (M2 with `published_at` in period) | `articles`, `magazine_editions` | Available |
-| M20 | Category performance | Aggregate published articles by `category_id`; each article has one category, so no join multiplication | `articles`, `categories` | Available; magazines are not categorised |
+| M20 | Category performance | Aggregate published articles by `category_id`; each article has one category, so no join multiplication | `articles`, `categories` | Available; magazines have no editorial category |
 | M21 | Top content | Per-content aggregates (M8, M10–M14) over the period, restricted to published content, ordered by the selected metric with deterministic tie-breakers (views, then title/id) | Derived | Rankings must change with the selected metric |
 | M22 | Comparison period | Immediately preceding interval of equal duration: `[start - duration, start)` | Derived | Show absolute and percentage change; suppress percentages when the baseline is 0 |
-| M23 | Administrative activity | Persisted `audit_logs`/`notifications` events ordered by real timestamps | `audit_logs`, `notifications` | Available; audit endpoint needs pagination/filters |
+| M23 | Administrative activity | Persisted `audit_logs`/`notifications` events ordered by real timestamps | `audit_logs`, `notifications` | Available; dashboard activity feed implemented; audit-log endpoint still capped at 50 rows |
 
-## Proposed Architecture
-- **Backend:** Add a dedicated analytics service/repository (for example `backend/src/analytics/`) that centralises M1–M23 queries, date-range parsing, published-content eligibility, deterministic grouping, and comparison windows. Keep existing endpoints backward compatible while extending them.
-- **Validation:** Use the existing Zod validation patterns for `days`, `start`/`end`, `limit`, content type, and UUID parameters. Never interpolate user input into SQL; continue using Sequelize bindings/literals safely.
-- **Authorization:** Keep all private analytics behind `requireAuth` + an appropriate permission. There is no `content:read`; either use `content:manage` consistently or add a documented read permission in a later authorized phase. Never rely on UI hiding.
-- **Data foundation:** Reuse `content_views` and `content_shares`; do not add parallel counters. Any hardening (idempotency, indexes, constraints) must use new forward-only migrations that preserve existing rows.
-- **Frontend:** Reuse `AdminHeader`, design-system cards, skeletons, empty/error states, and the existing custom chart approach. No new chart library is needed. Make rankings/links navigate to the individual content analytics view.
-- **Privacy:** Return aggregates only. Do not expose `visitor_key`, `ip_hash`, user agents, subscription emails, or raw guest data from analytics endpoints.
-- **Historical data:** Views exist only from the `content_views` migration forward. The dashboard must show an honest "no historical data" state rather than inventing prior periods.
+## Implemented Architecture (Phases 2–9)
+- **Backend:** A dedicated analytics service exists at `backend/src/analytics/` with modules: `period.ts` (date-range parsing and granularity), `summary.ts` (overview aggregation), `timeseries.ts` (views/engagement/publication/subscription time-series), `rankings.ts` (content rankings by metric), `categories.ts` (category analytics), `recent-content.ts` (recent publication performance), `content-detail.ts` (per-content analytics), `content-eligibility.ts` (shared publication eligibility rules), `subscriptions.ts` (active subscriber count at date), and `index.ts` (shared exports).
+- **Validation:** All admin analytics endpoints use Zod schemas for `days`, `start`/`end`, `limit`, `page`, `metric`, `contentType`, `sort`, and UUID parameters. User input is never interpolated into SQL; Sequelize bindings and parameterized queries are used throughout.
+- **Authorization:** All private analytics endpoints are behind `requireAuth` + `content:manage`. Subscription activity uses `subscriptions:read`. No `content:read` permission exists. The admin header Analytics link is gated by `content:manage`.
+- **Data foundation:** `content_views` and `content_shares` are reused; no parallel counters exist. Hardening (advisory-lock dedup, indexes, guest visitor_hash) uses forward-only migrations that preserve existing rows.
+- **Frontend:** `AdminHeader`, design-system cards, skeletons, empty/error states, and the existing custom chart approach are used. No charting library was introduced. Rankings and lists navigate to individual content analytics views.
+- **Privacy:** Analytics endpoints return aggregates only. `visitor_key`, `ip_hash`, user agents, subscription emails, and raw guest data are not exposed. Subscription activity masks email addresses.
+- **Historical data:** Views exist only from the `content_views` migration forward. The dashboard shows an honest "No historical traffic yet" state rather than inventing prior periods.
 
-## Known Risks and Gaps to Address in Later Phases
-1. Concurrent view requests can double-count because dedupe is read-then-insert without a constraint/lock.
-2. Public track/share endpoints are unrated, so they can be abused to inflate metrics.
-3. Publication eligibility at tracking time is weaker than the public content queries.
-4. Share events have no dedupe and magazines have no share UI.
-5. Top-content and overview queries do not exclude content that is no longer published.
-6. The Analytics admin card is hidden by the non-existent `content:read` permission, and the header has no analytics link.
-7. Individual content analytics exist at the API level but have no page or navigation.
-8. There are no analytics tests; several endpoints bypass the project's Zod validation conventions.
-9. Tracker environment variables are inconsistent across frontend clients.
-10. True unique visitors and bot filtering are not implemented; do not claim them.
-11. Subscription lifecycle has no audit/event log and the subscriber page is a placeholder.
-12. Audit-log listing is capped at 50 rows with no pagination or date filtering.
+## Known Risks and Gaps (Re-Audited 2026-10-29)
+Items 1–9 from the original audit have been resolved by Phases 2–9. Remaining gaps are documented for Phase 10.
+
+**Resolved by Phases 2–9:**
+1. ~~Concurrent view requests can double-count because dedupe is read-then-insert without a constraint/lock.~~ → **Resolved:** PostgreSQL advisory transaction lock (`pg_advisory_xact_lock`) prevents concurrent double-inserts.
+2. ~~Public track/share endpoints are unrated, so they can be abused to inflate metrics.~~ → **Resolved:** Rate limits added (views 60/min, shares 20/min per client identity).
+3. ~~Publication eligibility at tracking time is weaker than the public content queries.~~ → **Resolved:** `isEligibleArticle`/`isEligibleMagazine` now checks `status='published'`, `archived_at IS NULL`, and `published_at <= now()`.
+4. ~~Share events have no dedupe and magazines have no share UI.~~ → **Resolved:** 10-second per-content/visitor/platform dedup with advisory lock; magazine share button added.
+5. ~~Top-content and overview queries do not exclude content that is no longer published.~~ → **Resolved:** Rankings, category analytics, and recent content now filter to currently eligible published content.
+6. ~~The Analytics admin card is hidden by the non-existent `content:read` permission, and the header has no analytics link.~~ → **Resolved:** Admin header includes Analytics link gated by `content:manage`; admin dashboard analytics card uses the correct permission.
+7. ~~Individual content analytics exist at the API level but have no page or navigation.~~ → **Resolved:** `/admin/analytics/[contentType]/[id]` page implemented with full metrics, charts, category context, and links from all dashboard sections.
+8. ~~There are no analytics tests; several endpoints bypass the project's Zod validation conventions.~~ → **Resolved:** 12 analytics tests + 4 dashboard tests covering tracking, dedup, authorization, validation, date filtering, empty datasets, rankings, categories, subscription growth, and per-content analytics. All endpoints now use Zod schemas.
+9. ~~Tracker environment variables are inconsistent across frontend clients.~~ → **Resolved:** `lib/api-url.ts` provides `PUBLIC_API_BASE` used consistently by trackers, share button, and other client-side API calls.
+
+**Still remaining (documented for Phase 10):**
+10. True unique visitors and bot filtering are not implemented; approximate visitors use `COUNT(DISTINCT visitor_key)` based on IP+UA hash. Do not claim them as unique people.
+11. Historical analytics before the original `content_views` migration remain unavailable. The dashboard shows an honest "no historical traffic yet" state.
+12. Audit-log listing is capped at 50 rows with no pagination or date filtering. The dashboard activity feed is bounded by `limit=1..30` and shows the latest 12 on `/admin`.
 
 ## Dependencies
 - Phase 2 depends on this phase's metric definitions and the decisions above; it must harden the existing tracking rather than create a second event system.
@@ -208,12 +243,14 @@ All periods are half-open intervals `[start, end)` and are evaluated server-side
 - Phases 4–6 depend on Phase 3; Phase 7 depends on Phases 3–4; Phase 8 depends on Phases 3–4 plus the existing audit/notification data; Phase 9 depends on Phases 3, 5, and 6; Phase 10 verifies all of them.
 - No new external service or library is required for analytics. PostgreSQL is mandatory; Redis remains optional for shared rate limiting; database integration tests require `TEST_DATABASE_URL`.
 
-## Decisions Required Before Phase 2 Implementation
-- Confirm the accepted view rule: count every eligible event, suppress exact repeats within the existing 10-second window, and count a legitimate repeat after that window.
-- Confirm whether obvious bot user agents should be excluded and document the rule; do not add invasive fingerprinting.
-- Confirm the day-grouping timezone (proposed: UTC) and display convention.
-- Confirm whether share events should be deduplicated and how repeat shares are defined.
-- Confirm whether a read-only analytics permission should be introduced or whether `content:manage` remains the sole gate.
+## Decisions Resolved (Phases 2–9)
+The following decisions were required before Phase 2 implementation. All have been resolved:
+
+- ✅ **View rule:** Count every eligible event, suppress exact repeats within the 10-second window using a PostgreSQL advisory transaction lock, and count a legitimate repeat after that window. Implemented in Phase 2.
+- ✅ **Bot filtering:** Bot user agents are not excluded. No invasive fingerprinting is used. Documented as a remaining gap; `visitor_key` is `SHA-256(IP + user agent)`.
+- ✅ **Day-grouping timezone:** UTC (`date_trunc` with `timezone('UTC', ...)`) is used consistently for all time-series and date-bucketing. Display labels show the date portion only.
+- ✅ **Share deduplication:** Share events are deduplicated per `(content, visitor, platform)` within a 10-second window using advisory locks. Unknown platforms are normalized to `other`.
+- ✅ **Analytics permission:** `content:manage` is used consistently for all private analytics endpoints. No separate `content:read` permission was introduced. Subscription activity uses `subscriptions:read`.
 
 ## Acceptance Criteria
 - [x] Existing functionality understood

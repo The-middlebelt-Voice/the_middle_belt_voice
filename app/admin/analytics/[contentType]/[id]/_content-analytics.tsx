@@ -207,6 +207,7 @@ export default function ContentAnalyticsClient() {
   if (!session) return null;
 
   const granularity = detail?.period.granularity ?? "day";
+  const contentTrackingStarted = Boolean(detail?.trackingStartDate);
 
   return (
     <div className="min-h-screen bg-mist">
@@ -385,8 +386,9 @@ export default function ContentAnalyticsClient() {
                 </div>
               ) : (
                 <p className="mt-4 text-sm text-slate-muted">
-                  No views were recorded for this content in the selected
-                  period.
+                  {contentTrackingStarted
+                    ? "No views were recorded for this content in the selected period."
+                    : "Historical traffic data from before view tracking was introduced is unavailable. Traffic insights will appear as new views are recorded."}
                 </p>
               )}
             </div>

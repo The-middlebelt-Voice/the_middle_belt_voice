@@ -26,6 +26,7 @@ import {
   getCategoryPerformance,
   getContentAnalytics,
   getRecentContent,
+  getTrackingStartDate,
   periodFields,
   rankContent,
   resolveAnalyticsPeriod,
@@ -240,7 +241,7 @@ router.get(
       granularity: period.granularity,
     };
 
-    const [current, previous, categoryMetrics, sharesByPlatform] =
+    const [current, previous, categoryMetrics, sharesByPlatform, trackingStartDate] =
       await Promise.all([
         getContentAnalytics(contentType, id, period),
         getContentAnalytics(contentType, id, previousPeriod, {
@@ -262,6 +263,7 @@ router.get(
           order: [[fn("count", "*"), "DESC"]],
           raw: true,
         }),
+        getTrackingStartDate(),
       ]);
 
     res.json({
@@ -271,6 +273,9 @@ router.get(
       slug: content.slug,
       status: content.status,
       publishedAt: content.publishedAt,
+      trackingStartDate: trackingStartDate
+        ? trackingStartDate.toISOString()
+        : null,
       category: article?.category
         ? {
             id: article.category.id,
