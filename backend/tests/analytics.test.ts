@@ -441,6 +441,118 @@ describeAnalytics("website analytics", () => {
     expect(after.body.allTimeShares).toBe(before.body.allTimeShares);
   });
 
+  it("calculates active subscriber baselines and growth over time", async () => {
+    await EmailSubscriptionModel.destroy({ where: {} });
+
+    const start = new Date("2026-01-10T12:00:00.000Z");
+    const end = new Date("2026-01-13T12:00:00.000Z");
+
+    await EmailSubscriptionModel.bulkCreate([
+      {
+        email: `phase7-baseline-active-${randomUUID()}@example.test`,
+        status: "active",
+        consentAt: new Date("2026-01-01T09:00:00.000Z"),
+        verifiedAt: new Date("2026-01-05T09:00:00.000Z"),
+        createdAt: new Date("2026-01-01T09:00:00.000Z"),
+      },
+      {
+        email: `phase7-baseline-unsubscribed-${randomUUID()}@example.test`,
+        status: "unsubscribed",
+        consentAt: new Date("2026-01-01T10:00:00.000Z"),
+        verifiedAt: new Date("2026-01-05T10:00:00.000Z"),
+        unsubscribedAt: new Date("2026-01-11T01:00:00.000Z"),
+        createdAt: new Date("2026-01-01T10:00:00.000Z"),
+      },
+      {
+        email: `phase7-new-active-one-${randomUUID()}@example.test`,
+        status: "active",
+        consentAt: new Date("2026-01-10T13:00:00.000Z"),
+        verifiedAt: new Date("2026-01-10T14:00:00.000Z"),
+        createdAt: new Date("2026-01-10T13:00:00.000Z"),
+      },
+      {
+        email: `phase7-new-active-two-${randomUUID()}@example.test`,
+        status: "active",
+        consentAt: new Date("2026-01-11T10:00:00.000Z"),
+        verifiedAt: new Date("2026-01-11T11:00:00.000Z"),
+        createdAt: new Date("2026-01-11T10:00:00.000Z"),
+      },
+      {
+        email: `phase7-new-pending-${randomUUID()}@example.test`,
+        status: "pending",
+        consentAt: new Date("2026-01-12T10:00:00.000Z"),
+        verifiedAt: null,
+        unsubscribedAt: null,
+        createdAt: new Date("2026-01-12T10:00:00.000Z"),
+      },
+    ]);
+
+    const periodQuery = `start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const overview = await adminAgent.get(
+      `/api/admin/analytics/overview?${periodQuery}`,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.subscriptions).toMatchObject({
+      total: 5,
+      active: 3,
+      pending: 1,
+      unsubscribed: 1,
+      newInPeriod: 3,
+      unsubscribedInPeriod: 1,
+      netInPeriod: 2,
+      activeAtStart: 2,
+      activeChange: 1,
+      activeGrowthRate: 50,
+    });
+
+    const series = await adminAgent.get(
+      `/api/admin/analytics/timeseries?${periodQuery}&granularity=day`,
+    );
+    expect(series.status).toBe(200);
+
+    const byDate = new Map(
+      (
+        series.body.subscriptions as Array<{
+          date: string;
+          newSubscriptions: number;
+          verifiedSubscriptions: number;
+          unsubscribed: number;
+          net: number;
+          active: number;
+        }>
+      ).map((point) => [point.date, point]),
+    );
+
+    expect(byDate.get("2026-01-10")).toMatchObject({
+      newSubscriptions: 1,
+      verifiedSubscriptions: 1,
+      unsubscribed: 0,
+      net: 1,
+      active: 3,
+    });
+    expect(byDate.get("2026-01-11")).toMatchObject({
+      newSubscriptions: 1,
+      verifiedSubscriptions: 1,
+      unsubscribed: 1,
+      net: 0,
+      active: 3,
+    });
+    expect(byDate.get("2026-01-12")).toMatchObject({
+      newSubscriptions: 1,
+      verifiedSubscriptions: 0,
+      unsubscribed: 0,
+      net: 1,
+      active: 3,
+    });
+    expect(byDate.get("2026-01-13")).toMatchObject({
+      newSubscriptions: 0,
+      verifiedSubscriptions: 0,
+      unsubscribed: 0,
+      net: 0,
+      active: 3,
+    });
+  });
+
   it("returns UTC-bucketed time series and validates period filters", async () => {
     const now = new Date();
     const start = new Date(now.getTime() - 60 * 60 * 1000);

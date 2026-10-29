@@ -9,6 +9,7 @@ import {
   MagazineEdition,
 } from "../models/index.js";
 import type { AnalyticsPeriod } from "./period.js";
+import { countActiveSubscribersAt } from "./subscriptions.js";
 
 function range(start: Date, end: Date) {
   return { [Op.gte]: start, [Op.lt]: end };
@@ -62,6 +63,7 @@ export async function getAnalyticsSummary(
     totalComments,
     pendingComments,
     activeSubscribers,
+    activeSubscribersAtStart,
     pendingSubscribers,
     unsubscribedSubscribers,
     totalSubscribers,
@@ -146,6 +148,7 @@ export async function getAnalyticsSummary(
     Comment.count(),
     Comment.count({ where: { status: "pending" } }),
     EmailSubscription.count({ where: { status: "active" } }),
+    countActiveSubscribersAt(start),
     EmailSubscription.count({ where: { status: "pending" } }),
     EmailSubscription.count({ where: { status: "unsubscribed" } }),
     EmailSubscription.count(),
@@ -260,6 +263,12 @@ export async function getAnalyticsSummary(
       newInPeriod: newSubscribers,
       unsubscribedInPeriod,
       netInPeriod: newSubscribers - unsubscribedInPeriod,
+      activeAtStart: activeSubscribersAtStart,
+      activeChange: activeSubscribers - activeSubscribersAtStart,
+      activeGrowthRate: percentageChange(
+        activeSubscribers,
+        activeSubscribersAtStart,
+      ),
     },
     comparison: {
       previousTotalViews: previousViews,

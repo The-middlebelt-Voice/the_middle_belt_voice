@@ -12,6 +12,7 @@ import {
   type AdminAnalyticsTimeSeries,
   type AdminAnalyticsTopContent,
   type AdminSessionData,
+  type AdminSubscriptionActivity,
 } from "@/lib/admin-api";
 import { AdminHeader } from "@/app/admin/_components/admin-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ import {
   type CategoryPerformanceMetric,
 } from "@/app/admin/analytics/_components/category-performance";
 import { EditorialInsights } from "@/app/admin/analytics/_components/editorial-insights";
+import { SubscriptionAnalytics } from "@/app/admin/analytics/_components/subscription-analytics";
 import { TrendCharts } from "@/app/admin/analytics/_components/trend-charts";
 import {
   TopContentRanking,
@@ -123,6 +125,9 @@ export default function AnalyticsPage() {
   const [mostCommented, setMostCommented] =
     useState<AdminAnalyticsTopContent | null>(null);
   const [recent, setRecent] = useState<AdminAnalyticsRecentContent | null>(null);
+  const [subscriptionActivity, setSubscriptionActivity] = useState<
+    AdminSubscriptionActivity[] | null
+  >(null);
   const [categories, setCategories] = useState<AdminAnalyticsCategories | null>(
     null,
   );
@@ -131,12 +136,18 @@ export default function AnalyticsPage() {
   const [isCategoryLoading, setIsCategoryLoading] = useState(false);
   const [categoryError, setCategoryError] = useState("");
   const [days, setDays] = useState(30);
+  const [isSubscriptionActivityLoading, setIsSubscriptionActivityLoading] =
+    useState(false);
+  const [subscriptionActivityError, setSubscriptionActivityError] = useState("");
   const [error, setError] = useState("");
   const [socket] = useState(() => createMessagingSocket());
   const [isSigningOut, setIsSigningOut] = useState(false);
   const requestIdRef = useRef(0);
   const categoryRequestIdRef = useRef(0);
   const rankingRequestIdRef = useRef(0);
+  const subscriptionActivityRequestIdRef = useRef(0);
+  const canReadSubscriptions =
+    session?.permissions.includes("subscriptions:read") ?? false;
 
   useEffect(() => {
     let active = true;
@@ -279,6 +290,52 @@ export default function AnalyticsPage() {
     }
   }, [categoryMetric, days, router]);
 
+  const loadSubscriptionActivity = useCallback(async () => {
+    if (!canReadSubscriptions) {
+      setSubscriptionActivity(null);
+      setSubscriptionActivityError("");
+      return;
+    }
+
+    const requestId = ++subscriptionActivityRequestIdRef.current;
+    setIsSubscriptionActivityLoading(true);
+    setSubscriptionActivityError("");
+
+    try {
+      const data = await adminApi.getSubscriptionActivity(8);
+
+      if (requestId !== subscriptionActivityRequestIdRef.current) return;
+      setSubscriptionActivity(data);
+    } catch (err) {
+      if (requestId !== subscriptionActivityRequestIdRef.current) return;
+
+      if (err instanceof AdminApiError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      setSubscriptionActivityError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load subscription activity.",
+      );
+    } finally {
+      if (requestId === subscriptionActivityRequestIdRef.current) {
+        setIsSubscriptionActivityLoading(false);
+      }
+    }
+  }, [canReadSubscriptions, router]);
+
+  useEffect(() => {
+    if (!session || !canReadSubscriptions) return;
+
+    const timer = window.setTimeout(() => {
+      void loadSubscriptionActivity();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [session, canReadSubscriptions, loadSubscriptionActivity]);
+
   useEffect(() => {
     if (!session) return;
 
@@ -351,8 +408,8 @@ export default function AnalyticsPage() {
               Content Analytics
             </h1>
             <p className="mt-1 text-sm text-slate-muted">
-              Readership, engagement, and category performance for published
-              editorial content.
+              Readership, engagement, newsletter growth, and category
+              performance for published editorial content.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -432,6 +489,22 @@ export default function AnalyticsPage() {
             <div className="mb-6">
               <TrendCharts data={series} isLoading={isDataLoading} />
             </div>
+
+            {canReadSubscriptions ? (
+              <SubscriptionAnalytics
+                summary={overview.subscriptions}
+                series={series}
+                activity={subscriptionActivity}
+                isLoading={isDataLoading}
+                isActivityLoading={isSubscriptionActivityLoading}
+                activityError={subscriptionActivityError}
+                onRetryActivity={() => void loadSubscriptionActivity()}
+                days={days}
+                previousNewSubscribers={
+                  overview.comparison.previousNewSubscribers
+                }
+              />
+            ) : null}
 
             {!hasTraffic ? (
               <Notice title="No historical traffic yet" tone="info">

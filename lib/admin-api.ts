@@ -104,6 +104,9 @@ export interface AdminAnalyticsOverview {
     newInPeriod: number;
     unsubscribedInPeriod: number;
     netInPeriod: number;
+    activeAtStart: number;
+    activeChange: number;
+    activeGrowthRate: number | null;
   };
   comparison: {
     previousTotalViews: number;
@@ -188,8 +191,10 @@ export interface AdminAnalyticsTimeSeries {
   subscriptions: Array<{
     date: string;
     newSubscriptions: number;
+    verifiedSubscriptions: number;
     unsubscribed: number;
     net: number;
+    active: number;
   }>;
 }
 
@@ -300,6 +305,14 @@ export interface AdminSubscriptionEvent {
   id: string;
   action: string;
   metadata: Record<string, unknown>;
+  createdAt: string;
+  actor: { id: string; displayName: string } | null;
+}
+
+export interface AdminSubscriptionActivity {
+  id: string;
+  action: string;
+  email: string | null;
   createdAt: string;
   actor: { id: string; displayName: string } | null;
 }
@@ -1341,6 +1354,14 @@ export const adminApi = {
   getSubscriptionHistory(id: string): Promise<AdminSubscriptionEvent[]> {
     return request<AdminSubscriptionEvent[]>(
       `/admin/subscriptions/${id}/history`,
+    );
+  },
+
+  getSubscriptionActivity(
+    limit = 10,
+  ): Promise<AdminSubscriptionActivity[]> {
+    return request<AdminSubscriptionActivity[]>(
+      `/admin/subscriptions/activity?limit=${limit}`,
     );
   },
 

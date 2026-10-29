@@ -559,7 +559,7 @@ export async function cleanupExpiredSubscriptionTokens(
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
-function maskEmail(email: string): string {
+export function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
 
   if (!local || !domain) {

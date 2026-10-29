@@ -155,9 +155,10 @@ Administrative foundations include:
 - An analytics-backed admin dashboard at `/admin` with publication counts,
   period traffic, engagement, and subscription summaries. The content
   analytics workspace at `/admin/analytics` adds view and engagement trend
-  charts, a metric-switchable Top 20 content ranking, category rankings,
-  most-commented content, recent publication performance, and responsive
-  loading, empty, and error states.
+  charts, newsletter subscriber growth and recent lifecycle activity, a
+  metric-switchable Top 20 content ranking, category rankings, most-commented
+  content, recent publication performance, and responsive loading, empty, and
+  error states.
 - Database constraints, indexes, and integration tests against a disposable
   test database.
 - Structured request logging, security headers, CORS allowlisting, request body
@@ -697,6 +698,16 @@ are not yet part of the default validation suite.
   - Recent content accepts `limit=1..20` and returns articles and magazines
     published within the selected period, newest first, with period views,
     likes, comments, shares, engagement actions, and engagement rate.
+  - The overview subscription summary includes total, active, pending,
+    unsubscribed, period new/unsubscribed/net, active-at-period-start,
+    active change, and active growth rate. Growth rate is `null` when no
+    active subscriber existed at the start of the comparison period.
+  - Subscription time-series points include new records, verified records,
+    unsubscribed records, net records, and the active subscriber count at the
+    end of each UTC bucket.
+  - `GET /api/admin/subscriptions/activity?limit=1..20` requires the
+    `subscriptions:read` permission and returns recent subscription audit
+    events with masked email addresses only.
   - Only currently eligible published content is included in rankings,
     category engagement, and recent-content results. Views, likes, comments,
     and shares are aggregated in PostgreSQL rather than loaded into

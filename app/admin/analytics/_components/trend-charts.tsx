@@ -1,33 +1,10 @@
 import type { AdminAnalyticsTimeSeries } from "@/lib/admin-api";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatAnalyticsNumber } from "./format";
-
-function formatBucketLabel(
-  value: string,
-  granularity: AdminAnalyticsTimeSeries["period"]["granularity"],
-): string {
-  const date = new Date(`${value}T00:00:00Z`);
-
-  if (granularity === "month") {
-    return date.toLocaleDateString("en-NG", {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  }
-
-  return date.toLocaleDateString("en-NG", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-function shouldShowLabel(index: number, total: number): boolean {
-  if (total <= 8) return true;
-  if (index === 0 || index === total - 1) return true;
-  return index % Math.ceil(total / 6) === 0;
-}
+import {
+  formatAnalyticsBucketLabel,
+  formatAnalyticsNumber,
+  shouldShowAnalyticsLabel,
+} from "./format";
 
 function ChartSkeleton() {
   return (
@@ -113,11 +90,11 @@ export function TrendCharts({
                   style={{
                     height: `${Math.max((point.count / maxViews) * 100, point.count > 0 ? 4 : 0)}%`,
                   }}
-                  title={`${formatAnalyticsNumber(point.count)} views for ${formatBucketLabel(point.date, granularity)}`}
+                  title={`${formatAnalyticsNumber(point.count)} views for ${formatAnalyticsBucketLabel(point.date, granularity)}`}
                 />
                 <span className="min-h-3 whitespace-nowrap text-[10px] text-slate-muted">
-                  {shouldShowLabel(index, data.views.length)
-                    ? formatBucketLabel(point.date, granularity)
+                  {shouldShowAnalyticsLabel(index, data.views.length)
+                    ? formatAnalyticsBucketLabel(point.date, granularity)
                     : ""}
                 </span>
               </div>
@@ -175,7 +152,7 @@ export function TrendCharts({
                     <div
                       className="w-full overflow-hidden rounded-t"
                       style={{ height: `${height}%` }}
-                      title={`${formatAnalyticsNumber(point.likes)} likes, ${formatAnalyticsNumber(point.comments)} approved comments, ${formatAnalyticsNumber(point.shares)} shares for ${formatBucketLabel(point.date, granularity)}`}
+                      title={`${formatAnalyticsNumber(point.likes)} likes, ${formatAnalyticsNumber(point.comments)} approved comments, ${formatAnalyticsNumber(point.shares)} shares for ${formatAnalyticsBucketLabel(point.date, granularity)}`}
                     >
                       {point.total > 0 ? (
                         <div className="flex h-full flex-col-reverse">
@@ -195,8 +172,8 @@ export function TrendCharts({
                       ) : null}
                     </div>
                     <span className="min-h-3 whitespace-nowrap text-[10px] text-slate-muted">
-                      {shouldShowLabel(index, data.engagement.length)
-                        ? formatBucketLabel(point.date, granularity)
+                      {shouldShowAnalyticsLabel(index, data.engagement.length)
+                        ? formatAnalyticsBucketLabel(point.date, granularity)
                         : ""}
                     </span>
                   </div>
