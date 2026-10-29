@@ -30,3 +30,4 @@ export {
   type RecentContentItem,
 } from "./recent-content.js";
 export { getContentAnalytics } from "./content-detail.js";
+export { getTrackingStartDate } from "./tracking-start.js";

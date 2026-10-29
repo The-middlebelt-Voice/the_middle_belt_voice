@@ -14,6 +14,7 @@ import {
   type AnalyticsPeriod,
 } from "./period.js";
 import { countActiveSubscribersAt } from "./subscriptions.js";
+import { getTrackingStartDate } from "./tracking-start.js";
 
 type CountRow = { bucket: Date | string; count: number | string };
 
@@ -51,6 +52,7 @@ export async function getAnalyticsTimeSeries(
     verifiedSubscriberRows,
     unsubscribedRows,
     activeSubscribersAtStart,
+    trackingStartDate,
   ] = await Promise.all([
     ContentView.findAll({
       where: { viewedAt: timeRange },
@@ -143,6 +145,7 @@ export async function getAnalyticsTimeSeries(
       raw: true,
     }),
     countActiveSubscribersAt(start),
+    getTrackingStartDate(),
   ]);
 
   const views = toCountMap(viewRows as unknown as CountRow[]);
@@ -168,6 +171,9 @@ export async function getAnalyticsTimeSeries(
       days: period.days,
       granularity: period.granularity,
     },
+    trackingStartDate: trackingStartDate
+      ? trackingStartDate.toISOString()
+      : null,
     views: buckets.map((date) => ({
       date,
       count: views.get(date) ?? 0,

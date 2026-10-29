@@ -126,6 +126,7 @@ export interface AdminAnalyticsPeriodQuery {
 export interface AdminAnalyticsOverview {
   periodDays: number;
   period: AdminAnalyticsPeriod;
+  trackingStartDate: string | null;
   totalViews: number;
   allTimeViews: number;
   allTimeShares: number;
@@ -247,6 +248,7 @@ export interface AdminAnalyticsTopContent {
 
 export interface AdminAnalyticsTimeSeries {
   period: AdminAnalyticsPeriod;
+  trackingStartDate: string | null;
   views: Array<{ date: string; count: number }>;
   engagement: Array<{
     date: string;
@@ -338,6 +340,7 @@ export interface AdminAnalyticsContentDetail {
   slug: string;
   status: string;
   publishedAt: string | null;
+  trackingStartDate: string | null;
   category: { id: string; name: string; slug: string } | null;
   editionNumber: string | null;
   periodDays: number;

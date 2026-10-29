@@ -10,6 +10,7 @@ import {
 } from "../models/index.js";
 import type { AnalyticsPeriod } from "./period.js";
 import { countActiveSubscribersAt } from "./subscriptions.js";
+import { getTrackingStartDate } from "./tracking-start.js";
 
 function range(start: Date, end: Date) {
   return { [Op.gte]: start, [Op.lt]: end };
@@ -73,6 +74,7 @@ export async function getAnalyticsSummary(
     recentViews,
     allTimeViews,
     allTimeShares,
+    trackingStartDate,
   ] = await Promise.all([
     Article.count(),
     Article.count({
@@ -193,6 +195,7 @@ export async function getAnalyticsSummary(
     }),
     ContentView.count(),
     ContentShare.count(),
+    getTrackingStartDate(),
   ]);
 
   const engagementActions = likes + approvedComments + totalShares;
@@ -212,6 +215,9 @@ export async function getAnalyticsSummary(
       days: period.days,
       granularity: period.granularity,
     },
+    trackingStartDate: trackingStartDate
+      ? trackingStartDate.toISOString()
+      : null,
     totalViews,
     allTimeViews,
     allTimeShares,
