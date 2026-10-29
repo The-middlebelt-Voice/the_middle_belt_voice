@@ -1,4 +1,3 @@
-import { Op } from "sequelize";
 import { ContentView } from "../models/index.js";
 
 /**
@@ -14,8 +13,6 @@ export async function getTrackingStartDate(): Promise<Date | null> {
   const earliest = await ContentView.findOne({
     attributes: ["viewedAt"],
     order: [["viewedAt", "ASC"]],
-    limit: 1,
-    where: { viewedAt: { [Op.ne]: null } },
   });
 
   return earliest?.viewedAt ?? null;
