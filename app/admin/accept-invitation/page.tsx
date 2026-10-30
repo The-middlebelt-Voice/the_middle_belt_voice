@@ -37,19 +37,25 @@ export default function AcceptInvitationPage() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    const rawToken = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
-    window.history.replaceState(null, "", window.location.pathname);
-    if (!rawToken) {
-      setInvitationState("missing");
-      return;
-    }
-    setToken(rawToken);
-    adminApi.validateAdminInvitation(rawToken)
-      .then((invitation) => {
+    let active = true;
+    void (async () => {
+      const rawToken = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+      window.history.replaceState(null, "", window.location.pathname);
+      if (!rawToken) {
+        if (active) setInvitationState("missing");
+        return;
+      }
+      if (active) setToken(rawToken);
+      try {
+        const invitation = await adminApi.validateAdminInvitation(rawToken);
+        if (!active) return;
         setInviteEmail(invitation.email);
         setInvitationState("valid");
-      })
-      .catch((requestError: unknown) => setInvitationState(getInvitationError(requestError)));
+      } catch (requestError) {
+        if (active) setInvitationState(getInvitationError(requestError));
+      }
+    })();
+    return () => { active = false; };
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -69,6 +75,7 @@ export default function AcceptInvitationPage() {
         token,
         displayName: displayName.trim(),
         password,
+        confirmPassword: confirmation,
       });
       setPassword("");
       setConfirmation("");

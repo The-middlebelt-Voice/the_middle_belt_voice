@@ -15,6 +15,7 @@ const tokenSchema = z.object({
 const acceptanceSchema = tokenSchema.extend({
   displayName: z.string().trim().min(1).max(120),
   password: z.string().min(12).max(128),
+  confirmPassword: z.string().min(12).max(128),
 }).strict();
 
 export function createAdminInvitationsRouter(options: {

@@ -18,15 +18,24 @@ import {
  * when EMAIL_SITE_BASE_URL is not set.
  */
 function getSiteBaseUrl(): string {
-  if (env.EMAIL_SITE_BASE_URL) {
-    return env.EMAIL_SITE_BASE_URL.replace(/\/$/, "");
+  const corsOrigin = (env.CORS_ORIGINS ?? "http://localhost:3000")
+    .split(/[\s,;|]+/)[0]
+    ?.trim();
+  const baseUrl = env.EMAIL_SITE_BASE_URL ?? corsOrigin ?? "http://localhost:3000";
+  const parsedUrl = new URL(baseUrl);
+
+  if (
+    env.NODE_ENV === "production" &&
+    (parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname === "localhost" ||
+      parsedUrl.hostname.endsWith(".localhost") ||
+      parsedUrl.hostname === "127.0.0.1" ||
+      parsedUrl.hostname === "[::1]")
+  ) {
+    throw new Error("Email links require the public HTTPS website URL in production.");
   }
 
-  const corsOrigin = (env.CORS_ORIGINS ?? "http://localhost:3000")
-    .split(",")[0]
-    ?.trim();
-
-  return corsOrigin?.replace(/\/$/, "") ?? "http://localhost:3000";
+  return baseUrl.replace(/\/$/, "");
 }
 
 const VERIFY_TOKEN_TTL_HOURS = 48;

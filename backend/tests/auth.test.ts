@@ -217,6 +217,7 @@ describeAuthentication("administrative authentication", () => {
   it("rejects unauthenticated administrative access", async () => {
     await request(app).get("/api/admin/auth/me").expect(401);
     await request(app).get("/api/admin/audit-logs").expect(401);
+    await request(app).get("/api/admin/staff").expect(401);
     await request(app).post("/api/admin/auth/logout").expect(401);
   });
 
@@ -591,6 +592,7 @@ describeAuthentication("administrative authentication", () => {
 
     expect(response.body.data.invitation.email).toBe(invitationEmail);
     expect(response.body.data.message).toMatch(/accepted for delivery/i);
+    expect(JSON.stringify(response.body)).not.toContain("token");
     const record = await AdminInvitationModel.findByPk(
       response.body.data.invitation.id as string,
     );
@@ -603,6 +605,7 @@ describeAuthentication("administrative authentication", () => {
 
     const rawToken = sentMessages.at(-1)?.text.match(/accept-invitation#token=([A-Za-z0-9_-]+)/)?.[1];
     expect(rawToken).toBeTruthy();
+    expect(record?.tokenHash).not.toBe(rawToken);
     await request(app)
       .post("/api/admin/invitations/validate")
       .send({ token: rawToken })
@@ -613,10 +616,18 @@ describeAuthentication("administrative authentication", () => {
         },
       });
 
+    const staffList = await rootSession.agent.get("/api/admin/staff").expect(200);
+    expect(staffList.body.data.administrators[0]).not.toHaveProperty("passwordHash");
+    expect(staffList.body.data.invitations[0]).not.toHaveProperty("tokenHash");
+
     await expect(AdminUserModel.findOne({ where: { email: invitationEmail } })).resolves.toBeNull();
     await request(app)
       .post("/api/admin/invitations/accept")
-      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword })
+      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword, confirmPassword: initialPassword })
+      .expect(400);
+    await request(app)
+      .post("/api/admin/invitations/accept")
+      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword, confirmPassword: replacementPassword })
       .expect(201);
     const acceptedRecord = await AdminInvitationModel.findByPk(record?.id);
     expect(acceptedRecord?.acceptedAt).not.toBeNull();
@@ -629,7 +640,7 @@ describeAuthentication("administrative authentication", () => {
     expect(invitedLogin.body.data.permissions).toContain("staff:manage");
     await request(app)
       .post("/api/admin/invitations/accept")
-      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword })
+      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword, confirmPassword: replacementPassword })
       .expect(409);
     await request(app)
       .post("/api/admin/auth/login")
@@ -695,6 +706,11 @@ describeAuthentication("administrative authentication", () => {
   });
 
   it("rejects expired and revoked invitation tokens", async () => {
+    await request(app)
+      .post("/api/admin/invitations/validate")
+      .send({ token: `invalid-${randomUUID()}` })
+      .expect(400);
+
     const session = await login(initialAdmin.email, initialPassword);
     const expiredEmail = `expired-invite-${randomUUID()}@example.test`;
     const expiredResponse = await session.agent
@@ -707,10 +723,11 @@ describeAuthentication("administrative authentication", () => {
       { expiresAt: new Date(Date.now() - 1_000) },
       { where: { id: expiredResponse.body.data.invitation.id } },
     );
-    await request(app)
+    const expiredValidation = await request(app)
       .post("/api/admin/invitations/validate")
-      .send({ token: expiredToken })
-      .expect(410, expect.objectContaining({ error: expect.objectContaining({ code: "INVITATION_EXPIRED" }) }));
+      .send({ token: expiredToken });
+    expect(expiredValidation.status).toBe(410);
+    expect(expiredValidation.body.error.code).toBe("INVITATION_EXPIRED");
 
     const revokedEmail = `revoked-invite-${randomUUID()}@example.test`;
     const revokedResponse = await session.agent
@@ -723,10 +740,11 @@ describeAuthentication("administrative authentication", () => {
       { revokedAt: new Date() },
       { where: { id: revokedResponse.body.data.invitation.id } },
     );
-    await request(app)
+    const revokedValidation = await request(app)
       .post("/api/admin/invitations/validate")
-      .send({ token: revokedToken })
-      .expect(410, expect.objectContaining({ error: expect.objectContaining({ code: "INVITATION_REVOKED" }) }));
+      .send({ token: revokedToken });
+    expect(revokedValidation.status).toBe(410);
+    expect(revokedValidation.body.error.code).toBe("INVITATION_REVOKED");
   });
 
   it("allows only one account when the same invitation is accepted concurrently", async () => {
@@ -742,9 +760,30 @@ describeAuthentication("administrative authentication", () => {
 
     const accept = () => request(app)
       .post("/api/admin/invitations/accept")
-      .send({ token, displayName: "Concurrent Administrator", password: replacementPassword });
+      .send({ token, displayName: "Concurrent Administrator", password: replacementPassword, confirmPassword: replacementPassword });
     const [first, second] = await Promise.all([accept(), accept()]);
     expect([first.status, second.status].sort()).toEqual([201, 409]);
     expect(await AdminUserModel.count({ where: { email } })).toBe(1);
+  });
+
+  it("rate-limits administrator invitation creation", async () => {
+    const limitedApp = createApp();
+    const limitedAgent = request.agent(limitedApp);
+    const loginResponse = await limitedAgent
+      .post("/api/admin/auth/login")
+      .send({ email: initialAdmin.email, password: initialPassword })
+      .expect(200);
+    const csrfToken = loginResponse.body.data.csrfToken as string;
+    let lastStatus = 0;
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await limitedAgent
+        .post("/api/admin/staff/invitations")
+        .set("X-CSRF-Token", csrfToken)
+        .send({ email: `invite-limit-${randomUUID()}@example.test` });
+      lastStatus = response.status;
+    }
+
+    expect(lastStatus).toBe(429);
   });
 });

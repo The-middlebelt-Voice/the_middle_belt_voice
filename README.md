@@ -298,7 +298,7 @@ approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
 | `REDIS_URL` | In production | None in development | Shared Redis rate-limit URL; use `rediss://` when TLS is required |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
 | `TEST_REDIS_URL` | No | None | Disposable Redis URL for rate-limit integration tests |
-| `EMAIL_SMTP_URL` | No | None | SMTP connection URL for the transactional email provider (e.g. `smtp://user:pass@host:587`). Omit to run in no-op mode (emails logged, not sent). |
+| `EMAIL_SMTP_URL` | No | None | SMTP connection URL for the transactional email provider (e.g. `smtp://user:pass@host:587`). Optional when using Brevo. |
 | `BREVO_API_KEY` | No | None | Brevo transactional email API key. Takes priority over SMTP when set. |
 | `EMAIL_FROM` | Required with `EMAIL_SMTP_URL` or `BREVO_API_KEY` | None | Verified sender address used in the `From` header (e.g. `"The Middle Belt Voice <noreply@example.com>"`). |
 | `EMAIL_SITE_BASE_URL` | No | First `CORS_ORIGINS` entry | Public website base URL used to build links in email templates (e.g. `https://www.example.com`). |

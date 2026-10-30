@@ -999,6 +999,7 @@ export const adminApi = {
     token: string;
     displayName: string;
     password: string;
+    confirmPassword: string;
   }): Promise<{ message: string }> {
     return request<{ message: string }>("/admin/invitations/accept", {
       method: "POST",

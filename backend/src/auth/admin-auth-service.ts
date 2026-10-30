@@ -64,7 +64,7 @@ export function serializeAdminUser(user: AdminUser): PublicAdminUser {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
-    profileImageUrl: (user as any).profileImageUrl ?? null,
+    profileImageUrl: user.profileImageUrl ?? null,
     role: {
       id: user.role.id,
       name: user.role.name,
@@ -612,6 +612,15 @@ export async function createAdminInvitation(
       },
       { transaction },
     );
+    await recordAuditEvent({
+      actorId: inviter.id,
+      action: "staff.admin_invitation_created",
+      entityType: "admin_invitation",
+      entityId: invitation.id,
+      metadata: { email },
+      requestId,
+      transaction,
+    });
   });
 
   try {
@@ -634,18 +643,6 @@ export async function createAdminInvitation(
       "The invitation email could not be sent. Please try again later.",
     );
   }
-
-  await sequelize.transaction(async (transaction) => {
-    await recordAuditEvent({
-      actorId: inviter.id,
-      action: "staff.admin_invitation_created",
-      entityType: "admin_invitation",
-      entityId: invitation.id,
-      metadata: { email },
-      requestId,
-      transaction,
-    });
-  });
 
   return {
     id: invitation.id,
@@ -670,6 +667,7 @@ export async function acceptAdminInvitation(input: {
   token: string;
   displayName: string;
   password: string;
+  confirmPassword: string;
   requestId: string;
 }): Promise<void> {
   const rawToken = input.token;
@@ -686,6 +684,9 @@ export async function acceptAdminInvitation(input: {
     input.password,
     "Password must be between 12 and 128 characters.",
   );
+  if (input.password !== input.confirmPassword) {
+    throw new ApiError(400, "PASSWORD_MISMATCH", "The passwords do not match.");
+  }
   const passwordHash = await hashPassword(input.password);
   const sequelize = getSequelize();
   const now = new Date();
