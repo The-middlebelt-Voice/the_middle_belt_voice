@@ -2,7 +2,7 @@ import Link from "next/link";
 import { siteConfig } from "@/lib/site";
 
 // The year is set at build time; update this when deploying in a new year.
-const COPYRIGHT_YEAR = 2024;
+const COPYRIGHT_YEAR = 2026;
 
 export function SiteFooter() {
 
