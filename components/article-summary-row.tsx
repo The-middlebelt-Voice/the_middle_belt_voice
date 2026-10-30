@@ -28,7 +28,7 @@ export function ArticleSummaryRow({ article }: ArticleSummaryRowProps) {
     article.featuredMedia && article.featuredMedia.kind === "image";
 
   return (
-    <article className="article-card card-hover group flex flex-col overflow-hidden border-b border-line last:border-b-0 sm:flex-row">
+    <article className="article-card card-hover group flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card sm:flex-row">
       {/* Image — left on desktop, top on mobile */}
       {hasImage ? (
         <Link
@@ -146,7 +146,7 @@ export function ArticleSummaryRowSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex flex-col overflow-hidden border-b border-line last:border-b-0 sm:flex-row"
+      className="flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card sm:flex-row"
     >
       <div className="skeleton-shimmer h-48 sm:h-auto sm:min-h-[200px] sm:w-[280px] sm:shrink-0 lg:w-[320px]" />
       <div className="flex flex-1 flex-col gap-3 p-5 sm:p-6">

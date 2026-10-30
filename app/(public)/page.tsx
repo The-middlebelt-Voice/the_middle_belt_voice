@@ -112,7 +112,7 @@ export default async function HomePage() {
               }
             />
           ) : (
-            <div className="mt-8 overflow-hidden rounded-xl border border-line bg-white shadow-card">
+            <div className="mt-8 space-y-4">
               {latestArticles.map((article) => (
                 <ArticleSummaryRow key={article.id} article={article} />
               ))}
