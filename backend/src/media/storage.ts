@@ -23,7 +23,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl as awsGetSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { env } from "../config/env.js";
+import { env, resolveCorsOrigins } from "../config/env.js";
 import { logger } from "../config/logger.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -196,8 +196,9 @@ class LocalDiskStorageAdapter implements StorageAdapter {
   constructor() {
     this.baseDir = join(process.cwd(), "storage");
     // Default local public base URL — files are served by the Express app.
-    const apiBase = env.CORS_ORIGINS?.split(",")[0]?.trim().replace(/\/$/, "")
-      ?? "http://localhost:4000";
+    const apiBase =
+      resolveCorsOrigins(env)[0]?.replace(/\/$/, "") ??
+      "http://localhost:4000";
     this.publicBaseUrl =
       (env.MEDIA_PUBLIC_BASE_URL?.replace(/\/$/, "")) ??
       `${apiBase.replace(/:3000$/, ":4000")}/api/media`;

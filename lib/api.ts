@@ -8,9 +8,10 @@
 
 
 
-import { PUBLIC_API_BASE } from "@/lib/api-url";
+import { PUBLIC_API_BASE, SERVER_API_BASE } from "@/lib/api-url";
 
-const API_BASE = PUBLIC_API_BASE;
+const API_BASE =
+  typeof window === "undefined" ? SERVER_API_BASE : PUBLIC_API_BASE;
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 

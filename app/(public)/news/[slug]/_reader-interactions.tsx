@@ -440,30 +440,8 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
           </div>
         </div>
 
-        {loadError ? (
-          <div
-            className="animate-fade-in mt-8 rounded-xl border border-error/20 bg-white p-5"
-            role="alert"
-          >
-            <p className="text-sm text-error">{loadError}</p>
-            <Button
-              variant="secondary"
-              className="mt-4"
-              onClick={handleRetryLoad}
-            >
-              Try again
-            </Button>
-          </div>
-        ) : isLoading ? (
-          <div className="mt-8 space-y-3" role="status" aria-live="polite">
-            <span className="sr-only">Loading reader interactions…</span>
-            <div className="skeleton-shimmer h-24 rounded-xl" />
-            <div className="skeleton-shimmer h-32 rounded-xl" />
-          </div>
-        ) : (
-          <>
-            <form
-              onSubmit={handleCommentSubmit}
+        <form
+          onSubmit={handleCommentSubmit}
               noValidate
               className="mt-8 rounded-2xl border border-line bg-white p-5 shadow-card sm:p-6"
             >
@@ -579,7 +557,27 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
                 ) : null}
               </h3>
 
-              {comments.length === 0 ? (
+              {isLoading ? (
+                <div className="mt-4 space-y-3" role="status" aria-live="polite">
+                  <span className="sr-only">Loading reader interactions…</span>
+                  <div className="skeleton-shimmer h-24 rounded-xl" />
+                  <div className="skeleton-shimmer h-32 rounded-xl" />
+                </div>
+              ) : loadError ? (
+                <div
+                  className="animate-fade-in mt-4 rounded-xl border border-error/20 bg-white p-5"
+                  role="alert"
+                >
+                  <p className="text-sm text-error">{loadError}</p>
+                  <Button
+                    variant="secondary"
+                    className="mt-4"
+                    onClick={handleRetryLoad}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : comments.length === 0 ? (
                 <p className="mt-4 rounded-xl border border-dashed border-midnight/20 bg-white p-6 text-sm text-slate-muted">
                   No comments have been published yet. Be the first to join the
                   conversation.
@@ -624,8 +622,6 @@ export function ReaderInteractions({ articleSlug }: ReaderInteractionsProps) {
                 </Button>
               ) : null}
             </div>
-          </>
-        )}
       </div>
     </section>
   );

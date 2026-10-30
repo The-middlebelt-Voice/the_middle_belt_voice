@@ -1,5 +1,5 @@
 import { io, type Socket } from "socket.io-client";
-import { PUBLIC_API_BASE } from "@/lib/api-url";
+import { ABSOLUTE_PUBLIC_API_BASE } from "@/lib/api-url";
 import type { ConversationStatus } from "@/lib/reader-api";
 
 export const MESSAGING_EVENTS = {
@@ -72,7 +72,7 @@ export interface NotificationCountEventPayload {
 }
 
 function socketBaseUrl(): string {
-  return new URL(PUBLIC_API_BASE, "http://localhost:4000").origin;
+  return new URL(ABSOLUTE_PUBLIC_API_BASE, "http://localhost:4000").origin;
 }
 
 export function createMessagingSocket(): Socket {

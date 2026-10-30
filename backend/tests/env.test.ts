@@ -224,6 +224,20 @@ describe("environment validation", () => {
     ]);
   });
 
+  it("accepts pipe- and whitespace-separated CORS origins", () => {
+    const environment = parseEnvironment({
+      NODE_ENV: "test",
+      CORS_ORIGINS:
+        "https://example.com/ || http://localhost:3000\nhttps://staging.example.com",
+    });
+
+    expect(resolveCorsOrigins(environment)).toEqual([
+      "https://example.com",
+      "http://localhost:3000",
+      "https://staging.example.com",
+    ]);
+  });
+
   it("rejects malformed CORS origins without echoing them", () => {
     const environment = parseEnvironment({
       NODE_ENV: "test",

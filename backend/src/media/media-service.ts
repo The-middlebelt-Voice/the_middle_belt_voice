@@ -9,6 +9,7 @@
 import { ApiError } from "../errors/api-error.js";
 import { MediaAsset } from "../models/media-asset.js";
 import type { MediaKind, MediaVisibility } from "../models/media-asset.js";
+import { resolvePublicMediaUrl } from "./public-url.js";
 import {
   computeChecksum,
   generateObjectKey,
@@ -286,7 +287,7 @@ export async function getSignedUrl(
  * Return the stable public URL stored on the asset record, or null.
  */
 export function getPublicUrl(asset: MediaAsset): string | null {
-  return asset.publicUrl ?? null;
+  return resolvePublicMediaUrl(asset);
 }
 
 // ─── List (admin) ─────────────────────────────────────────────────────────────
