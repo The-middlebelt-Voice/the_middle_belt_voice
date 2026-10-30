@@ -26,6 +26,7 @@ import {
   listMediaAssets,
   ALLOWED_MIME_TYPES,
 } from "../media/media-service.js";
+import { resolvePublicMediaUrl } from "../media/public-url.js";
 import { MediaAsset } from "../models/media-asset.js";
 import type { MediaKind } from "../models/media-asset.js";
 
@@ -107,7 +108,7 @@ function serializeAsset(asset: MediaAsset) {
     visibility: asset.visibility,
     width: asset.width,
     height: asset.height,
-    publicUrl: asset.publicUrl ?? null,
+    publicUrl: resolvePublicMediaUrl(asset),
     uploadedById: asset.uploadedById,
     createdAt: asset.createdAt,
     updatedAt: asset.updatedAt,

@@ -371,7 +371,7 @@ export function resolveCorsOrigins(environment: Environment): string[] {
     environment.CORS_ORIGINS?.trim() || "http://localhost:3000";
   const origins = new Set<string>();
 
-  for (const value of configured.split(",")) {
+  for (const value of configured.split(/[\s,;|]+/)) {
     const candidate = value.trim();
 
     if (!candidate) {

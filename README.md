@@ -259,9 +259,16 @@ overwriting it. Local environment files are excluded from Git.
 
 | Variable | Purpose | Example |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | Public API base URL used by the frontend | `http://localhost:4000/api` |
+| `NEXT_PUBLIC_API_URL` | Absolute API base used by Server Components (legacy `NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_API_BASE` are accepted) | `http://localhost:4000/api` |
+| `API_PROXY_TARGET` | Server-only origin that the Next.js `/api` rewrite proxies to | `https://the-middle-belt-voice.onrender.com` |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public site origin | `http://localhost:3000` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Optional approved public contact address for `/contact` | Leave unset until approved |
+
+Browser requests always use the same-origin `/api` path so reader cookies stay
+same-site and the frontend never depends on cross-origin CORS. Server
+Components cannot fetch a relative URL, so they use `NEXT_PUBLIC_API_URL` or
+`API_PROXY_TARGET` as an absolute fallback. Both values are normalized, so the
+`/api` suffix and trailing slash are optional.
 
 Only values prefixed with `NEXT_PUBLIC_` may be exposed to the browser. Never
 put backend secrets in those variables. Set `NEXT_PUBLIC_SITE_URL` to the real
@@ -277,7 +284,7 @@ approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
 | `NODE_ENV` | No | `development` | `development`, `test`, or `production` |
 | `PORT` | No | `4000` | API listener port |
 | `API_PREFIX` | No | `/api` | Route prefix for API endpoints |
-| `CORS_ORIGINS` | In production | `http://localhost:3000` in development | Comma-separated allowed frontend origins |
+| `CORS_ORIGINS` | In production | `http://localhost:3000` in development | Allowed frontend origins, separated by commas, pipes, semicolons, or whitespace |
 | `LOG_LEVEL` | No | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, or `silent` |
 | `REQUEST_BODY_LIMIT` | No | `1mb` | Maximum JSON or URL-encoded request body |
 | `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Graceful shutdown timeout |
@@ -753,7 +760,9 @@ are not yet part of the default validation suite.
   `POST /:id/read`, `POST /:id/messages`, and `PATCH /:id` handle reads, replies,
   and status changes. They require the `messages:manage` permission, and
   mutations require CSRF protection.
-- Socket.IO uses the same API origin as `NEXT_PUBLIC_API_BASE_URL`. Staff sockets
+- Socket.IO connects directly to the API origin derived from
+  `NEXT_PUBLIC_API_URL`, because the Next.js rewrite proxy does not forward
+  WebSocket upgrades. Keep that variable set in every frontend deployment. Staff sockets
   authenticate with the HttpOnly admin session cookie and automatically join the
   authorized admin inbox room. Guests join a conversation room only after the
   server verifies the conversation token. Supported events are

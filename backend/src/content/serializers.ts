@@ -2,6 +2,7 @@ import type { Article } from "../models/article.js";
 import type { Category } from "../models/category.js";
 import type { MediaAsset } from "../models/media-asset.js";
 import type { Tag } from "../models/tag.js";
+import { resolvePublicMediaUrl } from "../media/public-url.js";
 import { sanitizeArticleBody } from "./text.js";
 
 interface SourceReference {
@@ -74,7 +75,7 @@ function serializePublicMedia(media: MediaAsset | null | undefined) {
     kind: media.kind,
     width: media.width,
     height: media.height,
-    publicUrl: media.publicUrl ?? null,
+    publicUrl: resolvePublicMediaUrl(media),
   };
 }
 

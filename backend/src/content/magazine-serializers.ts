@@ -1,5 +1,6 @@
 import type { MagazineEdition } from "../models/magazine-edition.js";
 import type { MediaAsset } from "../models/media-asset.js";
+import { resolvePublicMediaUrl } from "../media/public-url.js";
 
 function serializeAdminMedia(media: MediaAsset | null | undefined) {
   if (!media) {
@@ -28,7 +29,7 @@ function serializePublicMedia(media: MediaAsset | null | undefined) {
     kind: media.kind,
     width: media.width,
     height: media.height,
-    publicUrl: media.publicUrl ?? null,
+    publicUrl: resolvePublicMediaUrl(media),
   };
 }
 
