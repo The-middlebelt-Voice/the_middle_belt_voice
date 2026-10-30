@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { formatPublishedDate, type PublicMagazine } from "@/lib/api";
+import {
+  formatPublishedDate,
+  getMagazineCoverMedia,
+  type PublicMagazine,
+} from "@/lib/api";
 
 interface MagazineCardProps {
   magazine: PublicMagazine;
@@ -8,6 +12,7 @@ interface MagazineCardProps {
 }
 
 export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
+  const coverMedia = getMagazineCoverMedia(magazine);
   const publishedDate = magazine.publishedAt
     ? formatPublishedDate(magazine.publishedAt)
     : null;
@@ -24,13 +29,13 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
     >
       {/* Cover image — scale(1.025) per §13 */}
       <div className="aspect-[3/4] overflow-hidden bg-midnight-soft">
-        {magazine.coverMedia && magazine.coverMedia.kind === "image" ? (
+        {coverMedia ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={magazine.coverMedia.publicUrl ?? "/api/placeholder"}
+            src={coverMedia.publicUrl ?? "/api/placeholder"}
             alt={`Cover of ${magazine.title}`}
-            width={magazine.coverMedia.width ?? 600}
-            height={magazine.coverMedia.height ?? 800}
+            width={coverMedia.width ?? 600}
+            height={coverMedia.height ?? 800}
             className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
             loading="lazy"
             decoding="async"

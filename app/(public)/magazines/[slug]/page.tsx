@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   fetchPublicMagazineBySlug,
   formatPublishedDate,
+  getMagazineCoverMedia,
 } from "@/lib/api";
 import { siteConfig, siteUrl } from "@/lib/site";
 import { MagazineReader } from "./_reader";
@@ -60,6 +61,7 @@ export default async function MagazineDetailPage({
     notFound();
   }
 
+  const coverMedia = getMagazineCoverMedia(magazine);
   const publishedDate = magazine.publishedAt
     ? formatPublishedDate(magazine.publishedAt)
     : null;
@@ -81,13 +83,13 @@ export default async function MagazineDetailPage({
           <div className="grid gap-8 sm:grid-cols-[200px_1fr] sm:items-start">
             {/* Cover thumbnail */}
             <div className="aspect-[3/4] overflow-hidden rounded-xl bg-midnight">
-              {magazine.coverMedia && magazine.coverMedia.kind === "image" ? (
+              {coverMedia ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={magazine.coverMedia.publicUrl ?? "/api/placeholder"}
+                  src={coverMedia.publicUrl ?? "/api/placeholder"}
                   alt={`Cover of ${magazine.title}`}
-                  width={magazine.coverMedia.width ?? 600}
-                  height={magazine.coverMedia.height ?? 800}
+                  width={coverMedia.width ?? 600}
+                  height={coverMedia.height ?? 800}
                   className="h-full w-full object-cover"
                 />
               ) : (

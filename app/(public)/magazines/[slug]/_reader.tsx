@@ -20,6 +20,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
 
   const hasFile = Boolean(magazine.fileMedia);
   const isPdf = magazine.fileMedia?.mimeType === "application/pdf";
+  const isImage = magazine.fileMedia?.mimeType.startsWith("image/") ?? false;
 
   // Phase 15: use the stored public URL when available.
   // For private files (downloadEnabled=false), a signed URL would be fetched
@@ -50,7 +51,9 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           <p className="mt-1 text-sm text-slate-muted">
             {isPdf
               ? "Open the reader below or download for offline reading."
-              : "Download the file to read this edition."}
+              : isImage
+                ? "View this edition below."
+                : "Download the file to read this edition."}
           </p>
         </div>
         {magazine.downloadEnabled ? (
@@ -116,6 +119,29 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           </p>
           <p className="mt-2 max-w-md mx-auto text-sm text-slate-muted">
             This edition has a file attached but it is not yet publicly accessible.
+            {magazine.downloadEnabled
+              ? " You can download it using the button above."
+              : ""}
+          </p>
+        </div>
+      ) : isImage && fileUrl ? (
+        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={fileUrl}
+            alt={`${magazine.title} edition`}
+            className="mx-auto h-auto w-full object-contain"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      ) : isImage && !fileUrl ? (
+        <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card">
+          <p className="font-editorial text-lg font-semibold text-midnight">
+            {magazine.title}
+          </p>
+          <p className="mt-2 max-w-md mx-auto text-sm text-slate-muted">
+            This edition has an image attached but it is not yet publicly accessible.
             {magazine.downloadEnabled
               ? " You can download it using the button above."
               : ""}

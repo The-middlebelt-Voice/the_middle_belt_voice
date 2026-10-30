@@ -377,6 +377,18 @@ export interface PublicMagazine {
   updatedAt: string;
 }
 
+export function getMagazineCoverMedia(
+  magazine: PublicMagazine,
+): PublicMagazineMedia | null {
+  for (const media of [magazine.coverMedia, magazine.fileMedia]) {
+    if (media?.kind === "image" && media.publicUrl) {
+      return media;
+    }
+  }
+
+  return null;
+}
+
 export interface PublicMagazineListParams {
   q?: string;
   sort?: PublicContentSort;
