@@ -30,9 +30,70 @@ class NoopEmailAdapter implements EmailAdapter {
         to: message.to,
         subject: message.subject,
       },
-      "[EMAIL NO-OP] Would send email — configure EMAIL_SMTP_URL to deliver",
+      "[EMAIL NO-OP] Would send email — configure BREVO_API_KEY or EMAIL_SMTP_URL to deliver",
     );
     return { messageId: null };
+  }
+
+  async close(): Promise<void> {
+    // Nothing to tear down.
+  }
+}
+
+// ─── Brevo API adapter (HTTPS, port 443) ──────────────────────────────────────
+
+/**
+ * Sends through Brevo's transactional email HTTP API.
+ * Preferred on hosts that block outbound SMTP ports (e.g. Render free tier).
+ */
+class BrevoApiEmailAdapter implements EmailAdapter {
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+  ) {}
+
+  async send(message: EmailMessage): Promise<SendResult> {
+    // Accepts either "name@example.com" or "Display Name <name@example.com>".
+    const match = this.from.match(/^\s*(.*?)\s*<(.+)>\s*$/);
+    const sender = match
+      ? { name: match[1] || undefined, email: match[2] }
+      : { email: this.from };
+
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": this.apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: message.to }],
+        subject: message.subject,
+        htmlContent: message.html,
+        textContent: message.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Brevo API ${res.status}: ${await res.text()}`);
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      messageId?: string;
+    };
+    const messageId =
+      typeof data.messageId === "string" && data.messageId.length > 0
+        ? data.messageId
+        : null;
+
+    logger.debug(
+      { to: message.to, subject: message.subject, messageId },
+      "Email dispatched (Brevo API)",
+    );
+
+    return { messageId };
   }
 
   async close(): Promise<void> {
@@ -48,7 +109,12 @@ class SmtpEmailAdapter implements EmailAdapter {
 
   constructor(smtpUrl: string, from: string) {
     this.from = from;
-    this.transporter = nodemailer.createTransport(smtpUrl);
+    // Timeouts keep a blocked or unreachable SMTP port from hanging requests.
+    this.transporter = nodemailer.createTransport(smtpUrl, {
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
   }
 
   async send(message: EmailMessage): Promise<SendResult> {
@@ -84,8 +150,11 @@ let activeAdapter: EmailAdapter | undefined;
 
 /**
  * Returns the shared email adapter instance.
- * Creates a new SMTP adapter when EMAIL_SMTP_URL is configured, or a no-op
- * adapter (which logs emails without sending them) when it is not.
+ *
+ * Selection order:
+ *   1. Brevo API  — when BREVO_API_KEY and EMAIL_FROM are set
+ *   2. SMTP       — when EMAIL_SMTP_URL and EMAIL_FROM are set
+ *   3. No-op      — otherwise (logs emails without sending them)
  *
  * Call only after environment configuration has been validated.
  */
@@ -94,16 +163,16 @@ export function getEmailAdapter(): EmailAdapter {
     return activeAdapter;
   }
 
-  if (env.EMAIL_SMTP_URL && env.EMAIL_FROM) {
+  if (env.BREVO_API_KEY && env.EMAIL_FROM) {
+    activeAdapter = new BrevoApiEmailAdapter(env.BREVO_API_KEY, env.EMAIL_FROM);
+    logger.info({ from: env.EMAIL_FROM }, "Email adapter: Brevo API");
+  } else if (env.EMAIL_SMTP_URL && env.EMAIL_FROM) {
     activeAdapter = new SmtpEmailAdapter(env.EMAIL_SMTP_URL, env.EMAIL_FROM);
-    logger.info(
-      { from: env.EMAIL_FROM },
-      "Email adapter: SMTP (nodemailer)",
-    );
+    logger.info({ from: env.EMAIL_FROM }, "Email adapter: SMTP (nodemailer)");
   } else {
     activeAdapter = new NoopEmailAdapter();
     logger.warn(
-      "Email adapter: no-op — set EMAIL_SMTP_URL and EMAIL_FROM to enable delivery",
+      "Email adapter: no-op — set BREVO_API_KEY (or EMAIL_SMTP_URL) and EMAIL_FROM to enable delivery",
     );
   }
 

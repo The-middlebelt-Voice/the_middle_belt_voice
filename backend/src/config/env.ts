@@ -127,6 +127,20 @@ const environmentSchema = z.object({
   ),
 
   /**
+   * Brevo transactional email API key (starts with "xkeysib-").
+   * When set together with EMAIL_FROM, email is sent over HTTPS via the
+   * Brevo API, which takes priority over EMAIL_SMTP_URL. Useful on hosts
+   * that block outbound SMTP ports. Never logged or exposed.
+   */
+  BREVO_API_KEY: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === ""
+        ? undefined
+        : value,
+    z.string().trim().min(20).max(512).optional(),
+  ),
+
+  /**
    * The email address used in the From header.
    * Example: "The Middle Belt Voice <noreply@middlebeltvoice.ng>"
    */
@@ -332,11 +346,11 @@ export function parseEnvironment(
 
   if (
     result.data.NODE_ENV === "production" &&
-    result.data.EMAIL_SMTP_URL &&
+    (result.data.EMAIL_SMTP_URL || result.data.BREVO_API_KEY) &&
     !result.data.EMAIL_FROM
   ) {
     throw new Error(
-      "Invalid environment configuration - EMAIL_FROM is required when EMAIL_SMTP_URL is set",
+      "Invalid environment configuration - EMAIL_FROM is required when EMAIL_SMTP_URL or BREVO_API_KEY is set",
     );
   }
 
