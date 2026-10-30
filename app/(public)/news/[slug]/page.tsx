@@ -205,6 +205,24 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         </div>
       </header>
 
+      {article.featuredMedia?.kind === "image" &&
+      article.featuredMedia.publicUrl ? (
+        <figure className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
+          <div className="aspect-[16/9] overflow-hidden rounded-xl border border-line bg-mist">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={article.featuredMedia.publicUrl}
+              alt={article.title}
+              width={article.featuredMedia.width ?? 1200}
+              height={article.featuredMedia.height ?? 675}
+              className="h-full w-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+        </figure>
+      ) : null}
+
       {/* Article body */}
       <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-[1fr_220px]">

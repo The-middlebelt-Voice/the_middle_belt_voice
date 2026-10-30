@@ -60,6 +60,7 @@ export function createApp(options: AppOptions = {}) {
         "Authorization",
         "X-Request-Id",
         "X-CSRF-Token",
+        "X-MBV-Visitor",
       ],
       exposedHeaders: ["X-Request-Id"],
       maxAge: 600,

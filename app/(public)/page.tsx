@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArticleCard } from "@/components/article-card";
 import { MagazineCard } from "@/components/magazine-card";
 import { SectionHeading } from "@/components/section-heading";
@@ -8,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { siteConfig } from "@/lib/site";
 import { HomeHeroNew } from "@/components/home/home-hero-new";
 import { EditorialCategories } from "@/components/editorial-categories";
-import { fetchPublishedArticles, fetchPublicCategories, fetchPublicMagazines } from "@/lib/api";
+import { fetchPublishedArticles, fetchPublicMagazines } from "@/lib/api";
 
 /* §11 — small staggered reveal for the featured grid only (never long feeds). */
 const CARD_REVEAL_DELAYS = [
@@ -37,9 +36,8 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   // Fetch all data in parallel; degrade gracefully on failure
-  const [articles, categories, magazines] = await Promise.all([
+  const [articles, magazines] = await Promise.all([
     fetchPublishedArticles().catch(() => []),
-    fetchPublicCategories().catch(() => []),
     fetchPublicMagazines().catch(() => []),
   ]);
 
@@ -53,34 +51,6 @@ export default async function HomePage() {
     <>
       <HomeHeroNew />
       <EditorialCategories />
-
-      {/* ── Category navigation ─────────────────────────────────────────── */}
-      {categories.length > 0 && (
-        <section
-          aria-label="Browse by category"
-          className="border-b border-line bg-white"
-        >
-          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 overflow-x-auto py-3 scrollbar-none">
-              <Link
-                href="/news"
-                className="btn-transition shrink-0 rounded-full border border-midnight bg-midnight px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-white hover:bg-midnight-soft"
-              >
-                All news
-              </Link>
-              {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/categories/${cat.slug}`}
-                  className="btn-transition shrink-0 rounded-full border border-line bg-transparent px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-slate-muted hover:border-midnight/30 hover:bg-mist hover:text-midnight"
-                >
-                  {cat.name}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ── Featured articles grid ───────────────────────────────────────── */}
       {gridArticles.length > 0 && (

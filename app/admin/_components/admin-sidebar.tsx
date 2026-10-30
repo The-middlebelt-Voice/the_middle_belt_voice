@@ -163,7 +163,7 @@ function SidebarContent({
       {/* ── Navigation ────────────────────────────────────────────────── */}
       <nav
         aria-label="Admin navigation"
-        className="flex-1 overflow-y-auto px-3 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="no-scrollbar flex-1 overflow-y-auto px-3 py-4"
       >
         <ul role="list" className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
