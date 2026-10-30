@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { rateLimit, type Store } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 
 function sendRateLimitError(request: Request, response: Response): void {
   response.setHeader("Cache-Control", "no-store");
@@ -52,6 +52,32 @@ export function createPasswordResetRateLimiter(
     windowMs: 60 * 60_000,
     limit: 10,
     store: storeFactory?.("password-reset"),
+  });
+}
+
+export function createAdminInvitationRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 60 * 60_000,
+    limit: 5,
+    keyGenerator: (request) =>
+      request.auth
+        ? `admin:${request.auth.user.id}`
+        : ipKeyGenerator(request.ip ?? ""),
+    store: storeFactory?.("admin-invitation-create"),
+  });
+}
+
+export function createInvitationTokenRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 15 * 60_000,
+    limit: 20,
+    store: storeFactory?.("admin-invitation-token"),
   });
 }
 

@@ -18,6 +18,22 @@ export interface AdminSessionData {
   csrfToken: string;
 }
 
+export interface AdminAdministratorRecord {
+  id: string;
+  email: string;
+  displayName: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AdminInvitationRecord {
+  id: string;
+  email: string;
+  invitedBy: { id: string; displayName: string };
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface AdminDashboardOverview {
   articles: {
     total: number;
@@ -942,6 +958,52 @@ export const adminApi = {
     return request<{ message: string }>("/admin/auth/password/reset", {
       method: "POST",
       body: JSON.stringify({ token, password }),
+    });
+  },
+
+  listAdminAccounts(): Promise<{
+    administrators: AdminAdministratorRecord[];
+    invitations: AdminInvitationRecord[];
+  }> {
+    return request<{
+      administrators: AdminAdministratorRecord[];
+      invitations: AdminInvitationRecord[];
+    }>("/admin/staff");
+  },
+
+  inviteAdministrator(
+    email: string,
+    csrfToken: string,
+  ): Promise<{ invitation: AdminInvitationRecord; message: string }> {
+    return request<{ invitation: AdminInvitationRecord; message: string }>(
+      "/admin/staff/invitations",
+      { method: "POST", body: JSON.stringify({ email }) },
+      csrfToken,
+    );
+  },
+
+  validateAdminInvitation(token: string): Promise<{
+    email: string;
+    expiresAt: string;
+  }> {
+    return request<{ email: string; expiresAt: string }>(
+      "/admin/invitations/validate",
+      {
+      method: "POST",
+      body: JSON.stringify({ token }),
+      },
+    );
+  },
+
+  acceptAdminInvitation(input: {
+    token: string;
+    displayName: string;
+    password: string;
+    confirmPassword: string;
+  }): Promise<{ message: string }> {
+    return request<{ message: string }>("/admin/invitations/accept", {
+      method: "POST",
+      body: JSON.stringify(input),
     });
   },
 

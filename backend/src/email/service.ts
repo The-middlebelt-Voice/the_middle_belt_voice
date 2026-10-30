@@ -3,6 +3,7 @@ import { logger } from "../config/logger.js";
 import { getEmailAdapter, type SendResult } from "./adapter.js";
 import {
   renderArticleAlertEmail,
+  renderAdminInvitationEmail,
   renderManageEmail,
   renderPasswordResetEmail,
   renderUnsubscribeEmail,
@@ -17,15 +18,24 @@ import {
  * when EMAIL_SITE_BASE_URL is not set.
  */
 function getSiteBaseUrl(): string {
-  if (env.EMAIL_SITE_BASE_URL) {
-    return env.EMAIL_SITE_BASE_URL.replace(/\/$/, "");
+  const corsOrigin = (env.CORS_ORIGINS ?? "http://localhost:3000")
+    .split(/[\s,;|]+/)[0]
+    ?.trim();
+  const baseUrl = env.EMAIL_SITE_BASE_URL ?? corsOrigin ?? "http://localhost:3000";
+  const parsedUrl = new URL(baseUrl);
+
+  if (
+    env.NODE_ENV === "production" &&
+    (parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname === "localhost" ||
+      parsedUrl.hostname.endsWith(".localhost") ||
+      parsedUrl.hostname === "127.0.0.1" ||
+      parsedUrl.hostname === "[::1]")
+  ) {
+    throw new Error("Email links require the public HTTPS website URL in production.");
   }
 
-  const corsOrigin = (env.CORS_ORIGINS ?? "http://localhost:3000")
-    .split(",")[0]
-    ?.trim();
-
-  return corsOrigin?.replace(/\/$/, "") ?? "http://localhost:3000";
+  return baseUrl.replace(/\/$/, "");
 }
 
 const VERIFY_TOKEN_TTL_HOURS = 48;
@@ -155,6 +165,36 @@ export async function sendPasswordResetEmail(
     return await getEmailAdapter().send({ to, subject, html, text });
   } catch (error) {
     logger.error({ err: error, to }, "Failed to send password reset email");
+    throw error;
+  }
+}
+
+export async function sendAdminInvitationEmail(
+  to: string,
+  rawToken: string,
+  inviterName: string,
+  expiresAt: Date,
+): Promise<SendResult> {
+  const invitationUrl = new URL("/admin/accept-invitation", getSiteBaseUrl());
+  invitationUrl.hash = new URLSearchParams({ token: rawToken }).toString();
+  const expiresHours = Math.max(
+    1,
+    Math.ceil((expiresAt.getTime() - Date.now()) / 3_600_000),
+  );
+  const { subject, html, text } = renderAdminInvitationEmail({
+    invitationUrl: invitationUrl.toString(),
+    inviterName,
+    expiresHours,
+  });
+
+  try {
+    const result = await getEmailAdapter().send({ to, subject, html, text });
+    if (result.accepted !== true) {
+      throw new Error("The configured email provider did not accept the invitation.");
+    }
+    return result;
+  } catch (error) {
+    logger.error({ err: error, to }, "Failed to send administrator invitation");
     throw error;
   }
 }

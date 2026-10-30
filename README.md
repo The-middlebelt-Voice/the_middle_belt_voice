@@ -298,8 +298,9 @@ approved `NEXT_PUBLIC_CONTACT_EMAIL`, rebuild the frontend. When it is unset,
 | `REDIS_URL` | In production | None in development | Shared Redis rate-limit URL; use `rediss://` when TLS is required |
 | `TEST_DATABASE_URL` | No | None | Disposable test database URL; its name must contain `test` |
 | `TEST_REDIS_URL` | No | None | Disposable Redis URL for rate-limit integration tests |
-| `EMAIL_SMTP_URL` | No | None | SMTP connection URL for the transactional email provider (e.g. `smtp://user:pass@host:587`). Omit to run in no-op mode (emails logged, not sent). |
-| `EMAIL_FROM` | Required with `EMAIL_SMTP_URL` | None | Sender address used in the `From` header (e.g. `"The Middle Belt Voice <noreply@example.com>"`). |
+| `EMAIL_SMTP_URL` | No | None | SMTP connection URL for the transactional email provider (e.g. `smtp://user:pass@host:587`). Optional when using Brevo. |
+| `BREVO_API_KEY` | No | None | Brevo transactional email API key. Takes priority over SMTP when set. |
+| `EMAIL_FROM` | Required with `EMAIL_SMTP_URL` or `BREVO_API_KEY` | None | Verified sender address used in the `From` header (e.g. `"The Middle Belt Voice <noreply@example.com>"`). |
 | `EMAIL_SITE_BASE_URL` | No | First `CORS_ORIGINS` entry | Public website base URL used to build links in email templates (e.g. `https://www.example.com`). |
 | `EMAIL_WEBHOOK_SECRET` | No | None | HMAC-SHA256 secret (min 32 chars) for verifying incoming email-provider webhook payloads. When unset the `/api/webhooks/email` endpoint returns 501. |
 | `S3_ENDPOINT` | No | None | S3-compatible API endpoint for non-AWS providers (e.g. Cloudflare R2, MinIO). Leave unset for AWS S3. |
@@ -417,16 +418,19 @@ application `REDIS_URL`.
 
 ## Transactional email
 
-The API uses a provider-agnostic email adapter. Set `EMAIL_SMTP_URL` and
-`EMAIL_FROM` to enable delivery. When `EMAIL_SMTP_URL` is unset the adapter runs
-in **no-op mode**: emails are logged at `info` level and never sent. This is the
-default for local development and tests.
+The API uses a provider-agnostic email adapter. Configure either `BREVO_API_KEY`
+and `EMAIL_FROM`, or `EMAIL_SMTP_URL` and `EMAIL_FROM`, to enable delivery.
+Brevo uses HTTPS and takes priority when both providers are configured. With
+neither provider configured, the adapter runs in **no-op mode** for local
+development and tests; messages are logged but never sent.
 
 ```bash
 # backend/.env — development example using Mailtrap sandbox
 EMAIL_SMTP_URL=smtp://username:password@sandbox.smtp.mailtrap.io:2525
 EMAIL_FROM=The Middle Belt Voice <noreply@example.com>
 EMAIL_SITE_BASE_URL=http://localhost:3000
+# Or use Brevo instead of SMTP:
+# BREVO_API_KEY=replace-with-brevo-api-key
 ```
 
 ### Email types
@@ -436,6 +440,15 @@ EMAIL_SITE_BASE_URL=http://localhost:3000
 | Verification | `POST /api/subscribe` (production only; dev returns raw token in response) |
 | Manage-preferences | `GET /api/subscribe/verify` after successful verification |
 | Article alert | Article published via scheduler or admin publish action |
+| Administrator invitation | An authorized administrator with `staff:manage` permission invites a new administrator |
+
+Administrator invitations require a configured email provider; the API rejects
+the request when delivery is not configured or the provider does not accept the
+message. Each invitation token is stored only as a hash, expires after 24 hours,
+and can create one account. Configure `EMAIL_SITE_BASE_URL` to the public
+production origin so invitation links target the production site. Apply the
+`20261103090000-create-admin-invitations` migration through the normal migration
+deployment process before enabling invitations.
 
 ### Article alerts
 

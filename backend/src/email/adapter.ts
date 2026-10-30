@@ -14,6 +14,8 @@ export interface EmailMessage {
 export interface SendResult {
   /** Provider message ID (e.g. SMTP Message-ID header). Null in no-op mode. */
   messageId: string | null;
+  /** True only when a configured provider accepted the message. */
+  accepted?: boolean;
 }
 
 export interface EmailAdapter {
@@ -32,7 +34,7 @@ class NoopEmailAdapter implements EmailAdapter {
       },
       "[EMAIL NO-OP] Would send email — configure BREVO_API_KEY or EMAIL_SMTP_URL to deliver",
     );
-    return { messageId: null };
+    return { messageId: null, accepted: false };
   }
 
   async close(): Promise<void> {
@@ -93,7 +95,7 @@ class BrevoApiEmailAdapter implements EmailAdapter {
       "Email dispatched (Brevo API)",
     );
 
-    return { messageId };
+    return { messageId, accepted: true };
   }
 
   async close(): Promise<void> {
@@ -136,7 +138,17 @@ class SmtpEmailAdapter implements EmailAdapter {
       "Email dispatched",
     );
 
-    return { messageId };
+    const accepted = info.accepted.some((recipient: unknown) => {
+      const address =
+        typeof recipient === "string"
+          ? recipient
+          : typeof recipient === "object" && recipient !== null && "address" in recipient
+            ? String(recipient.address)
+            : "";
+      return address.toLowerCase() === message.to.toLowerCase();
+    });
+
+    return { messageId, accepted };
   }
 
   async close(): Promise<void> {
@@ -177,6 +189,12 @@ export function getEmailAdapter(): EmailAdapter {
   }
 
   return activeAdapter;
+}
+
+export function isEmailDeliveryConfigured(): boolean {
+  return Boolean(
+    (env.BREVO_API_KEY || env.EMAIL_SMTP_URL) && env.EMAIL_FROM,
+  );
 }
 
 /**

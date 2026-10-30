@@ -3,9 +3,12 @@ import { env } from "../config/env.js";
 import { getSequelize } from "../database/sequelize.js";
 import { ApiError } from "../errors/api-error.js";
 import { AdminPasswordResetToken } from "../models/admin-password-reset-token.js";
+import { AdminInvitation } from "../models/admin-invitation.js";
 import { AdminSession } from "../models/admin-session.js";
 import { AdminUser } from "../models/admin-user.js";
 import { Role } from "../models/role.js";
+import { isEmailDeliveryConfigured } from "../email/adapter.js";
+import { sendAdminInvitationEmail } from "../email/service.js";
 import { recordAuditEvent } from "./audit-service.js";
 import {
   hashPassword,
@@ -13,7 +16,7 @@ import {
   verifyPassword,
 } from "./password.js";
 import type { PublicAdminUser } from "./types.js";
-import { createOpaqueToken, hashToken } from "./tokens.js";
+import { createOpaqueToken, hashToken, tokenHashMatches } from "./tokens.js";
 import {
   displayNameSchema,
   emailSchema,
@@ -24,6 +27,7 @@ import {
 
 const SESSION_TTL_MS = env.AUTH_SESSION_TTL_MINUTES * 60_000;
 const RESET_TOKEN_TTL_MS = env.AUTH_RESET_TOKEN_TTL_MINUTES * 60_000;
+const ADMIN_INVITATION_TTL_MS = 24 * 60 * 60_000;
 
 const invalidCredentials = () =>
   new ApiError(
@@ -60,7 +64,7 @@ export function serializeAdminUser(user: AdminUser): PublicAdminUser {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
-    profileImageUrl: (user as any).profileImageUrl ?? null,
+    profileImageUrl: user.profileImageUrl ?? null,
     role: {
       id: user.role.id,
       name: user.role.name,
@@ -435,5 +439,307 @@ export async function createInitialAdministrator(input: {
     });
 
     return user;
+  });
+}
+
+function invalidInvitation(): ApiError {
+  return new ApiError(
+    400,
+    "INVALID_INVITATION_TOKEN",
+    "This invitation link is invalid or can no longer be used.",
+  );
+}
+
+function assertUsableInvitation(
+  invitation: AdminInvitation | null,
+  rawToken: string,
+  now = new Date(),
+): asserts invitation is AdminInvitation {
+  if (!invitation || !tokenHashMatches(rawToken, invitation.tokenHash)) {
+    throw invalidInvitation();
+  }
+  if (invitation.acceptedAt) {
+    throw new ApiError(409, "INVITATION_ALREADY_USED", "This invitation has already been used.");
+  }
+  if (invitation.revokedAt) {
+    throw new ApiError(410, "INVITATION_REVOKED", "This invitation is no longer active.");
+  }
+  if (invitation.expiresAt.getTime() <= now.getTime()) {
+    throw new ApiError(410, "INVITATION_EXPIRED", "This invitation has expired.");
+  }
+}
+
+export interface AdminInvitationSummary {
+  id: string;
+  email: string;
+  invitedBy: { id: string; displayName: string };
+  createdAt: Date;
+  expiresAt: Date;
+}
+
+export async function listAdminAccountsAndInvitations(): Promise<{
+  administrators: Array<{
+    id: string;
+    email: string;
+    displayName: string;
+    isActive: boolean;
+    createdAt: Date;
+  }>;
+  invitations: AdminInvitationSummary[];
+}> {
+  const now = new Date();
+  const administratorRole = await Role.findOne({
+    where: { name: "administrator" },
+  });
+  if (!administratorRole) {
+    throw new Error("The administrator role is unavailable.");
+  }
+
+  const [users, invitations] = await Promise.all([
+    AdminUser.findAll({
+      where: { roleId: administratorRole.id },
+      attributes: ["id", "email", "displayName", "isActive", "createdAt"],
+      order: [["createdAt", "ASC"]],
+    }),
+    AdminInvitation.findAll({
+      where: {
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { [Op.gt]: now },
+      },
+      include: [{ model: AdminUser, as: "invitedBy", attributes: ["id", "displayName"] }],
+      order: [["createdAt", "DESC"]],
+    }),
+  ]);
+
+  return {
+    administrators: users.map((user) => ({
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      isActive: user.isActive,
+      createdAt: user.createdAt,
+    })),
+    invitations: invitations.flatMap((invitation) =>
+      invitation.invitedBy
+        ? [{
+            id: invitation.id,
+            email: invitation.email,
+            invitedBy: {
+              id: invitation.invitedBy.id,
+              displayName: invitation.invitedBy.displayName,
+            },
+            createdAt: invitation.createdAt,
+            expiresAt: invitation.expiresAt,
+          }]
+        : [],
+    ),
+  };
+}
+
+export async function createAdminInvitation(
+  emailInput: string,
+  inviter: AdminUser,
+  requestId: string,
+): Promise<AdminInvitationSummary> {
+  const email = normalizeEmail(
+    parseInput(emailSchema, emailInput, "Enter a valid email address."),
+  );
+  if (!isEmailDeliveryConfigured()) {
+    throw new ApiError(
+      503,
+      "EMAIL_NOT_CONFIGURED",
+      "Administrator invitations are unavailable because email delivery is not configured.",
+    );
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ADMIN_INVITATION_TTL_MS);
+  const rawToken = createOpaqueToken();
+  const sequelize = getSequelize();
+  let invitation!: AdminInvitation;
+
+  await sequelize.transaction(async (transaction) => {
+    await sequelize.query("SELECT pg_advisory_xact_lock(hashtext($1))", {
+      bind: [`the-middle-belt-voice:admin-invitation:${email}`],
+      transaction,
+    });
+
+    const existingUser = await AdminUser.findOne({
+      where: { email },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (existingUser) {
+      throw new ApiError(
+        409,
+        "ADMIN_ACCOUNT_EXISTS",
+        "A staff account already exists for this email address.",
+      );
+    }
+
+    const previousInvitations = await AdminInvitation.findAll({
+      where: { email, acceptedAt: null, revokedAt: null },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (previousInvitations.some((item) => item.expiresAt.getTime() > now.getTime())) {
+      throw new ApiError(
+        409,
+        "INVITATION_PENDING",
+        "An active invitation already exists for this email address.",
+      );
+    }
+
+    if (previousInvitations.length > 0) {
+      await AdminInvitation.update(
+        { revokedAt: now },
+        {
+          where: { id: previousInvitations.map((item) => item.id) },
+          transaction,
+        },
+      );
+    }
+
+    invitation = await AdminInvitation.create(
+      {
+        email,
+        tokenHash: hashToken(rawToken),
+        invitedById: inviter.id,
+        expiresAt,
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      { transaction },
+    );
+    await recordAuditEvent({
+      actorId: inviter.id,
+      action: "staff.admin_invitation_created",
+      entityType: "admin_invitation",
+      entityId: invitation.id,
+      metadata: { email },
+      requestId,
+      transaction,
+    });
+  });
+
+  try {
+    await sendAdminInvitationEmail(email, rawToken, inviter.displayName, expiresAt);
+  } catch {
+    await sequelize.transaction(async (transaction) => {
+      await invitation.update({ revokedAt: new Date() }, { transaction });
+      await recordAuditEvent({
+        actorId: inviter.id,
+        action: "staff.admin_invitation_email_failed",
+        entityType: "admin_invitation",
+        entityId: invitation.id,
+        requestId,
+        transaction,
+      });
+    });
+    throw new ApiError(
+      502,
+      "INVITATION_EMAIL_FAILED",
+      "The invitation email could not be sent. Please try again later.",
+    );
+  }
+
+  return {
+    id: invitation.id,
+    email: invitation.email,
+    invitedBy: { id: inviter.id, displayName: inviter.displayName },
+    createdAt: invitation.createdAt,
+    expiresAt: invitation.expiresAt,
+  };
+}
+
+export async function validateAdminInvitation(rawToken: string): Promise<{
+  email: string;
+  expiresAt: Date;
+}> {
+  const tokenHash = hashToken(rawToken);
+  const invitation = await AdminInvitation.findOne({ where: { tokenHash } });
+  assertUsableInvitation(invitation, rawToken);
+  return { email: invitation.email, expiresAt: invitation.expiresAt };
+}
+
+export async function acceptAdminInvitation(input: {
+  token: string;
+  displayName: string;
+  password: string;
+  confirmPassword: string;
+  requestId: string;
+}): Promise<void> {
+  const rawToken = input.token;
+  const tokenHash = hashToken(rawToken);
+  const candidate = await AdminInvitation.findOne({ where: { tokenHash } });
+  assertUsableInvitation(candidate, rawToken);
+  const displayName = parseInput(
+    displayNameSchema,
+    input.displayName,
+    "Enter your name.",
+  );
+  parseInput(
+    passwordSchema,
+    input.password,
+    "Password must be between 12 and 128 characters.",
+  );
+  if (input.password !== input.confirmPassword) {
+    throw new ApiError(400, "PASSWORD_MISMATCH", "The passwords do not match.");
+  }
+  const passwordHash = await hashPassword(input.password);
+  const sequelize = getSequelize();
+  const now = new Date();
+
+  await sequelize.transaction(async (transaction) => {
+    const invitation = await AdminInvitation.findByPk(candidate.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    assertUsableInvitation(invitation, rawToken, now);
+
+    const existingUser = await AdminUser.findOne({
+      where: { email: invitation.email },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (existingUser) {
+      throw new ApiError(
+        409,
+        "ADMIN_ACCOUNT_EXISTS",
+        "A staff account already exists for this email address.",
+      );
+    }
+
+    const administratorRole = await Role.findOne({
+      where: { name: "administrator" },
+      transaction,
+      lock: transaction.LOCK.SHARE,
+    });
+    if (!administratorRole) {
+      throw new Error("The administrator role is unavailable.");
+    }
+
+    const user = await AdminUser.create(
+      {
+        email: invitation.email,
+        displayName,
+        passwordHash,
+        roleId: administratorRole.id,
+        isActive: true,
+        lastLoginAt: null,
+      },
+      { transaction },
+    );
+    await invitation.update({ acceptedAt: now }, { transaction });
+    await recordAuditEvent({
+      actorId: null,
+      action: "staff.admin_invitation_accepted",
+      entityType: "admin_user",
+      entityId: user.id,
+      metadata: { invitationId: invitation.id, invitedById: invitation.invitedById },
+      requestId: input.requestId,
+      transaction,
+    });
   });
 }

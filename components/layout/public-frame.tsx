@@ -41,7 +41,7 @@ export function PublicFrame({ children }: PublicFrameProps) {
       {/* Image and trending posts on same level */}
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start gap-3 lg:flex-row lg:items-center">
-          <div className="w-full lg:w-[30%] lg:flex-none">
+          <div className="hidden w-full lg:block lg:w-[30%] lg:flex-none">
             <SubheadBanner />
           </div>
           <div className="w-full min-w-0 overflow-hidden lg:w-[70%] lg:flex-none">

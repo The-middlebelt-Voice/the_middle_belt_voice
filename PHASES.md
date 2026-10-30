@@ -344,6 +344,17 @@ Protect administrative features while allowing public readers to use the website
 
 ---
 
+### Phase 3 follow-up — Administrator invitation and account setup
+
+**Status:** IN_PROGRESS
+
+- **Scope:** Add administrator-only invitations, secure account activation, and password setup using Phase 3 authentication and Phase 13 transactional email services.
+- **Implemented:** A pending invitation model/migration, server-side staff permission checks, shared rate limiting, hashed 24-hour single-use tokens, provider-accepted invitation email, atomic account activation with the existing Argon2id password hasher and administrator role, audit events, administrator/pending-invitation listing, dashboard invitation UI, and unauthenticated acceptance/password setup route. Existing initial-admin bootstrap remains one-time and unchanged.
+- **Files or modules changed:** `backend/src/models/admin-invitation.ts`, `backend/src/database/migrations/20261103090000-create-admin-invitations.ts`, `backend/src/auth/admin-auth-service.ts`, `backend/src/routes/admin-staff.ts`, `backend/src/routes/admin-invitations.ts`, `backend/src/routes/admin.ts`, `backend/src/middleware/rate-limit.ts`, `backend/src/email/adapter.ts`, `backend/src/email/service.ts`, `backend/src/email/templates.ts`, `app/admin/settings/administrators/page.tsx`, `app/admin/accept-invitation/page.tsx`, `app/admin/_components/admin-shell.tsx`, `app/admin/_components/admin-sidebar.tsx`, `lib/admin-api.ts`, `backend/tests/auth.test.ts`, `README.md`, and `backend/.env.example`.
+- **Tests and checks performed:** Frontend and backend TypeScript checks pass. Focused ESLint passes for all changed frontend and backend files. The API build passes. The default Turbopack frontend build is blocked by its local process-binding failure; the webpack production-build fallback compiled and generated all 44 routes. The full API test command reports 37 passed, 139 skipped, and 5 failures in existing media-route tests. The invitation database/API tests are skipped because `TEST_DATABASE_URL` is not configured. Full repository lint commands still report existing errors in generated `.vercel/output` and unrelated code; feature-scoped lint is clean. Migration integration remains unverified without a disposable PostgreSQL database.
+- **Outstanding issues or blockers:** Invitation lifecycle and migration behavior still require execution against a disposable PostgreSQL test database. The private local API environment has Brevo/SMTP and sender settings, but `EMAIL_SITE_BASE_URL` is not explicitly set; production URL selection falls back to the first `CORS_ORIGINS` entry, which has not been verified as the production public site URL.
+- **External/manual steps:** Set `EMAIL_SITE_BASE_URL` to the canonical production website origin and verify the provider sender/domain; apply the new migration through the normal deployment migration process; run `pnpm --dir backend test:db` with a disposable `TEST_DATABASE_URL` before marking the extension complete.
+
 # Phase 4 — Public Website Layout and Navigation
 
 **Status:** COMPLETED
