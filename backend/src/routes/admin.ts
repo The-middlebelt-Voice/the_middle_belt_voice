@@ -11,6 +11,8 @@ import { createAdminMediaRouter } from "./admin-media.js";
 import { createAdminMessagesRouter } from "./admin-messages.js";
 import { createAdminNotificationsRouter } from "./admin-notifications.js";
 import { createAdminSubscriptionsRouter } from "./admin-subscriptions.js";
+import { createAdminStaffRouter } from "./admin-staff.js";
+import { createAdminInvitationsRouter } from "./admin-invitations.js";
 import adminAnalyticsRouter from "./admin-analytics.js";
 import {
   createAdminAuthRouter,
@@ -25,6 +27,8 @@ export function createAdminRouter(
   const router = Router();
 
   router.use("/auth", createAdminAuthRouter(options));
+  router.use("/staff", createAdminStaffRouter(options));
+  router.use("/invitations", createAdminInvitationsRouter(options));
   router.use("/audit-logs", createAdminAuditRouter());
   router.use("/dashboard", createAdminDashboardRouter());
   router.use("/categories", createAdminCategoriesRouter(options));

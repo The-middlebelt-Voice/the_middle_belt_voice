@@ -1,0 +1,31 @@
+# Administrator Invitation Implementation Plan
+
+## Audit findings
+
+- The application is a single repository: Next.js App Router in `app/`, Express in `backend/`, PostgreSQL/Sequelize models and Umzug migrations under `backend/src/`.
+- The current branch before this work was `feat/dashboard-analytics`. The worktree had one unrelated, pre-existing edit in `components/layout/site-footer.tsx`; it is being preserved and excluded from the feature.
+- Authentication already uses database-backed administrator accounts, seeded roles, Argon2id password hashing, hashed opaque sessions, HttpOnly cookies, per-session CSRF tokens, permission middleware, audit records, and Redis-backed shared rate limits in production.
+- `administrator` role permission resolution is not tied to a specific identity. `createInitialAdministrator` has a one-time guard for bootstrap only; invitations should create further accounts with the seeded administrator role without changing that bootstrap guard.
+- Password reset already has one-time hashed tokens, fragment-based links, a reusable form style, and a transactional email service. Email delivery uses Brevo or SMTP, but falls back to a no-op adapter when not configured. Invitation success must reject no-op delivery and revoke its pending record on provider failure.
+- Existing admin APIs are mounted below `/api/admin`; protected writes use `requireAuth`, `requirePermission`, `requireCsrf`, and JSON body validation. The admin frontend uses `AdminShell`, permission-filtered sidebar links, and the typed `adminApi` client. `/admin/*` pages normally pass through `AdminShell`, so the invitation acceptance route must be added to its unauthenticated route handling alongside login and reset.
+- Existing migration conventions use reversible timestamped Sequelize migrations and explicit indexes/FKs. Existing tests use Vitest, Supertest, and an optional disposable PostgreSQL database selected by `TEST_DATABASE_URL`.
+- `PHASES.md` reports authentication (Phase 3) and the admin dashboard (Phase 14) as completed. `adnvancePhases.md` tracks a separate analytics effort and is unrelated to this feature.
+
+## Implementation plan
+
+1. **Reuse:** extend the existing auth service, permission middleware, Argon2/token helpers, audit service, rate-limit factory, email adapter/service/templates, `AdminShell`/`AuthShell`, and `adminApi`; do not create a second authentication system.
+2. **Database:** add an `AdminInvitation` Sequelize model and reversible migration storing normalized email, SHA-256 token hash, inviter FK, expiry, accepted/revoked timestamps, and timestamps. Add lookup/index constraints and serialize invitation creation with a transaction-level advisory lock per normalized email. Revoke stale pending records before creating a new one.
+3. **Backend endpoints:** authenticated `staff:manage` endpoints to list administrator accounts/invitations and create invitations; unauthenticated, rate-limited endpoints to validate and accept a token. Enforce JSON, CSRF on authenticated mutations, server-side validation, safe errors, transactions, and audit events.
+4. **Acceptance:** issue 256-bit opaque tokens, store only hashes, keep the raw token in a URL fragment, validate without consuming it, then lock and revalidate the invitation inside the account-creation transaction. Require display name and the existing 12-character password policy; create an active `administrator` account and atomically mark the invitation accepted.
+5. **Email:** add an invitation template and sender through the existing Brevo/SMTP adapter using `EMAIL_SITE_BASE_URL` (with established CORS fallback) and `/admin/accept-invitation#token=...`. Explicitly detect no-op mode. If email is unavailable or rejected, revoke the invitation and return a safe failure; report success only after provider acceptance.
+6. **Frontend:** add a permission-gated administrator management view using existing dashboard styles and API client, with admin and pending-invitation list, email invite form, Enter/click handling, duplicate-submit prevention, and loading/success/error states. Add a responsive acceptance route outside admin auth gating, with token validation, display name, password/confirmation fields, and invalid/expired/used states.
+7. **Security:** normalize email consistently; enforce invite permission server-side, CSRF on authenticated writes, per-request shared rate limits, unique active invitation behavior under concurrency, single-use acceptance, Argon2id hashing, no secret exposure in responses/logs, and non-cacheable admin responses. Preserve current login and bootstrap behavior.
+8. **Tests:** add API/service/email tests for permission boundaries, validation, duplicate accounts/invitations, no-op/provider failure, hashed token storage, production URL, valid/invalid/expired/revoked/used acceptance, password mismatch, transaction/concurrent acceptance, new-account login/permissions, and ensure bootstrap/login/recovery behavior remains intact. Run the repository's relevant DB tests plus type, lint, test, and build checks.
+9. **Documentation and Git:** update `README.md`, `backend/.env.example` only if new environment names are needed (expected none), and the relevant Phase 3 progress notes in `PHASES.md`. Do not change the unrelated analytics tracker. Review and commit only feature files on `feature/admin-invitations`; leave `components/layout/site-footer.tsx` unstaged. Push `feature/admin-invitations` to `origin` only after local verification, if remote access succeeds.
+
+## Main risks and mitigations
+
+- A no-op or partially configured email adapter can create a dead invitation: check delivery configuration before creating an invitation, and revoke if provider delivery fails.
+- Concurrent invitation creation or acceptance can create duplicates: advisory locks, database uniqueness, row locking, and a transaction enforce the invariant.
+- The admin layout ordinarily gates `/admin/*`: explicitly exempt only the invitation acceptance route, leaving the API acceptance endpoints token-gated and all other admin pages protected.
+- Migration execution and production email delivery require deployment configuration: validate locally against the disposable test database and document production migration/provider setup without claiming deployment verification.

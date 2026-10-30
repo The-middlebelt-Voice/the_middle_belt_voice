@@ -55,6 +55,28 @@ export function createPasswordResetRateLimiter(
   });
 }
 
+export function createAdminInvitationRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 60 * 60_000,
+    limit: 5,
+    store: storeFactory?.("admin-invitation-create"),
+  });
+}
+
+export function createInvitationTokenRateLimiter(
+  storeFactory?: RateLimitStoreFactory,
+) {
+  return rateLimit({
+    ...sharedOptions,
+    windowMs: 15 * 60_000,
+    limit: 20,
+    store: storeFactory?.("admin-invitation-token"),
+  });
+}
+
 export function createLikeRateLimiter(
   storeFactory?: RateLimitStoreFactory,
 ) {

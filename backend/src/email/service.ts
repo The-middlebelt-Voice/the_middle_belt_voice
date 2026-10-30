@@ -3,6 +3,7 @@ import { logger } from "../config/logger.js";
 import { getEmailAdapter, type SendResult } from "./adapter.js";
 import {
   renderArticleAlertEmail,
+  renderAdminInvitationEmail,
   renderManageEmail,
   renderPasswordResetEmail,
   renderUnsubscribeEmail,
@@ -155,6 +156,36 @@ export async function sendPasswordResetEmail(
     return await getEmailAdapter().send({ to, subject, html, text });
   } catch (error) {
     logger.error({ err: error, to }, "Failed to send password reset email");
+    throw error;
+  }
+}
+
+export async function sendAdminInvitationEmail(
+  to: string,
+  rawToken: string,
+  inviterName: string,
+  expiresAt: Date,
+): Promise<SendResult> {
+  const invitationUrl = new URL("/admin/accept-invitation", getSiteBaseUrl());
+  invitationUrl.hash = new URLSearchParams({ token: rawToken }).toString();
+  const expiresHours = Math.max(
+    1,
+    Math.ceil((expiresAt.getTime() - Date.now()) / 3_600_000),
+  );
+  const { subject, html, text } = renderAdminInvitationEmail({
+    invitationUrl: invitationUrl.toString(),
+    inviterName,
+    expiresHours,
+  });
+
+  try {
+    const result = await getEmailAdapter().send({ to, subject, html, text });
+    if (result.accepted !== true) {
+      throw new Error("The configured email provider did not accept the invitation.");
+    }
+    return result;
+  } catch (error) {
+    logger.error({ err: error, to }, "Failed to send administrator invitation");
     throw error;
   }
 }

@@ -311,3 +311,52 @@ export function renderPasswordResetEmail(
 
   return { subject, html, text };
 }
+
+export interface AdminInvitationEmailData {
+  invitationUrl: string;
+  inviterName: string;
+  expiresHours: number;
+}
+
+export function renderAdminInvitationEmail(
+  data: AdminInvitationEmailData,
+): { subject: string; html: string; text: string } {
+  const subject = `Invitation to Become an Administrator — ${BRAND_NAME}`;
+  const inviter = data.inviterName.trim();
+  const invitationText = inviter
+    ? `${inviter} invited you to become an administrator of ${BRAND_NAME}.`
+    : `You have been invited to become an administrator of ${BRAND_NAME}.`;
+
+  const html = htmlWrap(
+    subject,
+    `<h1 style="margin:0 0 16px;font-size:24px;color:${BRAND_COLOR};">
+      You're invited to administer ${BRAND_NAME}
+    </h1>
+    <p style="margin:0 0 12px;line-height:1.6;">${escHtml(invitationText)}</p>
+    <p style="margin:0 0 12px;line-height:1.6;">
+      Set up your account using the secure invitation link below. It expires in
+      ${data.expiresHours} hours and can only be used once.
+    </p>
+    ${btn(data.invitationUrl, "Set up administrator account")}
+    <p style="margin:16px 0 0;font-size:13px;color:#666;font-family:sans-serif;word-break:break-all;">
+      Or copy this link: <a href="${escHtml(data.invitationUrl)}" style="color:${BRAND_COLOR};">${escHtml(data.invitationUrl)}</a>
+    </p>
+    <p style="margin:16px 0 0;font-size:13px;color:#888;font-family:sans-serif;">
+      If you were not expecting this invitation, please contact The Middle Belt Voice administration and ignore this email.
+    </p>`,
+    "Administrator invitation for The Middle Belt Voice.",
+  );
+
+  const text = [
+    subject,
+    "",
+    invitationText,
+    `The invitation link expires in ${data.expiresHours} hours and can only be used once.`,
+    "",
+    data.invitationUrl,
+    "",
+    "If you were not expecting this invitation, contact The Middle Belt Voice administration and ignore this email.",
+  ].join("\n");
+
+  return { subject, html, text };
+}

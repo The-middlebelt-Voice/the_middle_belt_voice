@@ -13,6 +13,7 @@ const AUTH_PATHS = [
   "/admin/login",
   "/admin/forgot-password",
   "/admin/reset-password",
+  "/admin/accept-invitation",
 ];
 
 function isAuthPage(pathname: string): boolean {

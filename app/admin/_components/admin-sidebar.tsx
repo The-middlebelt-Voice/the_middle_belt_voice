@@ -73,6 +73,12 @@ const NAV_ITEMS: NavItem[] = [
     permission: "content:manage",
   },
   {
+    href: "/admin/settings/administrators",
+    label: "Administrators",
+    icon: Users,
+    permission: "staff:manage",
+  },
+  {
     href: "/admin/comments",
     label: "Comments",
     icon: MessageSquare,

@@ -41,9 +41,13 @@ describeAuthentication("administrative authentication", () => {
   let AdminUserModel: typeof AdminUser;
   let AdminSessionModel: typeof AdminSession;
   let AdminPasswordResetTokenModel: typeof import("../src/models/admin-password-reset-token.js").AdminPasswordResetToken;
+  let AdminInvitationModel: typeof import("../src/models/admin-invitation.js").AdminInvitation;
   let RoleModel: typeof import("../src/models/role.js").Role;
   let cleanupExpiredAuthRecords: typeof import("../src/auth/cleanup-service.js").cleanupExpiredAuthRecords;
   let closeDatabase: () => Promise<void>;
+  let emailAdapterModule: typeof import("../src/email/adapter.js");
+  let previousEmailAdapter: import("../src/email/adapter.js").EmailAdapter | undefined;
+  const sentMessages: Array<{ to: string; subject: string; text: string }> = [];
 
   async function getRoleId(roleName: string): Promise<string> {
     const role = await RoleModel.findOne({ where: { name: roleName } });
@@ -125,6 +129,9 @@ describeAuthentication("administrative authentication", () => {
     delete process.env.DATABASE_SSL_CA;
     process.env.CORS_ORIGINS = "http://localhost:3000";
     process.env.AUTH_COOKIE_SAMESITE = "lax";
+    process.env.BREVO_API_KEY = "xkeysib-test-api-key-that-is-never-used";
+    process.env.EMAIL_FROM = "The Middle Belt Voice <noreply@example.test>";
+    process.env.EMAIL_SITE_BASE_URL = "https://www.middlebeltvoice.test";
 
     const databaseModule = await import("../src/database/sequelize.js");
     const migratorModule = await import("../src/database/migrator.js");
@@ -136,6 +143,7 @@ describeAuthentication("administrative authentication", () => {
     const tokenModule = await import("../src/auth/tokens.js");
     const cleanupModule = await import("../src/auth/cleanup-service.js");
     const modelsModule = await import("../src/models/index.js");
+    emailAdapterModule = await import("../src/email/adapter.js");
 
     createApp = appModule.createApp;
     createInitialAdministrator =
@@ -149,8 +157,17 @@ describeAuthentication("administrative authentication", () => {
     AdminSessionModel = modelsModule.AdminSession;
     AdminPasswordResetTokenModel =
       modelsModule.AdminPasswordResetToken;
+    AdminInvitationModel = modelsModule.AdminInvitation;
     RoleModel = modelsModule.Role;
     sequelize = databaseModule.getSequelize();
+
+    previousEmailAdapter = emailAdapterModule.setEmailAdapter({
+      send: async (message) => {
+        sentMessages.push(message);
+        return { messageId: `test-${randomUUID()}`, accepted: true };
+      },
+      close: async () => {},
+    });
 
     await sequelize.authenticate();
 
@@ -176,6 +193,9 @@ describeAuthentication("administrative authentication", () => {
     );
     await createMigrator(sequelize).down({ to: 0 });
     await closeDatabase();
+    if (emailAdapterModule && previousEmailAdapter) {
+      emailAdapterModule.setEmailAdapter(previousEmailAdapter);
+    }
   }, 60_000);
 
   it("creates the initial administrator once and rejects a second attempt", async () => {
@@ -558,5 +578,173 @@ describeAuthentication("administrative authentication", () => {
     }
 
     expect(lastStatus).toBe(429);
+  });
+
+  it("creates, validates, accepts, and authenticates an invited administrator", async () => {
+    const invitationEmail = `invited-${randomUUID()}@example.test`;
+    const rootSession = await login(initialAdmin.email, initialPassword);
+    const response = await rootSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", rootSession.csrfToken)
+      .send({ email: `  ${invitationEmail.toUpperCase()}  ` })
+      .expect(201);
+
+    expect(response.body.data.invitation.email).toBe(invitationEmail);
+    expect(response.body.data.message).toMatch(/accepted for delivery/i);
+    const record = await AdminInvitationModel.findByPk(
+      response.body.data.invitation.id as string,
+    );
+    expect(record?.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(record?.tokenHash).not.toBe(sentMessages.at(-1)?.text);
+    expect(record?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60_000);
+    expect(sentMessages.at(-1)?.to).toBe(invitationEmail);
+    expect(sentMessages.at(-1)?.text).toContain("https://www.middlebeltvoice.test/admin/accept-invitation#token=");
+    expect(sentMessages.at(-1)?.text).not.toContain("localhost");
+
+    const rawToken = sentMessages.at(-1)?.text.match(/accept-invitation#token=([A-Za-z0-9_-]+)/)?.[1];
+    expect(rawToken).toBeTruthy();
+    await request(app)
+      .post("/api/admin/invitations/validate")
+      .send({ token: rawToken })
+      .expect(200, {
+        data: {
+          email: invitationEmail,
+          expiresAt: record?.expiresAt.toISOString(),
+        },
+      });
+
+    await expect(AdminUserModel.findOne({ where: { email: invitationEmail } })).resolves.toBeNull();
+    await request(app)
+      .post("/api/admin/invitations/accept")
+      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword })
+      .expect(201);
+    const acceptedRecord = await AdminInvitationModel.findByPk(record?.id);
+    expect(acceptedRecord?.acceptedAt).not.toBeNull();
+
+    const invitedLogin = await request(app)
+      .post("/api/admin/auth/login")
+      .send({ email: invitationEmail, password: replacementPassword })
+      .expect(200);
+    expect(invitedLogin.body.data.user.role.name).toBe("administrator");
+    expect(invitedLogin.body.data.permissions).toContain("staff:manage");
+    await request(app)
+      .post("/api/admin/invitations/accept")
+      .send({ token: rawToken, displayName: "Invited Administrator", password: replacementPassword })
+      .expect(409);
+    await request(app)
+      .post("/api/admin/auth/login")
+      .send({ email: initialAdmin.email, password: initialPassword })
+      .expect(200);
+  });
+
+  it("enforces invitation authorization and rejects invalid or duplicate requests", async () => {
+    const editor = await createStaff("editor");
+    const editorSession = await login(editor.email);
+    await editorSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", editorSession.csrfToken)
+      .send({ email: `blocked-${randomUUID()}@example.test` })
+      .expect(403);
+
+    const rootSession = await login(initialAdmin.email, initialPassword);
+    await rootSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", rootSession.csrfToken)
+      .send({ email: "not-an-email" })
+      .expect(400);
+    await rootSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", rootSession.csrfToken)
+      .send({ email: initialAdmin.email })
+      .expect(409);
+
+    const pendingEmail = `pending-${randomUUID()}@example.test`;
+    await rootSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", rootSession.csrfToken)
+      .send({ email: pendingEmail })
+      .expect(201);
+    await rootSession.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", rootSession.csrfToken)
+      .send({ email: pendingEmail })
+      .expect(409);
+  });
+
+  it("revokes an invitation when the email provider fails", async () => {
+    const invitedEmail = `delivery-failure-${randomUUID()}@example.test`;
+    const previous = emailAdapterModule.setEmailAdapter({
+      send: async () => { throw new Error("provider unavailable"); },
+      close: async () => {},
+    });
+    try {
+      const session = await login(initialAdmin.email, initialPassword);
+      const response = await session.agent
+        .post("/api/admin/staff/invitations")
+        .set("X-CSRF-Token", session.csrfToken)
+        .send({ email: invitedEmail })
+        .expect(502);
+      expect(response.body.error.code).toBe("INVITATION_EMAIL_FAILED");
+      const invitation = await AdminInvitationModel.findOne({
+        where: { email: invitedEmail },
+      });
+      expect(invitation?.revokedAt).not.toBeNull();
+    } finally {
+      if (previous) emailAdapterModule.setEmailAdapter(previous);
+    }
+  });
+
+  it("rejects expired and revoked invitation tokens", async () => {
+    const session = await login(initialAdmin.email, initialPassword);
+    const expiredEmail = `expired-invite-${randomUUID()}@example.test`;
+    const expiredResponse = await session.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", session.csrfToken)
+      .send({ email: expiredEmail })
+      .expect(201);
+    const expiredToken = sentMessages.at(-1)?.text.match(/accept-invitation#token=([A-Za-z0-9_-]+)/)?.[1];
+    await AdminInvitationModel.update(
+      { expiresAt: new Date(Date.now() - 1_000) },
+      { where: { id: expiredResponse.body.data.invitation.id } },
+    );
+    await request(app)
+      .post("/api/admin/invitations/validate")
+      .send({ token: expiredToken })
+      .expect(410, expect.objectContaining({ error: expect.objectContaining({ code: "INVITATION_EXPIRED" }) }));
+
+    const revokedEmail = `revoked-invite-${randomUUID()}@example.test`;
+    const revokedResponse = await session.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", session.csrfToken)
+      .send({ email: revokedEmail })
+      .expect(201);
+    const revokedToken = sentMessages.at(-1)?.text.match(/accept-invitation#token=([A-Za-z0-9_-]+)/)?.[1];
+    await AdminInvitationModel.update(
+      { revokedAt: new Date() },
+      { where: { id: revokedResponse.body.data.invitation.id } },
+    );
+    await request(app)
+      .post("/api/admin/invitations/validate")
+      .send({ token: revokedToken })
+      .expect(410, expect.objectContaining({ error: expect.objectContaining({ code: "INVITATION_REVOKED" }) }));
+  });
+
+  it("allows only one account when the same invitation is accepted concurrently", async () => {
+    const session = await login(initialAdmin.email, initialPassword);
+    const email = `concurrent-invite-${randomUUID()}@example.test`;
+    await session.agent
+      .post("/api/admin/staff/invitations")
+      .set("X-CSRF-Token", session.csrfToken)
+      .send({ email })
+      .expect(201);
+    const token = sentMessages.at(-1)?.text.match(/accept-invitation#token=([A-Za-z0-9_-]+)/)?.[1];
+    expect(token).toBeTruthy();
+
+    const accept = () => request(app)
+      .post("/api/admin/invitations/accept")
+      .send({ token, displayName: "Concurrent Administrator", password: replacementPassword });
+    const [first, second] = await Promise.all([accept(), accept()]);
+    expect([first.status, second.status].sort()).toEqual([201, 409]);
+    expect(await AdminUserModel.count({ where: { email } })).toBe(1);
   });
 });

@@ -1,4 +1,5 @@
 import { AdminPasswordResetToken } from "./admin-password-reset-token.js";
+import { AdminInvitation } from "./admin-invitation.js";
 import { AdminSession } from "./admin-session.js";
 import { AdminUser } from "./admin-user.js";
 import { Article } from "./article.js";
@@ -23,6 +24,15 @@ import { Tag } from "./tag.js";
 
 Role.hasMany(AdminUser, { foreignKey: "roleId", as: "adminUsers" });
 AdminUser.belongsTo(Role, { foreignKey: "roleId", as: "role" });
+
+AdminUser.hasMany(AdminInvitation, {
+  foreignKey: "invitedById",
+  as: "sentInvitations",
+});
+AdminInvitation.belongsTo(AdminUser, {
+  foreignKey: "invitedById",
+  as: "invitedBy",
+});
 
 AdminUser.hasMany(Article, { foreignKey: "authorId", as: "articles" });
 Article.belongsTo(AdminUser, { foreignKey: "authorId", as: "author" });
@@ -208,6 +218,7 @@ SubscriptionToken.belongsTo(EmailSubscription, {
 
 export {
   AdminPasswordResetToken,
+  AdminInvitation,
   AdminSession,
   AdminUser,
   Article,
@@ -233,6 +244,7 @@ export {
 
 export const models = {
   AdminPasswordResetToken,
+  AdminInvitation,
   AdminSession,
   AdminUser,
   Article,
