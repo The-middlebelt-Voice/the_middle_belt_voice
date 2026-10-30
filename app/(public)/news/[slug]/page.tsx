@@ -10,7 +10,6 @@ import {
   isLabelledFormat,
 } from "@/lib/api";
 import { ArticleCard } from "@/components/article-card";
-import { ButtonLink } from "@/components/ui/button";
 import { ReaderInteractions } from "./_reader-interactions";
 import { ShareButton } from "./_share-button";
 import { ViewTracker } from "./_view-tracker";
@@ -135,32 +134,26 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     <>
       {/* Article header */}
       <header className="border-b border-line bg-white">
-        <div className="animate-fade-up mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          {/* Breadcrumb / category */}
-          <nav aria-label="Article location" className="mb-6">
-            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-muted">
-              <li>
-                <Link
-                  href="/news"
-                  className="nav-link-transition rounded-sm hover:text-midnight focus-ring"
-                >
-                  News
-                </Link>
-              </li>
-              {article.category ? (
-                <>
-                  <li aria-hidden="true">/</li>
-                  <li>
-                    <Link
-                      href={`/categories/${article.category.slug}`}
-                      className="nav-link-transition rounded-sm hover:text-midnight focus-ring"
-                    >
-                      {article.category.name}
-                    </Link>
-                  </li>
-                </>
-              ) : null}
-            </ol>
+        <div className="animate-fade-up w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          {/* Category and navigation */}
+          <nav
+            aria-label="Article navigation"
+            className="mb-6 flex flex-wrap items-center gap-2 text-xs font-semibold"
+          >
+            <Link
+              href="/news"
+              className="btn-transition inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-mist px-3 py-1.5 text-slate-muted hover:border-midnight/30 hover:text-midnight focus-ring"
+            >
+              <span aria-hidden="true">&larr;</span> All news
+            </Link>
+            {article.category ? (
+              <Link
+                href={`/categories/${article.category.slug}`}
+                className="btn-transition inline-flex min-h-9 items-center rounded-full border border-midnight/15 bg-white px-3 py-1.5 text-midnight hover:border-midnight/35 hover:bg-mist focus-ring"
+              >
+                {article.category.name}
+              </Link>
+            ) : null}
           </nav>
 
           {/* Editorial label */}
@@ -177,7 +170,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
           {/* Excerpt / standfirst */}
           {article.excerpt ? (
-            <p className="mt-5 max-w-3xl text-pretty text-xl leading-relaxed text-slate-muted">
+            <p className="mt-5 text-pretty text-xl leading-relaxed text-slate-muted">
               {article.excerpt}
             </p>
           ) : null}
@@ -207,7 +200,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
       {article.featuredMedia?.kind === "image" &&
       article.featuredMedia.publicUrl ? (
-        <figure className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
+        <figure className="w-full px-4 pt-8 sm:px-6 lg:px-8">
           <div className="aspect-[16/9] overflow-hidden rounded-xl border border-line bg-mist">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -224,10 +217,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       ) : null}
 
       {/* Article body */}
-      <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[1fr_220px]">
-          {/* Main content column */}
-          <div>
+      <div className="w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
             {/* Body */}
             <div
               className="prose prose-article"
@@ -298,42 +288,6 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 articleId={article.id}
               />
             </div>
-          </div>
-
-          {/* Sidebar */}
-          <aside className="space-y-8">
-            {article.category ? (
-              <div className="rounded-xl border border-line bg-white p-4 shadow-card">
-                <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
-                  Category
-                </p>
-                <p className="mt-2 font-editorial text-lg font-semibold text-midnight">
-                  {article.category.name}
-                </p>
-                <ButtonLink
-                  href={`/categories/${article.category.slug}`}
-                  variant="secondary"
-                  className="mt-4 w-full justify-center text-xs"
-                >
-                  Browse category
-                </ButtonLink>
-              </div>
-            ) : null}
-
-            <div className="rounded-xl border border-line bg-white p-4 shadow-card">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
-                Navigate
-              </p>
-              <ButtonLink
-                href="/news"
-                variant="secondary"
-                className="mt-4 w-full justify-center text-xs"
-              >
-                &larr; All news
-              </ButtonLink>
-            </div>
-          </aside>
-        </div>
       </div>
 
       <ReaderInteractions key={slug} articleSlug={slug} />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ArticleCard } from "@/components/article-card";
 import { MagazineCard } from "@/components/magazine-card";
+import { ArticleSummaryRow } from "@/components/article-summary-row";
 import { SectionHeading } from "@/components/section-heading";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -41,8 +42,6 @@ export default async function HomePage() {
     fetchPublicMagazines().catch(() => []),
   ]);
 
-  const featuredArticle = articles[0] ?? null;
-  const sideArticles = articles.slice(1, 5);
   const gridArticles = articles.slice(5, 9);
   const latestArticles = articles.slice(1, 7);
   const magazineHighlights = magazines.slice(0, 3);
@@ -113,9 +112,9 @@ export default async function HomePage() {
               }
             />
           ) : (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 overflow-hidden rounded-xl border border-line bg-white shadow-card">
               {latestArticles.map((article) => (
-                <ArticleCard key={article.id} article={article} />
+                <ArticleSummaryRow key={article.id} article={article} />
               ))}
             </div>
           )}

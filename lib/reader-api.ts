@@ -68,12 +68,56 @@ async function request<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-    cache: "no-store",
-  });
+  // Use a 20-second timeout so cold-starting backends fail fast
+  // rather than hanging indefinitely in the browser.
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), 20_000);
+
+  // Merge caller's signal with our timeout signal
+  const callerSignal = options.signal;
+  let mergedSignal: AbortSignal = timeoutController.signal;
+
+  if (callerSignal) {
+    // If the caller provides a signal, abort on whichever fires first
+    const merged = AbortSignal.any
+      ? AbortSignal.any([callerSignal, timeoutController.signal])
+      : timeoutController.signal;
+    mergedSignal = merged;
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      signal: mergedSignal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    // Convert network errors / aborts to user-friendly messages
+    if (err instanceof DOMException && err.name === "AbortError") {
+      if (timeoutController.signal.aborted && !(callerSignal?.aborted)) {
+        throw new ReaderApiError(
+          0,
+          "REQUEST_TIMEOUT",
+          "The request timed out. The server may be starting up — please try again in a moment.",
+        );
+      }
+    }
+    if (err instanceof TypeError && err.message === "Failed to fetch") {
+      throw new ReaderApiError(
+        0,
+        "NETWORK_ERROR",
+        "Could not reach the server. Please check your connection and try again.",
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   let body: unknown;
 

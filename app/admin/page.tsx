@@ -427,6 +427,31 @@ export default function AdminHomePage() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* ── Welcome section ─────────────────────────────────────────────── */}
+        <section
+          aria-labelledby="welcome-heading"
+          className="mb-7 overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8"
+        >
+          <p
+            className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink"
+          >
+            Administration
+          </p>
+          <h1
+            id="welcome-heading"
+            className="mt-2 font-editorial text-2xl font-semibold leading-tight sm:text-3xl"
+            style={{ color: "#142B45" }}
+          >
+            {session.user.displayName
+              ? `Welcome back, ${session.user.displayName}!`
+              : "Welcome to your dashboard."}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-muted">
+            Here&apos;s an overview of The Middle Belt Voice and the latest
+            activity across your platform.
+          </p>
+        </section>
+
         <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-gold-ink">
