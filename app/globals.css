@@ -441,7 +441,7 @@ dialog[open]::backdrop {
   color: var(--color-charcoal);
   font-size: 1.0625rem;
   line-height: 1.8;
-  max-width: 68ch;
+  max-width: none;
 }
 .prose-article > * + * { margin-top: 1.25em; }
 
