@@ -134,7 +134,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     <>
       {/* Article header */}
       <header className="border-b border-line bg-white">
-        <div className="animate-fade-up w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="animate-fade-up mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           {/* Category and navigation */}
           <nav
             aria-label="Article navigation"
@@ -200,7 +200,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
       {article.featuredMedia?.kind === "image" &&
       article.featuredMedia.publicUrl ? (
-        <figure className="w-full px-4 pt-8 sm:px-6 lg:px-8">
+        <figure className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
           <div className="aspect-[16/9] overflow-hidden rounded-xl border border-line bg-mist">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -217,7 +217,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       ) : null}
 
       {/* Article body */}
-      <div className="w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
             {/* Body */}
             <div
               className="prose prose-article"
