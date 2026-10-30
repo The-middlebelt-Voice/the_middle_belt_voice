@@ -23,7 +23,7 @@ export function SiteHeader() {
           <img
             src="/images/logo.png"
             alt="The Middle Belt Voice"
-            className="h-10 w-auto shrink-0 object-contain"
+            className="h-14 w-auto shrink-0 object-contain"
           />
         </Link>
 
