@@ -1228,3 +1228,52 @@ The project is ready for launch when:
 - All remaining launch blockers are explicitly documented.
 
 **End of roadmap.**
+
+---
+
+# Homepage — Dynamic Category Filter Section
+
+**Status:** COMPLETED
+
+## Objective
+
+Replace the static editorial areas-of-focus section immediately below the hero with a dynamic post-category navigation and filtering section connected to the live backend.
+
+## Implementation summary
+
+- Removed `EditorialCategories` component from the homepage rendering flow. The component is preserved on disk for reference (it was only used on the homepage).
+- Created `components/home/category-filter-section.tsx` — a client component that:
+  - Accepts `initialCategories: PublicCategory[]` (pre-filtered to `articleCount > 0` by the server) and `initialArticles: PublicArticle[]` as server-side props.
+  - Renders a horizontally scrollable filter nav with an **All** pill and one pill per category that has published posts.
+  - Manages selected category state and fetches filtered articles via `fetchArticleList()` on category change using the existing `/api/articles?category=<slug>` endpoint.
+  - Displays the filtered article list using the existing `ArticleSummaryRow` component, replacing the previous standalone "Latest stories" section.
+  - Handles loading (skeleton rows), empty, and error states inline.
+  - Uses `requestIdRef` to discard stale API responses when the user changes selection quickly.
+  - Scroll arrows and scroll-state tracking mirror the existing `EditorialCategories` UX.
+  - Respects `prefers-reduced-motion` via `useReducedMotion()` from `motion/react`.
+- Updated `app/(public)/page.tsx`:
+  - Removed `EditorialCategories` import.
+  - Added `fetchPublicCategories()` to the parallel server-side data fetch alongside articles and magazines.
+  - Passes only categories with `articleCount > 0` to avoid showing empty categories.
+  - Uses `fetchArticleList()` with `limit: 12, page: 1, sort: newest` instead of the previous `fetchPublishedArticles()` for a more controlled initial fetch.
+  - Removed the separate "Latest stories" `<section>` (now part of `CategoryFilterSection`).
+  - All other homepage sections (featured grid, magazines, subscribe CTA) are preserved unchanged.
+- No backend changes were necessary. The existing `GET /api/articles?category=<slug>` and `GET /api/categories` endpoints fully support this feature.
+
+## Files changed
+
+- `app/(public)/page.tsx` — removed `EditorialCategories`, added `CategoryFilterSection` with server-side category and article fetch.
+- `components/home/category-filter-section.tsx` — new component (category filter nav + filtered article list).
+
+## Tests and checks performed
+
+- `pnpm exec eslint "app/(public)/page.tsx" "components/home/category-filter-section.tsx"` — 0 errors, 0 warnings.
+- `pnpm typecheck` — passed (`next typegen` + `tsc --noEmit`).
+- `pnpm build` — passed. All 42 routes compiled and generated successfully.
+- `pnpm api:test` — 37 tests pass, 134 skipped (DB/Redis require `TEST_DATABASE_URL`/`TEST_REDIS_URL`). **5 pre-existing failures** in `tests/media-route.test.ts` and `tests/media-route-stream.test.ts` caused by real S3 credentials in `backend/.env` affecting test-time environment isolation; these failures are unrelated to this change and existed before it.
+
+## Known limitations
+
+- No URL-based state for the selected category (not needed per requirements; state resets on navigation).
+- The initial article fetch on the server uses `limit: 12`; when the user selects "All", the client re-fetches `limit: 6` to stay consistent with the filtered views. The initial server articles (up to 12) seed the "All" view immediately with no loading flash.
+

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { ArticleCard } from "@/components/article-card";
 import { MagazineCard } from "@/components/magazine-card";
-import { ArticleSummaryRow } from "@/components/article-summary-row";
 import { SectionHeading } from "@/components/section-heading";
 import { ButtonLink } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { siteConfig } from "@/lib/site";
 import { HomeHeroNew } from "@/components/home/home-hero-new";
-import { EditorialCategories } from "@/components/editorial-categories";
-import { fetchPublishedArticles, fetchPublicMagazines } from "@/lib/api";
+import { CategoryFilterSection } from "@/components/home/category-filter-section";
+import {
+  fetchArticleList,
+  fetchPublicCategories,
+  fetchPublicMagazines,
+} from "@/lib/api";
 
 /* §11 — small staggered reveal for the featured grid only (never long feeds). */
 const CARD_REVEAL_DELAYS = [
@@ -37,19 +39,49 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   // Fetch all data in parallel; degrade gracefully on failure
-  const [articles, magazines] = await Promise.all([
-    fetchPublishedArticles().catch(() => []),
+  const [articlesResult, categories, magazines] = await Promise.all([
+    fetchArticleList({ limit: 12, page: 1, sort: "newest" }).catch(() => ({
+      articles: [],
+      meta: {
+        page: 1,
+        pageSize: 12,
+        total: 0,
+        totalPages: 0,
+        sort: "newest" as const,
+        query: null,
+      },
+    })),
+    fetchPublicCategories().catch(() => []),
     fetchPublicMagazines().catch(() => []),
   ]);
 
-  const gridArticles = articles.slice(5, 9);
-  const latestArticles = articles.slice(1, 7);
+  const allArticles = articlesResult.articles;
+
+  // Featured grid: articles 5–8 (skip the hero articles).
+  const gridArticles = allArticles.slice(5, 9);
+
+  // Only pass categories that have at least one published article.
+  const categoriesWithPosts = categories.filter((c) => c.articleCount > 0);
+
+  // Initial articles for the "Latest stories / All" view.
+  const latestArticles = allArticles.slice(1, 7);
+
   const magazineHighlights = magazines.slice(0, 3);
 
   return (
     <>
       <HomeHeroNew />
-      <EditorialCategories />
+
+      {/*
+       * ── Category filter + latest stories ──────────────────────────────
+       * Replaces the static EditorialCategories (areas-of-focus) section.
+       * The CategoryFilterSection renders both the filter nav and the article
+       * listing in a single client component so state is co-located.
+       */}
+      <CategoryFilterSection
+        initialCategories={categoriesWithPosts}
+        initialArticles={latestArticles}
+      />
 
       {/* ── Featured articles grid ───────────────────────────────────────── */}
       {gridArticles.length > 0 && (
@@ -84,42 +116,6 @@ export default async function HomePage() {
           </div>
         </section>
       )}
-
-      {/* ── Latest news ─────────────────────────────────────────────────── */}
-      <section aria-labelledby="latest-heading" className="bg-white">
-        <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <SectionHeading
-            headingId="latest-heading"
-            eyebrow="Newsroom"
-            title="Latest stories"
-            action={
-              <ButtonLink href="/news" variant="ghost">
-                View all news
-              </ButtonLink>
-            }
-          />
-
-          {latestArticles.length === 0 ? (
-            <EmptyState
-              className="mt-8"
-              eyebrow="No published stories"
-              title="The newsroom is preparing its first stories."
-              description="When reporting is ready for publication it will appear here and in the news section."
-              action={
-                <ButtonLink href="/about" variant="secondary">
-                  About the publication
-                </ButtonLink>
-              }
-            />
-          ) : (
-            <div className="mt-8 space-y-4">
-              {latestArticles.map((article) => (
-                <ArticleSummaryRow key={article.id} article={article} />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
 
       {/* ── Magazine highlights ──────────────────────────────────────────── */}
       <section
