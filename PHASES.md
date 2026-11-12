@@ -355,6 +355,19 @@ Protect administrative features while allowing public readers to use the website
 - **Outstanding issues or blockers:** Invitation lifecycle and migration behavior still require execution against a disposable PostgreSQL test database. The private local API environment has Brevo/SMTP and sender settings, but `EMAIL_SITE_BASE_URL` is not explicitly set; production URL selection falls back to the first `CORS_ORIGINS` entry, which has not been verified as the production public site URL.
 - **External/manual steps:** Set `EMAIL_SITE_BASE_URL` to the canonical production website origin and verify the provider sender/domain; apply the new migration through the normal deployment migration process; run `pnpm --dir backend test:db` with a disposable `TEST_DATABASE_URL` before marking the extension complete.
 
+# Phase 3 follow-up — Admin sidebar collapse/expand fix
+
+**Scope:** Fix the admin desktop sidebar so it is collapsed by default and can be expanded to show navigation labels, with the main content area shifting accordingly.
+
+**Root cause:** `app/admin/_components/admin-sidebar.tsx` rendered the desktop sidebar at a fixed `lg:w-60` (240px) with navigation labels always visible and no collapse/expand toggle. `app/admin/_components/admin-shell.tsx` offset main content with a fixed `lg:pl-60`, so there was no way to toggle the sidebar width or shift content dynamically.
+
+**Changes:**
+
+- `app/admin/_components/admin-sidebar.tsx` — Added `collapsed` (default `true`) and `onToggleCollapsed` props. Desktop sidebar toggles between `lg:w-16` (collapsed, icons only) and `lg:w-64` (expanded, labels visible) with a `duration-200` width transition. Text labels are hidden when collapsed; a collapse/expand toggle button (`ChevronLeft`/`ChevronRight`) appears on desktop. Mobile drawer behavior unchanged. `sidebarId` used for the aside `id`.
+- `app/admin/_components/admin-shell.tsx` — Added `collapsed` state (default `true`) and `onToggleCollapsed` handler. Main content padding toggles between `lg:pl-20` (collapsed) and `lg:pl-72` (expanded), so content shifts right when the sidebar expands and returns when collapsed. No persisted state — sidebar always defaults to collapsed on page load.
+
+**Validation:** `pnpm typecheck` passes; `pnpm lint` passes (no new issues in changed files); `pnpm build` passes all routes including all admin pages.
+
 # Phase 4 — Public Website Layout and Navigation
 
 **Status:** COMPLETED

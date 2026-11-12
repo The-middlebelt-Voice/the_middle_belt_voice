@@ -34,6 +34,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const [isSessionLoading, setIsSessionLoading] = useState(!skipShell);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [socket] = useState(() => createMessagingSocket());
 
   // Fetch session once on mount (skipped for auth pages)
@@ -112,10 +113,16 @@ export function AdminShell({ children }: AdminShellProps) {
         isSigningOut={isSigningOut}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((prev) => !prev)}
       />
 
       {/* Main content — offset by sidebar width on desktop */}
-      <div className="lg:pl-60">
+      <div
+        className={
+          collapsed ? "lg:pl-20" : "lg:pl-72"
+        }
+      >
         {/* ── Mobile top bar ──────────────────────────────────────────── */}
         <div
           className="sticky top-0 z-30 flex h-14 items-center border-b border-line bg-white/95 px-4 shadow-[0_1px_0_rgb(6_23_37/0.06)] backdrop-blur supports-[backdrop-filter]:bg-white/90 lg:hidden"
