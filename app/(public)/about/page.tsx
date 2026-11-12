@@ -1,3 +1,5 @@
+import { PageIntroHero } from "@/components/page-intro-hero";
+import { Card } from "@/components/ui/card";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
@@ -10,21 +12,11 @@ export const metadata = createPageMetadata({
 export default function AboutPage() {
   return (
     <>
-      {/* Page introduction */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
-            About
-          </p>
-          <h1 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-tight text-midnight sm:text-4xl">
-            About Middle Belt Voice
-          </h1>
-          <p className="mt-5 text-pretty text-base leading-relaxed text-slate-muted sm:text-lg">
-            Our leadership, our purpose and the voice behind the publication.
-          </p>
-        </div>
-        <hr className="mt-10 border-t border-line" />
-      </section>
+      <PageIntroHero
+        eyebrow="About"
+        title="About Middle Belt Voice"
+        description="Our leadership, our purpose and the voice behind the publication."
+      />
 
       {/* Publisher profile */}
       <section className="border-y border-line bg-white py-12 sm:py-16">
@@ -105,6 +97,54 @@ export default function AboutPage() {
             the aspirations, identity, interests and collective destiny of the
             Middle Belt people.
           </p>
+        </div>
+      </section>
+
+      {/* Editorial approach */}
+      <section className="border-y border-line bg-white py-12 sm:py-16">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
+              Editorial approach
+            </p>
+            <h2 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-tight text-midnight sm:text-4xl">
+              Principles that guide publication decisions.
+            </h2>
+          </div>
+
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
+                Verification before publication
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
+                We aim to confirm information before it is published and to
+                separate confirmed facts from uncertainty, speculation, and
+                opinion.
+              </p>
+            </Card>
+
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
+                Clear editorial labeling
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
+                Reporting, analysis, commentary, and opinion are presented as
+                distinct forms so readers can understand what they are reading.
+              </p>
+            </Card>
+
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
+                Accountability and correction
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
+                When an error is identified, the publication will follow a
+                documented corrections process. The public corrections policy
+                will be linked here once approved.
+              </p>
+            </Card>
+          </div>
         </div>
       </section>
     </>
