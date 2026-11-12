@@ -107,6 +107,54 @@ export default function AboutPage() {
           </p>
         </div>
       </section>
+
+      {/* Editorial approach */}
+      <section className="border-y border-line bg-white py-12 sm:py-16">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
+              Editorial approach
+            </p>
+            <h2 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-tight text-midnight sm:text-4xl">
+              Principles that guide publication decisions.
+            </h2>
+          </div>
+
+          <div className="mt-8 space-y-8 text-pretty text-base leading-relaxed text-slate-muted sm:text-lg">
+            <div>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+                Verification before publication
+              </h3>
+              <p className="mt-3">
+                We aim to confirm information before it is published and to
+                separate confirmed facts from uncertainty, speculation, and
+                opinion.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+                Clear editorial labeling
+              </h3>
+              <p className="mt-3">
+                Reporting, analysis, commentary, and opinion are presented as
+                distinct forms so readers can understand what they are reading.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+                Accountability and correction
+              </h3>
+              <p className="mt-3">
+                When an error is identified, the publication will follow a
+                documented corrections process. The public corrections policy
+                will be linked here once approved.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
