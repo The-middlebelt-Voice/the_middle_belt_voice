@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
@@ -120,38 +121,38 @@ export default function AboutPage() {
             </h2>
           </div>
 
-          <div className="mt-8 space-y-8 text-pretty text-base leading-relaxed text-slate-muted sm:text-lg">
-            <div>
-              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
                 Verification before publication
               </h3>
-              <p className="mt-3">
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
                 We aim to confirm information before it is published and to
                 separate confirmed facts from uncertainty, speculation, and
                 opinion.
               </p>
-            </div>
+            </Card>
 
-            <div>
-              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
                 Clear editorial labeling
               </h3>
-              <p className="mt-3">
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
                 Reporting, analysis, commentary, and opinion are presented as
                 distinct forms so readers can understand what they are reading.
               </p>
-            </div>
+            </Card>
 
-            <div>
-              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight sm:text-3xl">
+            <Card>
+              <h3 className="font-editorial text-2xl font-semibold leading-tight text-midnight">
                 Accountability and correction
               </h3>
-              <p className="mt-3">
+              <p className="mt-3 text-base leading-relaxed text-slate-muted sm:text-lg">
                 When an error is identified, the publication will follow a
                 documented corrections process. The public corrections policy
                 will be linked here once approved.
               </p>
-            </div>
+            </Card>
           </div>
         </div>
       </section>
