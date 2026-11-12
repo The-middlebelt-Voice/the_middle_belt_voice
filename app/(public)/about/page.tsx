@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Card } from "@/components/ui/card";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -12,19 +13,38 @@ export default function AboutPage() {
   return (
     <>
       {/* Page introduction */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-ink">
-            About
-          </p>
-          <h1 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-tight text-midnight sm:text-4xl">
-            About Middle Belt Voice
-          </h1>
-          <p className="mt-5 text-pretty text-base leading-relaxed text-slate-muted sm:text-lg">
-            Our leadership, our purpose and the voice behind the publication.
-          </p>
+      <section className="relative overflow-hidden border-b border-white/10 min-h-[64vh] sm:min-h-[70vh]">
+        <div className="absolute inset-0 z-0">
+          <Image
+            src="/images/pexels-gwejeofafrica-38223531.jpg"
+            alt=""
+            fill
+            priority
+            className="object-cover object-center"
+            sizes="(min-width: 1024px) 100vw, 100vw"
+            loading="eager"
+            decoding="async"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-midnight/90 via-midnight/70 to-midnight/40"
+            aria-hidden="true"
+          />
         </div>
-        <hr className="mt-10 border-t border-line" />
+
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+              About
+            </p>
+            <h1 className="mt-3 text-balance font-editorial text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              About Middle Belt Voice
+            </h1>
+            <p className="mt-5 text-pretty text-base leading-relaxed text-white/80 sm:text-lg">
+              Our leadership, our purpose and the voice behind the publication.
+            </p>
+          </div>
+          <hr className="mt-10 border-t border-white/20" />
+        </div>
       </section>
 
       {/* Publisher profile */}
