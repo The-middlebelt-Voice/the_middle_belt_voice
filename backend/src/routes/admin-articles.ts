@@ -3,6 +3,7 @@ import { parseInput } from "../auth/validation.js";
 import {
   archiveArticle,
   createArticle,
+  deleteArticle,
   getAdminArticle,
   listAdminArticles,
   publishArticle,
@@ -199,6 +200,16 @@ export function createAdminArticlesRouter(
       });
     },
   );
+
+  router.delete("/:id", requireCsrf, async (request, response) => {
+    const params = parseInput(articleIdParamsSchema, request.params);
+    const deleted = await deleteArticle(params.id, {
+      ...writeOptions(request),
+      revalidator: options.revalidator,
+    });
+
+    response.status(200).json({ data: deleted });
+  });
 
   return router;
 }

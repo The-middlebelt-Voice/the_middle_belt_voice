@@ -30,7 +30,7 @@ export function HeroCarousel() {
           alt="Nigerian community"
           fill
           priority={i === 0}
-          className={`object-cover object-center transition-opacity duration-1000 ${i === index ? "opacity-100" : "opacity-0"}`}
+          className={`object-cover object-top md:object-center transition-opacity duration-1000 ${i === index ? "opacity-100" : "opacity-0"}`}
           sizes="100vw"
         />
       ))}

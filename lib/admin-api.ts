@@ -6,6 +6,8 @@ export interface AdminUserSummary {
   id: string;
   email: string;
   displayName: string;
+  /** Public URL of the administrator's profile image, when one is set. */
+  profileImageUrl: string | null;
   role: {
     id: string;
     name: string;
@@ -603,6 +605,8 @@ export interface AdminMagazineMedia {
   visibility: string;
   width: number | null;
   height: number | null;
+  /** Public URL for publicly-accessible assets; null for private files. */
+  publicUrl: string | null;
 }
 
 export interface AdminMagazine {
@@ -1160,6 +1164,14 @@ export const adminApi = {
     );
   },
 
+  deleteArticle(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/articles/${id}`,
+      { method: "DELETE" },
+      csrfToken,
+    );
+  },
+
   // ── Magazines ───────────────────────────────────────────────────────────────
 
   listMagazines(params?: {
@@ -1226,6 +1238,14 @@ export const adminApi = {
     return request<AdminMagazine>(
       `/admin/magazines/${id}/restore`,
       { method: "POST" },
+      csrfToken,
+    );
+  },
+
+  deleteMagazine(id: string, csrfToken: string): Promise<void> {
+    return request<void>(
+      `/admin/magazines/${id}`,
+      { method: "DELETE" },
       csrfToken,
     );
   },

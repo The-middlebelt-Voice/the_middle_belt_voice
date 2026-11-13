@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import type { Express } from "express";
 import type { Sequelize } from "sequelize";
 import request from "supertest";
@@ -1168,5 +1169,242 @@ describeContent("editorial content management", () => {
     );
     expect(publicIds.has(draft.body.data.id)).toBe(false);
     expect(publicIds.has(archived.body.data.id)).toBe(false);
+  });
+
+  it("deletes an article permanently and removes its attached files", async () => {
+    const category = await createCategory();
+    const media = await createMediaAsset({
+      objectKey: `test/${randomUUID()}.jpg`,
+      originalName: "cover.jpg",
+      mimeType: "image/jpeg",
+      kind: "image",
+      byteSize: "4096",
+    });
+
+    const article = await createArticle(category.id, {
+      featuredMediaId: media.id,
+    });
+
+    // Unauthenticated requests are rejected.
+    await request(app).delete(`/api/admin/articles/${article.id}`).expect(401);
+
+    // A role without content:manage is rejected.
+    const forbidden = await moderatorLogin.agent
+      .delete(`/api/admin/articles/${article.id}`)
+      .set("X-CSRF-Token", moderatorLogin.csrf);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe("FORBIDDEN");
+
+    // A missing CSRF token is rejected.
+    const missingCsrf = await adminLogin.agent.delete(
+      `/api/admin/articles/${article.id}`,
+    );
+    expect(missingCsrf.status).toBe(403);
+    expect(missingCsrf.body.error.code).toBe("INVALID_CSRF_TOKEN");
+
+    // An unknown article returns 404.
+    const unknown = await adminLogin.agent
+      .delete(`/api/admin/articles/${randomUUID()}`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe("ARTICLE_NOT_FOUND");
+
+    // The article is still present before the delete runs.
+    await expect(ArticleModel.findByPk(article.id)).resolves.not.toBeNull();
+
+    const deleted = await adminLogin.agent
+      .delete(`/api/admin/articles/${article.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data).toMatchObject({ id: article.id });
+
+    // The row is removed entirely — not soft deleted.
+    await expect(
+      ArticleModel.unscoped().findByPk(article.id),
+    ).resolves.toBeNull();
+
+    // The attached file is removed from storage and from the media library.
+    await expect(MediaAssetModel.findByPk(media.id)).resolves.toBeNull();
+
+    // The article disappears from the admin list and the public API.
+    const adminList = await adminLogin.agent.get("/api/admin/articles");
+    expect(
+      adminList.body.data.some(
+        (item: { id: string }) => item.id === article.id,
+      ),
+    ).toBe(false);
+
+    await request(app).get(`/api/articles/${article.slug}`).expect(404);
+
+    const audit = await AuditLogModel.findOne({
+      where: { action: "article.deleted", entityId: article.id },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it("keeps a media file that is still referenced by other content", async () => {
+    const category = await createCategory();
+    const shared = await createMediaAsset({
+      objectKey: `test/${randomUUID()}.jpg`,
+      originalName: "shared.jpg",
+      mimeType: "image/jpeg",
+      kind: "image",
+      byteSize: "4096",
+    });
+
+    const first = await createArticle(category.id, { featuredMediaId: shared.id });
+    const second = await createArticle(category.id, {
+      featuredMediaId: shared.id,
+    });
+
+    const deleted = await adminLogin.agent
+      .delete(`/api/admin/articles/${first.id}`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(deleted.status).toBe(200);
+
+    // The shared file must survive because the second article still uses it.
+    await expect(MediaAssetModel.findByPk(shared.id)).resolves.not.toBeNull();
+    await expect(ArticleModel.findByPk(second.id)).resolves.not.toBeNull();
+  });
+
+  it("deletes a magazine edition and its attached cover and PDF", async () => {
+    const cover = await createMediaAsset({
+      objectKey: `test/${randomUUID()}.png`,
+      originalName: "cover.png",
+      mimeType: "image/png",
+      kind: "image",
+      byteSize: "8192",
+    });
+    const file = await createMediaAsset();
+
+    const created = await createMagazine({
+      coverMediaId: cover.id,
+      fileMediaId: file.id,
+    });
+    expect(created.status).toBe(201);
+
+    const magazineId = created.body.data.id as string;
+    const slug = created.body.data.slug as string;
+
+    await request(app).delete(`/api/admin/magazines/${magazineId}`).expect(401);
+
+    const forbidden = await moderatorLogin.agent
+      .delete(`/api/admin/magazines/${magazineId}`)
+      .set("X-CSRF-Token", moderatorLogin.csrf);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe("FORBIDDEN");
+
+    const missingCsrf = await adminLogin.agent.delete(
+      `/api/admin/magazines/${magazineId}`,
+    );
+    expect(missingCsrf.status).toBe(403);
+    expect(missingCsrf.body.error.code).toBe("INVALID_CSRF_TOKEN");
+
+    const unknown = await adminLogin.agent
+      .delete(`/api/admin/magazines/${randomUUID()}`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe("MAGAZINE_NOT_FOUND");
+
+    const deleted = await adminLogin.agent
+      .delete(`/api/admin/magazines/${magazineId}`)
+      .set("X-CSRF-Token", adminLogin.csrf);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data).toMatchObject({ id: magazineId });
+
+    await expect(
+      MagazineEditionModel.unscoped().findByPk(magazineId),
+    ).resolves.toBeNull();
+
+    await expect(MediaAssetModel.findByPk(cover.id)).resolves.toBeNull();
+    await expect(MediaAssetModel.findByPk(file.id)).resolves.toBeNull();
+
+    await request(app).get(`/api/magazines/${slug}`).expect(404);
+
+    const adminList = await adminLogin.agent.get("/api/admin/magazines");
+    expect(
+      adminList.body.data.some(
+        (item: { id: string }) => item.id === magazineId,
+      ),
+    ).toBe(false);
+  });
+
+  it("requires an image for a magazine cover and a document for the edition file", async () => {
+    const cover = await createMediaAsset({
+      objectKey: `test/${randomUUID()}.png`,
+      originalName: "cover.png",
+      mimeType: "image/png",
+      kind: "image",
+      byteSize: "8192",
+    });
+    const file = await createMediaAsset();
+
+    const coverAsFile = await createMagazine({ coverMediaId: file.id });
+    expect(coverAsFile.status).toBe(400);
+    expect(coverAsFile.body.error.code).toBe("INVALID_MEDIA");
+
+    const fileAsCover = await createMagazine({ fileMediaId: cover.id });
+    expect(fileAsCover.status).toBe(400);
+    expect(fileAsCover.body.error.code).toBe("INVALID_MEDIA");
+
+    const valid = await createMagazine({
+      coverMediaId: cover.id,
+      fileMediaId: file.id,
+    });
+    expect(valid.status).toBe(201);
+    expect(valid.body.data.coverMedia).toMatchObject({ id: cover.id });
+    expect(valid.body.data.fileMedia).toMatchObject({ id: file.id });
+  });
+
+  it("streams the readable file of a published magazine edition", async () => {
+    const storageModule = await import("../src/media/storage.js");
+    const original = storageModule.getStorageAdapter();
+    const payload = Buffer.from("%PDF-1.7 magazine edition");
+
+    storageModule.setStorageAdapter({
+      providerName: original.providerName,
+      bucketName: original.bucketName,
+      put: (key, options) => original.put(key, options),
+      delete: (key) => original.delete(key),
+      getSignedUrl: (key, seconds) => original.getSignedUrl(key, seconds),
+      getPublicUrl: (key) => original.getPublicUrl(key),
+      read: async () => ({
+        stream: Readable.from([payload]),
+        contentLength: payload.byteLength,
+        contentType: "application/pdf",
+      }),
+    });
+
+    try {
+      const file = await createMediaAsset();
+      const created = await createMagazine({ fileMediaId: file.id });
+      const slug = created.body.data.slug as string;
+
+      // An unpublished edition is not readable.
+      await request(app).get(`/api/magazines/${slug}/file`).expect(404);
+
+      const published = await adminLogin.agent
+        .post(`/api/admin/magazines/${created.body.data.id}/publish`)
+        .set("X-CSRF-Token", adminLogin.csrf);
+      expect(published.status).toBe(200);
+
+      const streamed = await request(app).get(`/api/magazines/${slug}/file`);
+      expect(streamed.status).toBe(200);
+      expect(streamed.headers["content-type"]).toContain("application/pdf");
+      expect(streamed.headers["content-disposition"]).toContain("inline");
+      expect(Buffer.from(streamed.body).toString()).toBe(payload.toString());
+
+      const download = await request(app).get(
+        `/api/magazines/${slug}/file?download=1`,
+      );
+      expect(download.status).toBe(200);
+      expect(download.headers["content-disposition"]).toContain("attachment");
+
+      await request(app)
+        .get(`/api/magazines/${slug}/file`)
+        .expect(200);
+    } finally {
+      storageModule.setStorageAdapter(original);
+    }
   });
 });

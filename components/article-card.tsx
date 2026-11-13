@@ -24,6 +24,11 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   const publishedDate = article.publishedAt
     ? formatPublishedDate(article.publishedAt)
     : null;
+  // Articles without an image render text only — no image element, empty box
+  // or placeholder — so the card collapses cleanly.
+  const hasImage =
+    article.featuredMedia?.kind === "image" &&
+    Boolean(article.featuredMedia.publicUrl);
 
   return (
     <article
@@ -36,7 +41,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         .join(" ")}
     >
       {/* Featured image — scale contained inside overflow:hidden */}
-      {article.featuredMedia && article.featuredMedia.kind === "image" ? (
+      {hasImage ? (
         <div
           className={[
             "overflow-hidden bg-mist",
@@ -50,11 +55,11 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={article.featuredMedia.publicUrl ?? "/api/placeholder"}
+            src={article.featuredMedia!.publicUrl ?? ""}
             alt=""
-            width={article.featuredMedia.width ?? 800}
-            height={article.featuredMedia.height ?? 450}
-            className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
+            width={article.featuredMedia!.width ?? 800}
+            height={article.featuredMedia!.height ?? 450}
+            className="article-card-image h-full w-full object-cover object-top md:object-center motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />

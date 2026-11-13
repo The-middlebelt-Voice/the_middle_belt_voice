@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminApi, readCsrfToken } from "@/lib/admin-api";
-import { MediaPicker } from "./_media-picker";
+import { DocumentUploader } from "@/components/ui/document-uploader";
+import { ImageUploader } from "@/components/ui/image-uploader";
 
 function slugify(value: string): string {
   return value
@@ -27,6 +28,7 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
     slug: "",
     editionNumber: "",
     description: "",
+    coverMediaId: null as string | null,
     fileMediaId: null as string | null,
   });
   const [slugAuto, setSlugAuto] = useState(true);
@@ -50,12 +52,13 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
       return;
     }
     try {
-      const created = await adminApi.createMagazine(
+      await adminApi.createMagazine(
         {
           title: form.title.trim(),
           slug: form.slug.trim() || undefined,
           editionNumber: form.editionNumber.trim() || null,
           description: form.description.trim() || null,
+          coverMediaId: form.coverMediaId,
           fileMediaId: form.fileMediaId,
         },
         csrfToken,
@@ -70,7 +73,7 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-10">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-6 sm:py-10">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
           <div>
@@ -89,18 +92,25 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
             Close
           </button>
         </div>
-        <div className="px-6 py-6">
+        <div className="max-h-[80vh] overflow-y-auto px-6 py-6">
           {formError ? (
-            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p
+              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+              role="alert"
+            >
               {formError}
             </p>
           ) : null}
           <div className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-stone-700">
+              <label
+                htmlFor="magazine-title"
+                className="mb-1.5 block text-xs font-semibold text-stone-700"
+              >
                 Title *
               </label>
               <input
+                id="magazine-title"
                 value={form.title}
                 onChange={(e) => handleTitle(e.target.value)}
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -108,10 +118,14 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-stone-700">
+                <label
+                  htmlFor="magazine-slug"
+                  className="mb-1.5 block text-xs font-semibold text-stone-700"
+                >
                   Slug
                 </label>
                 <input
+                  id="magazine-slug"
                   value={form.slug}
                   onChange={(e) => {
                     setSlugAuto(false);
@@ -121,10 +135,14 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-stone-700">
+                <label
+                  htmlFor="magazine-edition"
+                  className="mb-1.5 block text-xs font-semibold text-stone-700"
+                >
                   Edition number
                 </label>
                 <input
+                  id="magazine-edition"
                   value={form.editionNumber}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, editionNumber: e.target.value }))
@@ -134,10 +152,14 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-stone-700">
+              <label
+                htmlFor="magazine-description"
+                className="mb-1.5 block text-xs font-semibold text-stone-700"
+              >
                 Description
               </label>
               <textarea
+                id="magazine-description"
                 rows={4}
                 value={form.description}
                 onChange={(e) =>
@@ -146,16 +168,38 @@ export function CreateMagazineModal({ open, onClose }: CreateMagazineModalProps)
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
-            <div className="rounded-xl border border-stone-200 p-4">
-              <MediaPicker
-                label="Magazine file / cover media"
-                value={form.fileMediaId}
-                onChange={(val) => setForm((p) => ({ ...p, fileMediaId: val }))}
-              />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-stone-200 p-4">
+                <ImageUploader
+                  label="Cover photo"
+                  hint="Shown on the public magazine listing and on the edition page."
+                  value={form.coverMediaId}
+                  onChange={(asset) =>
+                    setForm((p) => ({
+                      ...p,
+                      coverMediaId: asset?.id ?? null,
+                    }))
+                  }
+                />
+              </div>
+              <div className="rounded-xl border border-stone-200 p-4">
+                <DocumentUploader
+                  label="Edition file (PDF)"
+                  hint="The readable PDF shown in the inline magazine reader."
+                  value={form.fileMediaId}
+                  onChange={(asset) =>
+                    setForm((p) => ({
+                      ...p,
+                      fileMediaId: asset?.id ?? null,
+                    }))
+                  }
+                />
+              </div>
             </div>
           </div>
         </div>
-        <div className="flex gap-2 border-t border-stone-200 px-6 py-4">
+        <div className="flex flex-wrap gap-2 border-t border-stone-200 px-6 py-4">
           <button
             type="button"
             disabled={isSaving || !form.title.trim()}

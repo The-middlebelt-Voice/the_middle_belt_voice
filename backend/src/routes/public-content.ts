@@ -29,6 +29,9 @@ import {
   publicMagazineListQuerySchema,
 } from "../content/magazine-validation.js";
 import { parseInput } from "../auth/validation.js";
+import { ApiError } from "../errors/api-error.js";
+import { getStorageAdapter } from "../media/storage.js";
+import { logger } from "../config/logger.js";
 import type { RateLimitStoreFactory } from "../middleware/rate-limit.js";
 import { createPublicInteractionRouter } from "./public-interactions.js";
 import { createPublicMessageRouter } from "./public-messages.js";
@@ -146,6 +149,60 @@ export function createPublicContentRouter(
     response.status(200).json({
       data: serializePublicMagazine(magazine),
     });
+  });
+
+  /**
+   * Stream the readable file of a published magazine edition.
+   *
+   * The inline reader needs the PDF bytes as a same-origin response. Storage
+   * buckets are usually served from a separate CDN origin that does not allow
+   * cross-origin reads, so the file is streamed through the API instead of
+   * being fetched directly by the browser.
+   */
+  router.get("/magazines/:slug/file", async (request, response) => {
+    const params = parseInput(magazineSlugParamsSchema, request.params);
+    const magazine = await getPublicMagazineBySlug(params.slug);
+    const fileMedia = magazine.fileMedia;
+
+    if (!fileMedia || fileMedia.visibility !== "public") {
+      throw new ApiError(
+        404,
+        "NOT_FOUND",
+        "This magazine edition does not have a publicly readable file.",
+      );
+    }
+
+    const object = await getStorageAdapter().read(fileMedia.objectKey);
+
+    response.setHeader(
+      "Content-Type",
+      object.contentType ?? fileMedia.mimeType ?? "application/pdf",
+    );
+    response.setHeader(
+      "Content-Disposition",
+      `${request.query.download === "1" ? "attachment" : "inline"}; filename="${encodeURIComponent(magazine.slug)}.pdf"`,
+    );
+    response.setHeader("Cache-Control", "public, max-age=300");
+
+    if (object.contentLength !== null) {
+      response.setHeader("Content-Length", String(object.contentLength));
+    }
+
+    object.stream.on("error", (error) => {
+      logger.error(
+        { err: error, magazineId: magazine.id },
+        "Magazine file stream failed",
+      );
+
+      if (!response.headersSent) {
+        response.status(500).end();
+        return;
+      }
+
+      response.destroy(error);
+    });
+
+    object.stream.pipe(response);
   });
 
   // ── Topics ──────────────────────────────────────────────────────────────────

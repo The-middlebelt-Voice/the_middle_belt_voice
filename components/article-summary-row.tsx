@@ -16,6 +16,9 @@ interface ArticleSummaryRowProps {
  * Desktop: image on the left, content on the right, side by side.
  * Mobile: image stacked above the content.
  *
+ * When an article has no featured image the row renders text only — no image
+ * element, no empty box and no placeholder — so the layout collapses cleanly.
+ *
  * Each row uses the full available content width and is separated from the
  * next by a bottom border.
  */
@@ -25,11 +28,13 @@ export function ArticleSummaryRow({ article }: ArticleSummaryRowProps) {
     ? formatPublishedDate(article.publishedAt)
     : null;
   const hasImage =
-    article.featuredMedia && article.featuredMedia.kind === "image";
+    article.featuredMedia?.kind === "image" &&
+    Boolean(article.featuredMedia.publicUrl);
 
   return (
     <article className="article-card card-hover group flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card sm:flex-row">
-      {/* Image — left on desktop, top on mobile */}
+      {/* Image — left on desktop, top on mobile. Omitted entirely when the
+          article has no image so the text column takes the full width. */}
       {hasImage ? (
         <Link
           href={`/news/${article.slug}`}
@@ -38,27 +43,16 @@ export function ArticleSummaryRow({ article }: ArticleSummaryRowProps) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={article.featuredMedia!.publicUrl ?? "/api/placeholder"}
+            src={article.featuredMedia!.publicUrl ?? ""}
             alt={article.title}
             width={article.featuredMedia!.width ?? 800}
             height={article.featuredMedia!.height ?? 450}
-            className="article-card-image h-48 w-full object-cover sm:h-full sm:min-h-[200px] motion-reduce:transform-none"
+            className="article-card-image h-48 w-full object-cover object-top md:object-center sm:h-full sm:min-h-[200px] motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />
         </Link>
-      ) : (
-        <div className="flex items-center justify-center bg-mist sm:w-[280px] sm:shrink-0 lg:w-[320px]">
-          <div
-            className="flex h-48 w-full items-center justify-center sm:h-full sm:min-h-[200px]"
-            aria-hidden="true"
-          >
-            <span className="text-xs font-medium uppercase tracking-widest text-slate-light">
-              No image
-            </span>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       {/* Content — right side on desktop, below image on mobile */}
       <div className="flex flex-1 flex-col p-5 sm:p-6">

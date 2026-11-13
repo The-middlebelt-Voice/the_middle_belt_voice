@@ -253,6 +253,38 @@ export async function deleteMediaAsset(
   await asset.destroy();
 }
 
+// ─── Safe detach ──────────────────────────────────────────────────────────────
+
+/**
+ * Delete a media asset from storage and the database only when it is no longer
+ * referenced by any article or magazine edition.
+ *
+ * When an editorial record is deleted we want to avoid orphaned files, but we
+ * must never remove a file that another published item still references. Any
+ * error caused by an existing reference (or a missing asset) is swallowed so
+ * the parent deletion can still complete.
+ */
+export async function deleteMediaAssetIfUnreferenced(
+  assetId: string | null | undefined,
+): Promise<void> {
+  if (!assetId) {
+    return;
+  }
+
+  try {
+    // force: false keeps the in-use safety guard intact.
+    await deleteMediaAsset(assetId);
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.code === "ASSET_IN_USE" || error.code === "NOT_FOUND")
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
+
 // ─── Signed URL ───────────────────────────────────────────────────────────────
 
 /**

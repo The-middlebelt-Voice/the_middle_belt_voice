@@ -9,6 +9,12 @@ type DialogProps = {
   children: ReactNode;
   closeLabel?: string;
   id?: string;
+  /**
+   * Layout variant.
+   * - `drawer` (default): right-aligned panel used for editing panels.
+   * - `centered`: centered modal used for confirmations and short prompts.
+   */
+  variant?: "drawer" | "centered";
 };
 
 /**
@@ -24,6 +30,7 @@ export function Dialog({
   children,
   closeLabel = "Close dialog",
   id,
+  variant = "drawer",
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -48,6 +55,8 @@ export function Dialog({
     };
   }, [open]);
 
+  const isCentered = variant === "centered";
+
   return (
     <dialog
       ref={dialogRef}
@@ -58,18 +67,29 @@ export function Dialog({
         if (e.target === e.currentTarget) onDismiss();
       }}
       className={[
-        /* Positioning: right-aligned drawer panel */
-        "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none",
-        "w-[min(88vw,22rem)] max-w-none border-0 bg-white p-0 text-charcoal shadow-2xl",
+        isCentered
+          ? "fixed inset-0 m-auto h-fit max-h-[90dvh] w-[min(94vw,32rem)] max-w-none overflow-hidden rounded-2xl border-0 bg-white p-0 text-charcoal shadow-2xl"
+          : "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(88vw,22rem)] max-w-none border-0 bg-white p-0 text-charcoal shadow-2xl",
         /* Backdrop: fade in 200 ms */
         "backdrop:bg-midnight/60 backdrop:backdrop-blur-sm backdrop:transition-opacity backdrop:duration-200",
         /* Panel entrance: scale-in 220 ms ease-enter (§16) */
         "open:animate-scale-in motion-reduce:open:animate-none",
       ].join(" ")}
     >
-      <div className="flex h-full flex-col">
+      <div
+        className={
+          isCentered
+            ? "flex max-h-[90dvh] flex-col"
+            : "flex h-full flex-col"
+        }
+      >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-line bg-midnight px-5 py-4 text-white">
+        <div
+          className={[
+            "flex items-center justify-between gap-4 border-b border-line bg-midnight px-5 py-4 text-white",
+            isCentered ? "rounded-t-2xl" : "",
+          ].join(" ")}
+        >
           <h2
             id={titleId}
             className="font-editorial text-xl font-semibold tracking-wide"

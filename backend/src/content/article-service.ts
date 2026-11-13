@@ -18,6 +18,9 @@ import { Category } from "../models/category.js";
 import { MediaAsset } from "../models/media-asset.js";
 import { Tag } from "../models/tag.js";
 import {
+  deleteMediaAssetIfUnreferenced,
+} from "../media/media-service.js";
+import {
   revalidateSafely,
   type ContentRevalidator,
 } from "./revalidation.js";
@@ -93,6 +96,22 @@ const adminArticleIncludes: Includeable[] = [
     required: false,
   },
 ];
+
+/**
+ * Tables that hold rows pointing at an article.
+ *
+ * Every one of these has an `ON DELETE CASCADE` foreign key in the schema, but
+ * they are listed explicitly so a permanent article deletion can clean them
+ * up without relying on database-level cascade behaviour.
+ */
+const ARTICLE_DEPENDENT_TABLES = [
+  { table: "article_tags", column: "article_id" },
+  { table: "guest_likes", column: "article_id" },
+  { table: "comments", column: "article_id" },
+  { table: "article_alerts_sent", column: "article_id" },
+  { table: "content_views", column: "article_id" },
+  { table: "content_shares", column: "article_id" },
+] as const;
 
 const ARTICLE_SEARCH_VECTOR_SQL = `(
   setweight(to_tsvector('english', coalesce("Article"."title", '')), 'A') ||
@@ -1020,4 +1039,68 @@ export async function getPublicArticleBySlug(
   }
 
   return article;
+}
+
+export async function deleteArticle(
+  id: string,
+  options: ArticleWriteOptions,
+): Promise<{ id: string }> {
+  const sequelize = getSequelize();
+
+  let featuredMediaId: string | null = null;
+
+  const result = await sequelize.transaction(async (transaction) => {
+    const article = await findLockedArticle(id, transaction);
+    const articleId = article.id;
+    const categoryId = article.categoryId;
+    featuredMediaId = article.featuredMediaId ?? null;
+    const snapshot = {
+      title: article.title,
+      slug: article.slug,
+      previousStatus: article.status,
+    };
+
+    // Remove every row that points at this article. The schema declares
+    // ON DELETE CASCADE for all of these, but the rows are removed explicitly
+    // so the deletion behaves identically on databases where the cascade was
+    // never applied, and so no orphan rows survive a hard delete.
+    for (const dependent of ARTICLE_DEPENDENT_TABLES) {
+      await sequelize.query(
+        `DELETE FROM "${dependent.table}" WHERE "${dependent.column}" = :articleId`,
+        { replacements: { articleId }, transaction },
+      );
+    }
+
+    // force: true performs a hard delete. The models are paranoid, so a plain
+    // destroy() would only set deleted_at and leave the row (and its slug)
+    // in place — which does not match "this cannot be undone".
+    await article.destroy({ force: true, transaction });
+
+    await recordAuditEvent({
+      actorId: options.actorId,
+      action: "article.deleted",
+      entityType: "article",
+      entityId: articleId,
+      metadata: snapshot,
+      requestId: options.requestId,
+      transaction,
+    });
+
+    return { articleId, categoryId };
+  });
+
+  await revalidateSafely(
+    options.revalidator,
+    articleRevalidationTags(result.articleId, [result.categoryId]),
+    options.requestId,
+  );
+
+  // Remove the attached featured-media file from storage when it is no longer
+  // referenced by any article or magazine. A shared file is intentionally left
+  // in place so other content is not broken.
+  if (featuredMediaId) {
+    await deleteMediaAssetIfUnreferenced(featuredMediaId).catch(() => undefined);
+  }
+
+  return { id: result.articleId };
 }

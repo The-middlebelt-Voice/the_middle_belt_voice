@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import type { PublicMagazine } from "@/lib/api";
+import { toBrowserMediaUrl } from "@/lib/api-url";
+import { PdfReader } from "@/components/magazine/pdf-reader";
 
 interface MagazineReaderProps {
   magazine: PublicMagazine;
@@ -10,22 +11,31 @@ interface MagazineReaderProps {
 /**
  * Renders the magazine reading experience.
  *
- * When a public file URL is available, shows an embedded PDF viewer using an
- * `<iframe>` with the browser's native PDF renderer. Provides a download
- * button when `downloadEnabled` is true. Falls back to a clear message when
- * no embedded viewer is available or the device cannot display PDFs.
+ * The edition PDF is displayed inline with a pdf.js powered reader, which
+ * works on phones, tablets and desktops. Many mobile browsers refuse to
+ * render a PDF inside an `<iframe>` and download it instead, so the document is
+ * rendered by pdf.js rather than delegated to the browser.
+ *
+ * A secondary download link is offered when `downloadEnabled` is true.
  */
 export function MagazineReader({ magazine }: MagazineReaderProps) {
-  const [viewerError, setViewerError] = useState(false);
-
   const hasFile = Boolean(magazine.fileMedia);
   const isPdf = magazine.fileMedia?.mimeType === "application/pdf";
   const isImage = magazine.fileMedia?.mimeType.startsWith("image/") ?? false;
 
-  // Phase 15: use the stored public URL when available.
-  // For private files (downloadEnabled=false), a signed URL would be fetched
-  // on demand — for now we surface the public URL which covers the common case.
-  const fileUrl: string | null = magazine.fileMedia?.publicUrl ?? null;
+  /**
+   * The edition file is streamed through the API so the reader receives
+   * same-origin bytes. Storage buckets are served from a separate CDN origin
+   * that usually does not allow cross-origin reads, which would break the
+   * inline reader on some deployments.
+   */
+  const pdfUrl = isPdf ? `/api/magazines/${magazine.slug}/file` : null;
+  const imageUrl = isImage
+    ? toBrowserMediaUrl(magazine.fileMedia?.publicUrl ?? null)
+    : null;
+  const downloadUrl = isPdf
+    ? `/api/magazines/${magazine.slug}/file?download=1`
+    : imageUrl;
 
   if (!hasFile) {
     return (
@@ -50,15 +60,15 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           </h2>
           <p className="mt-1 text-sm text-slate-muted">
             {isPdf
-              ? "Open the reader below or download for offline reading."
+              ? "Read the edition below — use the page controls and zoom to read at your own pace."
               : isImage
                 ? "View this edition below."
                 : "Download the file to read this edition."}
           </p>
         </div>
-        {magazine.downloadEnabled ? (
+        {magazine.downloadEnabled && downloadUrl ? (
           <a
-            href={fileUrl ?? "#"}
+            href={downloadUrl}
             download
             className="btn-transition inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 py-2.5 text-sm font-semibold text-white hover:bg-midnight-deep focus-ring disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={`Download ${magazine.title}`}
@@ -83,59 +93,25 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
         ) : null}
       </div>
 
-      {/* Embedded viewer or fallback */}
-      {isPdf && fileUrl && !viewerError ? (
-        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-          <iframe
-            src={fileUrl}
-            title={`${magazine.title} — PDF reader`}
-            className="h-[88vh] min-h-[600px] w-full"
-            aria-label={`PDF reader for ${magazine.title}`}
-            onError={() => setViewerError(true)}
-          />
-        </div>
-      ) : isPdf && !fileUrl ? (
-        /* File exists in storage but no accessible URL */
-        <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card">
-          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-mist">
-            <svg
-              aria-hidden="true"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-slate-muted"
-            >
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </svg>
-          </div>
-          <p className="font-editorial text-lg font-semibold text-midnight">
-            {magazine.title}
-          </p>
-          <p className="mt-2 max-w-md mx-auto text-sm text-slate-muted">
-            This edition has a file attached but it is not yet publicly accessible.
-            {magazine.downloadEnabled
-              ? " You can download it using the button above."
-              : ""}
-          </p>
-        </div>
-      ) : isImage && fileUrl ? (
+      {/* Inline reader */}
+      {isPdf && pdfUrl ? (
+        <PdfReader
+          src={pdfUrl}
+          title={magazine.title}
+          allowDownload={magazine.downloadEnabled}
+        />
+      ) : isImage && imageUrl ? (
         <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={fileUrl}
+            src={imageUrl}
             alt={`${magazine.title} edition`}
             className="mx-auto h-auto w-full object-contain"
             loading="lazy"
             decoding="async"
           />
         </div>
-      ) : isImage && !fileUrl ? (
+      ) : isImage ? (
         <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card">
           <p className="font-editorial text-lg font-semibold text-midnight">
             {magazine.title}
@@ -145,19 +121,6 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
             {magazine.downloadEnabled
               ? " You can download it using the button above."
               : ""}
-          </p>
-        </div>
-      ) : isPdf && viewerError ? (
-        /* Viewer failed — show fallback */
-        <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-card">
-          <p className="font-editorial text-lg font-semibold text-midnight">
-            The embedded reader could not load.
-          </p>
-          <p className="mt-2 text-sm text-slate-muted">
-            Your browser or device may not support inline PDF viewing.
-            {magazine.downloadEnabled
-              ? " Download the file to read this edition."
-              : " Please try a different browser or device."}
           </p>
         </div>
       ) : (

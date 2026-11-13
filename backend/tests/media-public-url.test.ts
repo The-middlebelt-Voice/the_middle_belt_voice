@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolvePublicMediaUrl } from "../src/media/public-url.js";
 import { setStorageAdapter } from "../src/media/storage.js";
@@ -7,6 +8,11 @@ const adapter = {
   bucketName: "test",
   put: async () => {},
   delete: async () => {},
+  read: async () => ({
+    stream: Readable.from([]),
+    contentLength: 0,
+    contentType: null,
+  }),
   getSignedUrl: async () => null,
   getPublicUrl: (objectKey: string) =>
     `https://media.example.com/${objectKey}`,

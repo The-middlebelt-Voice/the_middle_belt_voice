@@ -9,6 +9,8 @@ import {
   type AdminArticle,
   type ArticleStatus,
 } from "@/lib/admin-api";
+import { DeleteConfirmationDialog } from "@/components/ui/delete-confirm-dialog";
+import { useDeleteContent } from "@/app/admin/_components/use-delete-content";
 import { CreateArticleModal } from "./new/_create-modal";
 
 const STATUS_LABELS: Record<ArticleStatus, string> = {
@@ -142,6 +144,19 @@ export default function ArticlesPage() {
       setActionPending(null);
     }
   }
+
+  const {
+    deleteTarget,
+    isDeleting,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
+  } = useDeleteContent({
+    onDeleted: (target) => {
+      setArticles((prev) => prev.filter((a) => a.id !== target.id));
+      setTotal((prev) => Math.max(0, prev - 1));
+    },
+  });
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
@@ -379,6 +394,20 @@ export default function ArticlesPage() {
                             Archive
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={actionPending === article.id || isDeleting}
+                          onClick={() =>
+                            requestDelete({
+                              id: article.id,
+                              title: article.title,
+                              type: "article",
+                            })
+                          }
+                          className="rounded px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Delete
+                        </button>
                         {actionPending === article.id && (
                           <span className="px-2 py-1 text-xs text-stone-400">
                             …
@@ -427,6 +456,15 @@ export default function ArticlesPage() {
         </>
       )}
       <CreateArticleModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
+
+      <DeleteConfirmationDialog
+        open={deleteTarget !== null}
+        onDismiss={cancelDelete}
+        onConfirm={() => void confirmDelete()}
+        itemName={deleteTarget?.title ?? ""}
+        itemType="post"
+        confirmLoading={isDeleting}
+      />
     </main>
   );
 }

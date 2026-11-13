@@ -1301,3 +1301,169 @@ Replace the static editorial areas-of-focus section immediately below the hero w
 - No URL-based state for the selected category (not needed per requirements; state resets on navigation).
 - The initial article fetch on the server uses `limit: 12`; when the user selects "All", the client re-fetches `limit: 6` to stay consistent with the filtered views. The initial server articles (up to 12) seed the "All" view immediately with no loading flash.
 
+---
+
+# Admin Content Deletion, Magazine Cover Photos, and Inline Magazine Reading
+
+**Status:** COMPLETED
+
+## Objective
+
+Add permanent deletion of articles and magazine editions from the admin
+dashboard, add a magazine cover photo with an admin upload flow, remove the
+image placeholder from articles that have no image, and display the magazine
+PDF inline on the edition page with a reliable reader.
+
+## Implementation summary
+
+### 1. Delete button for posts
+
+- Added `DELETE /api/admin/articles/:id` (`content:manage`) and
+  `DELETE /api/admin/magazines/:id` (`magazines:manage`). Both require a
+  valid CSRF token and answer `401` without a session, `403` without the
+  permission or CSRF token, and `404` for an unknown record.
+- `deleteArticle` and `deleteMagazine` in the content services perform a
+  permanent (hard) delete inside a transaction: dependent rows (tags, comments,
+  likes, article alerts, content views, content shares) are removed explicitly,
+  the record is removed with `force: true`, and the action is written to the
+  audit log. The affected public pages are revalidated afterwards.
+- Attached files are removed from storage after the deletion through
+  `deleteMediaAssetIfUnreferenced`. A file that is still referenced by another
+  article or edition is deliberately kept.
+- Added `components/ui/toast.tsx` (success/error toasts), a `centered` variant
+  to `components/ui/dialog.tsx`, `components/ui/delete-confirm-dialog.tsx`, and
+  `app/admin/_components/use-delete-content.ts`. The toast provider is mounted
+  in the admin shell.
+- The articles list, the magazines list, and the magazine edit page each show a
+  Delete button. Confirming opens an accessible dialog reading "Delete this
+  post? This cannot be undone.", the request runs with the button disabled, and
+  the row is removed from the list without a page reload. A toast reports
+  success or failure.
+
+### 2. Magazine cover photo
+
+- `magazine_editions.cover_media_id` already existed in the schema
+  (`20261025140300-create-magazine-editions`), so **no new migration was
+  required**. The column, the model attribute, the association, and the API
+  payload were already in place and are now actually used by the admin UI.
+- Added `components/ui/image-uploader.tsx`: a single-image uploader with a
+  live preview, client-side type and size validation (JPEG, PNG or WebP, up to
+  5 MiB), a clear error message, and a large tap target so phones can pick
+  from the camera or the gallery.
+- Added `components/ui/document-uploader.tsx` for the PDF edition file
+  (PDF only, up to 20 MiB).
+- The magazine create modal and the new magazine edit page
+  (`app/admin/content/magazines/[id]/edit`) now expose a dedicated cover photo
+  field and a dedicated PDF field instead of one shared media field.
+- The API now validates the media kind: a cover must be an image and the
+  edition file must be a document, otherwise `400 INVALID_MEDIA` is returned.
+- The admin magazine list shows a cover thumbnail and an Edit link.
+- The public magazine card uses the cover photo as its display picture and
+  links to the edition page. Editions without a cover photo fall back to a
+  clean text-only card; no placeholder or "No image" text is rendered.
+
+### 3. Posts without images
+
+- `components/article-summary-row.tsx` and `components/article-card.tsx` no
+  longer render an image element, an empty image box, or the words "No image"
+  when an article has no usable featured image. The image column is removed
+  from the layout so the text column takes the full width on desktop and
+  mobile.
+
+### 4. Inline magazine PDF
+
+- Added `components/magazine/pdf-reader.tsx`, a pdf.js reader with page
+  navigation, zoom, a loading state, and an error state with a retry action.
+  The reader renders pages into canvases at the device pixel ratio and extends
+  the rendered range as the reader scrolls.
+- Added `pdfjs-dist` (4.10.38) as a frontend dependency. The pdf.js worker is
+  bundled by Next.js; no separate worker file has to be deployed.
+- `app/(public)/magazines/[slug]/_reader.tsx` uses the inline reader instead of
+  an `<iframe>`, which many mobile browsers refuse to render. The edition title,
+  cover photo, and description stay above the reader, and the download link
+  remains available as a secondary action when downloads are enabled.
+- Added `GET /api/magazines/:slug/file`, which streams the readable file of a
+  published edition. The browser receives same-origin bytes, so the reader
+  works even when the storage bucket is served from a separate CDN origin that
+  does not allow cross-origin reads. `?download=1` returns an attachment.
+- Added `lib/api-url.ts` → `toBrowserMediaUrl`, which rewrites API media URLs
+  to same-origin paths.
+
+## Files changed
+
+### Backend
+
+- `backend/src/content/article-service.ts` — permanent article deletion with
+  explicit dependent cleanup.
+- `backend/src/content/magazine-service.ts` — permanent magazine deletion and
+  cover/file media kind validation.
+- `backend/src/content/magazine-serializers.ts` — admin magazine payload now
+  includes the public URL of public media.
+- `backend/src/media/media-service.ts` — `deleteMediaAssetIfUnreferenced`.
+- `backend/src/media/storage.ts` — `read()` on the storage adapter so objects
+  can be streamed.
+- `backend/src/routes/admin-articles.ts` — `DELETE /:id`.
+- `backend/src/routes/admin-magazines.ts` — `DELETE /:id`.
+- `backend/src/routes/public-content.ts` — `GET /magazines/:slug/file`.
+- `backend/tests/content.test.ts` — delete, shared-media, cover validation, and
+  file streaming tests.
+- `backend/tests/media-public-url.test.ts` — storage adapter mock updated for
+  the new `read()` method.
+
+### Frontend
+
+- `components/ui/toast.tsx` (new), `components/ui/delete-confirm-dialog.tsx`
+  (new), `components/ui/image-uploader.tsx` (new),
+  `components/ui/document-uploader.tsx` (new), `components/ui/dialog.tsx`.
+- `components/magazine/pdf-reader.tsx` (new).
+- `components/article-card.tsx`, `components/article-summary-row.tsx`,
+  `components/magazine-card.tsx`.
+- `app/admin/_components/admin-shell.tsx`, `app/admin/_components/use-delete-content.ts`
+  (new).
+- `app/admin/content/articles/page.tsx`, `app/admin/content/magazines/page.tsx`,
+  `app/admin/content/magazines/_create-modal.tsx`,
+  `app/admin/content/magazines/[id]/edit/page.tsx` (new),
+  `app/admin/content/magazines/[id]/edit/_client.tsx` (new).
+- `app/(public)/magazines/[slug]/page.tsx`,
+  `app/(public)/magazines/[slug]/_reader.tsx`.
+- `lib/admin-api.ts` (delete calls, admin magazine media payload, admin user
+  summary), `lib/api-url.ts`.
+- `app/admin/settings/page.tsx` — removed an `any` that hid a missing
+  `profileImageUrl` field; the field was added to `AdminUserSummary` instead.
+- `eslint.config.mjs` — ignore the local `.vercel` build output.
+
+### Tests
+
+- `vitest.config.mts` (new), `tests/article-rendering.test.tsx` (new),
+  `tests/magazine-card.test.tsx` (new).
+- `package.json` — added `pnpm test` / `pnpm test:watch` and included them in
+  `pnpm check`.
+
+## Tests and checks performed
+
+- `pnpm test` — 6 frontend tests pass (2 files).
+- `pnpm lint` — 0 errors, 4 pre-existing warnings.
+- `pnpm typecheck` — passed.
+- `pnpm build` — passed, all routes compiled and generated.
+- `pnpm api:typecheck` — passed.
+- `pnpm api:lint` — 26 errors, identical to the pre-change baseline (all in
+  files this work did not touch).
+- `pnpm api:test` — 37 pass, 5 pre-existing failures in
+  `tests/media-route.test.ts` and `tests/media-route-stream.test.ts` caused by
+  the real S3 credentials in `backend/.env` (identical to the baseline).
+- `pnpm api:test:db` against a disposable PostgreSQL database — 114 pass,
+  3 pre-existing failures in `tests/auth.test.ts` caused by invitation
+  endpoint rate limiting (identical to the baseline).
+- Manual smoke test: `/magazines`, `/news`, `/admin/content/magazines`, and
+  `/admin/content/magazines/[id]/edit` all returned `200` from the dev server
+  with no console errors.
+
+## Known limitations
+
+- The inline reader renders pages progressively. Very long editions render a
+  few pages at a time as the reader scrolls.
+- The reader needs the edition file to be publicly accessible. Editions whose
+  file is stored privately still show the "not publicly accessible" message.
+- The frontend test suite renders components to static markup. It does not
+  replace browser-level interaction testing.
+

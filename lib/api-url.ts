@@ -90,3 +90,46 @@ export const SERVER_API_BASE =
  * rewrite.
  */
 export const PUBLIC_API_BASE = BROWSER_API_BASE;
+
+/**
+ * Convert an absolute API media URL into a same-origin path when it points at
+ * the API's public media route.
+ *
+ * Browser requests must stay same-origin so they are proxied by the Next.js
+ * rewrite. Rewriting the media URL keeps the inline PDF reader working without
+ * cross-origin requests, which avoids CORS failures and lets the browser
+ * reuse the same connection.
+ *
+ * URLs that do not point at the API media route (for example a CDN origin)
+ * are returned unchanged.
+ */
+export function toBrowserMediaUrl(
+  url: string | null | undefined,
+): string | null {
+  if (!url) {
+    return null;
+  }
+
+  const trimmed = url.trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  if (trimmed.startsWith("/")) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const match = parsed.pathname.match(/^\/api\/media\/(.+)$/i);
+
+    if (!match) {
+      return trimmed;
+    }
+
+    return `/api/media/${match[1]}${parsed.search}`;
+  } catch {
+    return trimmed;
+  }
+}

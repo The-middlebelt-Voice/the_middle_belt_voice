@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { AdminApiError, adminApi, type AdminSessionData } from "@/lib/admin-api";
 import { createMessagingSocket } from "@/lib/messaging-socket";
+import { ToastProvider } from "@/components/ui/toast";
 import { AdminSidebar } from "./admin-sidebar";
 
 // Pages that handle their own auth redirect (login, forgot-password,
@@ -152,7 +153,9 @@ export function AdminShell({ children }: AdminShellProps) {
         </div>
 
         {/* Page content */}
-        <main id="admin-main-content">{children}</main>
+        <main id="admin-main-content">
+          <ToastProvider>{children}</ToastProvider>
+        </main>
       </div>
     </div>
   );

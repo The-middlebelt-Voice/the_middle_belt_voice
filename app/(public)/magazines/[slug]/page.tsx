@@ -6,6 +6,7 @@ import {
   formatPublishedDate,
   getMagazineCoverMedia,
 } from "@/lib/api";
+import { toBrowserMediaUrl } from "@/lib/api-url";
 import { siteConfig, siteUrl } from "@/lib/site";
 import { MagazineReader } from "./_reader";
 import { ViewTracker } from "./_view-tracker";
@@ -62,6 +63,7 @@ export default async function MagazineDetailPage({
   }
 
   const coverMedia = getMagazineCoverMedia(magazine);
+  const coverUrl = toBrowserMediaUrl(coverMedia?.publicUrl ?? null);
   const publishedDate = magazine.publishedAt
     ? formatPublishedDate(magazine.publishedAt)
     : null;
@@ -80,26 +82,26 @@ export default async function MagazineDetailPage({
             </Link>
           </nav>
 
-          <div className="grid gap-8 sm:grid-cols-[200px_1fr] sm:items-start">
-            {/* Cover thumbnail */}
-            <div className="aspect-[3/4] overflow-hidden rounded-xl bg-midnight">
-              {coverMedia ? (
-                // eslint-disable-next-line @next/next/no-img-element
+          <div
+            className={[
+              "grid gap-8 sm:items-start",
+              coverUrl ? "sm:grid-cols-[200px_1fr]" : "sm:grid-cols-1",
+            ].join(" ")}
+          >
+            {/* Cover thumbnail — omitted entirely when the edition has no
+                cover photo, so the title block takes the full width. */}
+            {coverUrl ? (
+              <div className="aspect-[3/4] overflow-hidden rounded-xl bg-midnight">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={coverMedia.publicUrl ?? "/api/placeholder"}
+                  src={coverUrl}
                   alt={`Cover of ${magazine.title}`}
-                  width={coverMedia.width ?? 600}
-                  height={coverMedia.height ?? 800}
+                  width={coverMedia?.width ?? 600}
+                  height={coverMedia?.height ?? 800}
                   className="h-full w-full object-cover"
                 />
-              ) : (
-                <div className="flex h-full items-center justify-center p-4 text-center">
-                  <span className="font-editorial text-lg font-semibold text-white/60">
-                    {magazine.title}
-                  </span>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {/* Title block */}
             <div>
