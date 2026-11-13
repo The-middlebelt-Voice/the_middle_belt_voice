@@ -17,7 +17,7 @@ interface MediaPickerProps {
  * Wraps MediaUploader and maps between the asset-ID model used by the
  * article API and the AdminMediaAsset objects used by MediaUploader.
  *
- * Supports multiple={true} so the admin can upload up to 20 files in one
+ * Supports multiple={false} so the admin can upload up to 20 files in one
  * operation. The first successfully uploaded asset becomes the featured media
  * ID. Additional uploaded assets are stored in the media library.
  */
@@ -59,9 +59,9 @@ export function MediaPicker({ value, onChange, label = "Featured media" }: Media
         onBatchChange={handleBatchChange}
         multiple={true}
         visibility="public"
-        accept="any"
+        accept="image"
         label={value && !uploadedAsset ? `${label} — upload to replace` : label}
-        hint="The first uploaded file becomes the featured media. Up to 20 files can be uploaded to the media library in one operation."
+        hint="Choose a JPEG, PNG, WebP, GIF or AVIF image. It uploads immediately and becomes the featured image."
       />
     </div>
   );
