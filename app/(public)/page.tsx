@@ -58,13 +58,13 @@ export default async function HomePage() {
   const allArticles = articlesResult.articles;
 
   // Featured grid: articles 5–8 (skip the hero articles).
-  const gridArticles = allArticles.slice(5, 9);
+  const gridArticles = allArticles.slice(6, 10);
 
   // Only pass categories that have at least one published article.
   const categoriesWithPosts = categories.filter((c) => c.articleCount > 0);
 
   // Initial articles for the "Latest stories / All" view.
-  const latestArticles = allArticles.slice(1, 7);
+  const latestArticles = allArticles.slice(0, 6);
 
   const magazineHighlights = magazines.slice(0, 3);
 
