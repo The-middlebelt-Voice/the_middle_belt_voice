@@ -89,7 +89,7 @@ export function MagazineReader({ magazine }: MagazineReaderProps) {
           <iframe
             src={fileUrl}
             title={`${magazine.title} — PDF reader`}
-            className="h-[75vh] w-full"
+            className="h-[88vh] min-h-[600px] w-full"
             aria-label={`PDF reader for ${magazine.title}`}
             onError={() => setViewerError(true)}
           />

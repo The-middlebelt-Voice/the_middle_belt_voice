@@ -136,7 +136,7 @@ export default async function MagazineDetailPage({
       </header>
 
       {/* Reader / file area */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <section className="mx-auto w-full max-w-[1800px] px-3 py-8 sm:px-4 sm:py-10 lg:px-6">
         <MagazineReader magazine={magazine} />
       </section>
       <ViewTracker magazineId={magazine.id} />

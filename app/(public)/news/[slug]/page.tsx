@@ -134,11 +134,11 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     <>
       {/* Article header */}
       <header className="border-b border-line bg-white">
-        <div className="animate-fade-up mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="w-full px-4 pt-6 sm:px-6 lg:px-8">
           {/* Category and navigation */}
           <nav
             aria-label="Article navigation"
-            className="mb-6 flex flex-wrap items-center gap-2 text-xs font-semibold"
+            className="flex flex-wrap items-center gap-2 text-xs font-semibold"
           >
             <Link
               href="/news"
@@ -155,7 +155,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               </Link>
             ) : null}
           </nav>
-
+        </div>
+        <div className="animate-fade-up w-full px-4 pb-10 pt-6 sm:px-6 sm:pb-14 sm:pt-8 lg:px-8">
           {/* Editorial label */}
           {hasLabel ? (
             <p className="mb-4 inline-flex rounded bg-midnight/6 px-2 py-1 text-[0.68rem] font-semibold uppercase tracking-widest text-slate-muted">
@@ -200,7 +201,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
       {article.featuredMedia?.kind === "image" &&
       article.featuredMedia.publicUrl ? (
-        <figure className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
+        <figure className="w-full px-4 pt-8 sm:px-6 lg:px-8">
           <div className="aspect-[16/9] overflow-hidden rounded-xl border border-line bg-mist">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -217,10 +218,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       ) : null}
 
       {/* Article body */}
-      <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <div className="w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
             {/* Body */}
             <div
-              className="prose prose-article"
+              className="prose prose-article max-w-none"
               dangerouslySetInnerHTML={{ __html: article.body }}
             />
 
