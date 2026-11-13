@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BreakingNewsStrip } from "@/components/layout/breaking-news-strip";
-import { SubheadBanner } from "@/components/subhead-banner";
+// import { SubheadBanner } from "@/components/subhead-banner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { fetchPublishedArticles } from "@/lib/api";
 
@@ -41,9 +41,9 @@ export function PublicFrame({ children }: PublicFrameProps) {
       {/* Image and trending posts on same level */}
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start gap-3 lg:flex-row lg:items-center">
-          <div className="hidden w-full lg:block lg:w-[30%] lg:flex-none">
+          {/* <div className="hidden w-full lg:block lg:w-[30%] lg:flex-none">
             <SubheadBanner />
-          </div>
+          </div> */}
           <div className="w-full min-w-0 overflow-hidden lg:w-[70%] lg:flex-none">
             <Suspense fallback={null}>
               <NewsStrip />

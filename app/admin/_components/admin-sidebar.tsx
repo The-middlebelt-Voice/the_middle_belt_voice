@@ -6,6 +6,8 @@ import {
   BarChart2,
   Bell,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   LayoutDashboard,
@@ -32,6 +34,8 @@ interface AdminSidebarProps {
   isSigningOut?: boolean;
   mobileOpen: boolean;
   onMobileClose: () => void;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
 }
 
 type NavItem = {
@@ -130,12 +134,14 @@ function SidebarContent({
   socket,
   onSignOut,
   isSigningOut,
+  collapsed,
   onNavClick,
 }: {
   session: AdminSessionData;
   socket: Socket | null;
   onSignOut: () => void;
   isSigningOut: boolean;
+  collapsed: boolean;
   onNavClick: () => void;
 }) {
   const pathname = usePathname();
@@ -157,12 +163,14 @@ function SidebarContent({
             alt="The Middle Belt Voice"
             className="h-8 w-auto shrink-0 object-contain"
           />
-          <div className="leading-tight">
-            <p className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-amber-300/80">
-              The Middle Belt Voice
-            </p>
-            <p className="text-xs font-semibold text-white">Administration</p>
-          </div>
+          {!collapsed && (
+            <div className="leading-tight">
+              <p className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-amber-300/80">
+                The Middle Belt Voice
+              </p>
+              <p className="text-xs font-semibold text-white">Administration</p>
+            </div>
+          )}
         </Link>
       </div>
 
@@ -203,7 +211,9 @@ function SidebarContent({
                     ].join(" ")}
                     aria-hidden="true"
                   />
-                  <span className="flex-1 truncate">{item.label}</span>
+                  {!collapsed && (
+                    <span className="flex-1 truncate">{item.label}</span>
+                  )}
                   {active ? (
                     <span
                       className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
@@ -221,7 +231,12 @@ function SidebarContent({
       <div className="shrink-0 border-t border-white/10 px-3 py-3 space-y-1">
         {/* Notification bell row */}
         <div className="flex items-center gap-1 px-2">
-          <span className="flex-1 text-xs font-medium text-white/50 uppercase tracking-wide">
+          <span
+            className={[
+              "flex-1 text-xs font-medium text-white/50 uppercase tracking-wide",
+              collapsed ? "hidden" : "",
+            ].join(" ")}
+          >
             Quick access
           </span>
           <div className="flex items-center gap-0.5">
@@ -241,7 +256,7 @@ function SidebarContent({
             className="h-4 w-4 shrink-0 text-white/50"
             aria-hidden="true"
           />
-          <span>Public site</span>
+          {!collapsed && <span>Public site</span>}
         </Link>
 
         {/* Settings */}
@@ -266,7 +281,7 @@ function SidebarContent({
             ].join(" ")}
             aria-hidden="true"
           />
-          <span>Settings</span>
+          {!collapsed && <span>Settings</span>}
         </Link>
       </div>
 
@@ -277,12 +292,16 @@ function SidebarContent({
             {userInitials(session.user.displayName)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-white">
-              {session.user.displayName}
-            </p>
-            <p className="truncate text-[0.65rem] text-white/50">
-              {session.user.email}
-            </p>
+            {!collapsed && (
+              <>
+                <p className="truncate text-xs font-semibold text-white">
+                  {session.user.displayName}
+                </p>
+                <p className="truncate text-[0.65rem] text-white/50">
+                  {session.user.email}
+                </p>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -309,13 +328,19 @@ export function AdminSidebar({
   isSigningOut = false,
   mobileOpen,
   onMobileClose,
+  collapsed,
+  onToggleCollapsed,
 }: AdminSidebarProps) {
   return (
     <>
       {/* ── Desktop sidebar (fixed, always visible at lg+) ──────────── */}
       <aside
         aria-label="Administration sidebar"
-        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col"
+        className={[
+          "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:flex-col",
+          "transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]",
+          collapsed ? "lg:w-16" : "lg:w-64",
+        ].join(" ")}
         style={{ backgroundColor: "#142B45" }}
       >
         <SidebarContent
@@ -323,8 +348,31 @@ export function AdminSidebar({
           socket={socket}
           onSignOut={onSignOut}
           isSigningOut={isSigningOut}
+          collapsed={collapsed}
           onNavClick={() => {}}
         />
+
+        {/* Collapse/expand toggle (desktop only) */}
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Collapse sidebar"
+            className="absolute right-0 top-1/2 -translate-y-1/2 mr-1.5 z-10 rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white lg:block"
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        {collapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Expand sidebar"
+            className="absolute right-0 top-1/2 -translate-y-1/2 mr-1.5 z-10 rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white lg:block"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
       </aside>
 
       {/* ── Mobile/tablet backdrop ───────────────────────────────────── */}
@@ -362,6 +410,7 @@ export function AdminSidebar({
           socket={socket}
           onSignOut={onSignOut}
           isSigningOut={isSigningOut}
+          collapsed={false}
           onNavClick={onMobileClose}
         />
       </aside>
