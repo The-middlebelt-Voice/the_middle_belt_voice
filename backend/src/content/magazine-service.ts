@@ -15,6 +15,9 @@ import { AdminUser } from "../models/admin-user.js";
 import { MagazineEdition } from "../models/magazine-edition.js";
 import { MediaAsset } from "../models/media-asset.js";
 import {
+  deleteMediaAssetIfUnreferenced,
+} from "../media/media-service.js";
+import {
   revalidateSafely,
   type ContentRevalidator,
 } from "./revalidation.js";
@@ -240,6 +243,34 @@ async function assertMediaExists(
   return media;
 }
 
+/**
+ * Assert that the referenced media asset can be used for the given slot.
+ *
+ * The cover photo must be an image (JPEG, PNG or WebP) and the edition file
+ * must be a PDF document. This keeps a PDF from being used as a cover and an
+ * image from being used as the readable edition file.
+ */
+async function assertMediaKind(
+  mediaId: string,
+  expectedKind: "image" | "document",
+  label: string,
+  transaction: Transaction,
+): Promise<MediaAsset> {
+  const media = await assertMediaExists(mediaId, transaction);
+
+  if (media.kind !== expectedKind) {
+    throw new ApiError(
+      400,
+      "INVALID_MEDIA",
+      expectedKind === "image"
+        ? `The ${label} must be an image (JPEG, PNG or WebP).`
+        : `The ${label} must be a PDF document.`,
+    );
+  }
+
+  return media;
+}
+
 export async function listAdminMagazines(
   query: AdminMagazineListQuery,
 ): Promise<{ magazines: MagazineEdition[]; total: number }> {
@@ -277,11 +308,21 @@ export async function createMagazine(
     await assertMagazineSlugAvailable(slug, transaction);
 
     if (input.coverMediaId) {
-      await assertMediaExists(input.coverMediaId, transaction);
+      await assertMediaKind(
+        input.coverMediaId,
+        "image",
+        "magazine cover photo",
+        transaction,
+      );
     }
 
     if (input.fileMediaId) {
-      await assertMediaExists(input.fileMediaId, transaction);
+      await assertMediaKind(
+        input.fileMediaId,
+        "document",
+        "magazine file",
+        transaction,
+      );
     }
 
     const magazine = await MagazineEdition.create(
@@ -371,7 +412,12 @@ export async function updateMagazine(
       input.coverMediaId !== magazine.coverMediaId
     ) {
       if (input.coverMediaId) {
-        await assertMediaExists(input.coverMediaId, transaction);
+        await assertMediaKind(
+          input.coverMediaId,
+          "image",
+          "magazine cover photo",
+          transaction,
+        );
       }
       magazine.coverMediaId = input.coverMediaId;
       changedFields.push("coverMediaId");
@@ -382,7 +428,12 @@ export async function updateMagazine(
       input.fileMediaId !== magazine.fileMediaId
     ) {
       if (input.fileMediaId) {
-        await assertMediaExists(input.fileMediaId, transaction);
+        await assertMediaKind(
+          input.fileMediaId,
+          "document",
+          "magazine file",
+          transaction,
+        );
       }
       magazine.fileMediaId = input.fileMediaId;
       changedFields.push("fileMediaId");
@@ -598,6 +649,71 @@ export async function restoreMagazine(
   }
 
   return loadAdminMagazine(result.magazineId);
+}
+
+export async function deleteMagazine(
+  id: string,
+  options: MagazineWriteOptions,
+): Promise<{ id: string }> {
+  const sequelize = getSequelize();
+
+  let coverMediaId: string | null = null;
+  let fileMediaId: string | null = null;
+
+  const result = await sequelize.transaction(async (transaction) => {
+    const magazine = await findLockedMagazine(id, transaction);
+    const magazineId = magazine.id;
+    coverMediaId = magazine.coverMediaId ?? null;
+    fileMediaId = magazine.fileMediaId ?? null;
+    const snapshot = {
+      title: magazine.title,
+      slug: magazine.slug,
+      previousStatus: magazine.status,
+    };
+
+    // Remove persisted analytics rows for this edition. The schema declares
+    // ON DELETE CASCADE for both tables, but the rows are removed explicitly
+    // so the deletion behaves identically on every database.
+    await sequelize.query(
+      `DELETE FROM "content_views" WHERE "magazine_id" = :magazineId`,
+      { replacements: { magazineId }, transaction },
+    );
+    await sequelize.query(
+      `DELETE FROM "content_shares" WHERE "magazine_id" = :magazineId`,
+      { replacements: { magazineId }, transaction },
+    );
+
+    // force: true performs a hard delete. The model is paranoid, so a plain
+    // destroy() would only set deleted_at and leave the edition (and its
+    // slug) in place — which does not match "this cannot be undone".
+    await magazine.destroy({ force: true, transaction });
+
+    await recordAuditEvent({
+      actorId: options.actorId,
+      action: "magazine.deleted",
+      entityType: "magazine",
+      entityId: magazineId,
+      metadata: snapshot,
+      requestId: options.requestId,
+      transaction,
+    });
+
+    return { magazineId };
+  });
+
+  await revalidateSafely(
+    options.revalidator,
+    magazineRevalidationTags(result.magazineId),
+    options.requestId,
+  );
+
+  // Remove attached cover and file media from storage when no longer
+  // referenced by any article or magazine. Shared files are intentionally
+  // left in place so other content is not broken.
+  await deleteMediaAssetIfUnreferenced(coverMediaId).catch(() => undefined);
+  await deleteMediaAssetIfUnreferenced(fileMediaId).catch(() => undefined);
+
+  return { id: result.magazineId };
 }
 
 // ── Public queries ────────────────────────────────────────────────────────────

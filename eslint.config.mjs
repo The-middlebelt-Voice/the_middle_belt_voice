@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local deployment build output.
+    ".vercel/**",
     // The API has its own lint configuration.
     "backend/**",
   ]),

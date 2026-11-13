@@ -15,6 +15,9 @@ function serializeAdminMedia(media: MediaAsset | null | undefined) {
     visibility: media.visibility,
     width: media.width,
     height: media.height,
+    // Only public assets ever expose a URL. Private files keep their
+    // short-lived signed URL flow untouched.
+    publicUrl: resolvePublicMediaUrl(media),
   };
 }
 

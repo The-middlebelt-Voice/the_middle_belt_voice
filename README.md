@@ -123,6 +123,11 @@ Earlier phases also provide editorial management:
   secured `/api/revalidate` route.
 - Frontend admin content management at `/admin/content/articles` and
   `/admin/content/categories`.
+- Magazine administration at `/admin/content/magazines` and
+  `/admin/content/magazines/[id]/edit`, including cover photo and PDF uploads.
+- Permanent deletion of articles and magazine editions from the admin
+  dashboard, with a confirmation dialog, a success or error toast, and
+  removal of the attached files from storage.
 
 The public website shell includes:
 
@@ -184,8 +189,10 @@ until their content is approved.
 | API | Node.js, Express, TypeScript |
 | Database | PostgreSQL, Sequelize, and Umzug migrations |
 | Realtime | Socket.IO |
+| PDF reading | pdf.js (`pdfjs-dist`) in the browser |
 | Package manager | pnpm 10 |
 | API tests | Vitest, Supertest, and PostgreSQL integration tests |
+| Frontend tests | Vitest with `react-dom/server` rendering |
 
 ## Requirements
 
@@ -512,6 +519,33 @@ categories live in `lib/api.ts`; browser interaction calls for likes and comment
 live in `lib/reader-api.ts` so client components do not import server-only cache
 helpers.
 
+### Article cards without a featured image
+
+Articles are published without a featured image as well as with one. When an
+article has no usable image, the card and the summary row render text only:
+there is no `<img>` element, no empty image box, and no placeholder copy. The
+image column is removed from the layout entirely so no blank gap is left on
+desktop or mobile.
+
+### Magazine editions
+
+A magazine edition is stored with an optional cover photo (`cover_media_id`)
+and a readable file (`file_media_id`). The cover photo is an image (JPEG, PNG
+or WebP) and the edition file is a PDF document; the API rejects a mismatch
+with `400 INVALID_MEDIA`.
+
+The edition detail page shows the title, cover photo, and description above an
+inline reader. The reader is powered by `pdfjs-dist` and renders the document
+with pdf.js rather than delegating to an `<iframe>`, because many mobile
+browsers refuse to display a PDF in a frame and download it instead. The reader
+supports page navigation and zoom, has loading and error states, and stays
+usable on phones. A secondary download link is shown when the edition has
+downloads enabled.
+
+The public magazine listing uses the cover photo as the card image and links
+to the edition page. Editions without a cover photo fall back to a text-only
+card.
+
 The homepage and index pages deliberately use honest empty states because no
 editorial content has been published yet. Do not add invented headlines, dates,
 statistics, social profiles, contact details, or publication claims to fill
@@ -631,6 +665,8 @@ a UUID is generated.
 | `pnpm start` | Start the production frontend server |
 | `pnpm lint` | Lint the Next.js application |
 | `pnpm typecheck` | Generate Next.js types and run TypeScript checks |
+| `pnpm test` | Run the frontend component tests |
+| `pnpm test:watch` | Run the frontend component tests in watch mode |
 | `pnpm api:dev` | Start the API in watch mode |
 | `pnpm api:build` | Compile the API to `backend/dist` |
 | `pnpm api:start` | Start the compiled API |
@@ -671,12 +707,13 @@ Run the full validation suite from the repository root:
 pnpm check
 ```
 
-The suite runs frontend type generation and type checking, frontend linting, API
-type checking, API linting, API tests, the production frontend build, and the API
-build. Database integration tests require a disposable PostgreSQL database and
-are run separately with `TEST_DATABASE_URL`. Redis rate-limit integration tests
-require `TEST_REDIS_URL` and are also run separately. External-provider checks
-are not yet part of the default validation suite.
+The suite runs frontend type generation and type checking, frontend linting,
+frontend component tests, API type checking, API linting, API tests, the
+production frontend build, and the API build. Database integration tests
+require a disposable PostgreSQL database and are run separately with
+`TEST_DATABASE_URL`. Redis rate-limit integration tests require
+`TEST_REDIS_URL` and are also run separately. External-provider checks are not
+yet part of the default validation suite.
 
 ## API conventions
 
@@ -721,6 +758,24 @@ are not yet part of the default validation suite.
   `POST /comments`. They return `Cache-Control: no-store` and `Vary: Cookie`.
   Successful comment submissions return the saved public comment so the client
   can insert it immediately without a page reload.
+- `GET /api/magazines/:slug/file` streams the readable file of a published
+  magazine edition. The endpoint requires a published edition with a publicly
+  accessible file and returns `404` otherwise. The inline reader uses it so the
+  browser receives same-origin bytes; storage buckets are usually served from a
+  separate CDN origin that does not allow cross-origin reads. Add
+  `?download=1` to receive the file as an attachment instead of inline.
+- `DELETE /api/admin/articles/:id` and `DELETE /api/admin/magazines/:id`
+  permanently delete an article or a magazine edition. They require an
+  authenticated administrator with `content:manage` (articles) or
+  `magazines:manage` (magazines) plus a valid CSRF token, and answer `401`
+  without a session, `403` without the permission or CSRF token, and `404`
+  when the record does not exist.
+  - The deletion is permanent. Rows that reference the record — tags, comments,
+    likes, article alerts, content views, and content shares — are removed with
+    it, and the deletion is written to the audit log.
+  - The attached featured image, cover photo, and PDF file are removed from
+    storage once nothing else references them. A file that is still used by
+    another article or edition is left in place.
 - Admin analytics endpoints live under `/api/admin/analytics` and require the
   `content:manage` permission plus `Cache-Control: no-store`:
   `GET /overview`, `GET /timeseries`, `GET /top-content`,

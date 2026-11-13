@@ -23,7 +23,7 @@ export default function AdminSettingsPage() {
   useEffect(() => {
     adminApi
       .getCurrentSession()
-      .then((session: any) => {
+      .then((session) => {
         setDisplayName(session.user.displayName);
         setEmail(session.user.email);
         setProfileImage(session.user.profileImageUrl || "");

@@ -9,6 +9,8 @@ import {
   type AdminMagazine,
   type MagazineStatus,
 } from "@/lib/admin-api";
+import { DeleteConfirmationDialog } from "@/components/ui/delete-confirm-dialog";
+import { useDeleteContent } from "@/app/admin/_components/use-delete-content";
 import { CreateMagazineModal } from "./_create-modal";
 
 const STATUS_LABELS: Record<MagazineStatus, string> = {
@@ -35,16 +37,6 @@ const STATUS_FILTER_OPTIONS: Array<{
 
 interface FetchParams {
   status: MagazineStatus | "";
-}
-
-function slugify(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 320);
 }
 
 export default function MagazinesAdminPage() {
@@ -133,9 +125,17 @@ export default function MagazinesAdminPage() {
     }
   }
 
-  async function handleCreate() {
-    setShowCreateModal(true);
-  }
+  const {
+    deleteTarget,
+    isDeleting,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
+  } = useDeleteContent({
+    onDeleted: (target) => {
+      setMagazines((prev) => prev.filter((m) => m.id !== target.id));
+    },
+  });
 
   return (
     <main className="mx-auto w-full max-w-6xl px-6 py-12">
@@ -219,8 +219,6 @@ export default function MagazinesAdminPage() {
         </p>
       ) : null}
 
-      <CreateMagazineModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
-
       {/* Magazine list */}
       {isLoading ? (
         <p className="text-sm text-stone-500" role="status">
@@ -237,6 +235,12 @@ export default function MagazinesAdminPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500"
+                >
+                  Cover
+                </th>
                 <th
                   scope="col"
                   className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500"
@@ -279,6 +283,27 @@ export default function MagazinesAdminPage() {
               {magazines.map((magazine) => (
                 <tr key={magazine.id} className="hover:bg-stone-50">
                   <td className="px-4 py-3">
+                    {magazine.coverMedia?.publicUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={magazine.coverMedia.publicUrl}
+                        alt={`Cover of ${magazine.title}`}
+                        width={magazine.coverMedia.width ?? 120}
+                        height={magazine.coverMedia.height ?? 160}
+                        className="h-16 w-12 rounded border border-line bg-mist object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="flex h-16 w-12 items-center justify-center rounded border border-stone-200 bg-stone-50 text-[0.55rem] font-semibold uppercase tracking-wider text-stone-400"
+                      >
+                        —
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
                     <div className="max-w-[220px]">
                       <p className="truncate font-medium text-stone-900">
                         {magazine.title}
@@ -314,6 +339,12 @@ export default function MagazinesAdminPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
+                      <a
+                        href={`/admin/content/magazines/${magazine.id}/edit`}
+                        className="rounded px-2 py-1 text-xs font-medium text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      >
+                        Edit
+                      </a>
                       {(magazine.status === "draft" ||
                         magazine.status === "published") && (
                         <button
@@ -357,6 +388,20 @@ export default function MagazinesAdminPage() {
                           Restore
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={actionPending === magazine.id || isDeleting}
+                        onClick={() =>
+                          requestDelete({
+                            id: magazine.id,
+                            title: magazine.title,
+                            type: "magazine",
+                          })
+                        }
+                        className="rounded px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
                       {actionPending === magazine.id && (
                         <span className="px-2 py-1 text-xs text-stone-400">
                           …
@@ -371,6 +416,15 @@ export default function MagazinesAdminPage() {
         </div>
       )}
       <CreateMagazineModal open={showCreateModal} onClose={() => setShowCreateModal(false)} />
+
+      <DeleteConfirmationDialog
+        open={deleteTarget !== null}
+        onDismiss={cancelDelete}
+        onConfirm={() => void confirmDelete()}
+        itemName={deleteTarget?.title ?? ""}
+        itemType="magazine"
+        confirmLoading={isDeleting}
+      />
     </main>
   );
 }

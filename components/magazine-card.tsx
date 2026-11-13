@@ -55,7 +55,7 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
           <span
             aria-hidden="true"
             className={[
-              "font-editorial text-4xl font-semibold leading-none",
+              "font-editorial text-5xl font-semibold leading-none",
               dark ? "text-white/25" : "text-midnight/25",
             ].join(" ")}
           >
@@ -63,11 +63,11 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
           </span>
           <span
             className={[
-              "font-editorial text-lg font-semibold leading-tight",
-              dark ? "text-white/70" : "text-midnight/70",
+              "text-[0.65rem] font-semibold uppercase tracking-widest",
+              dark ? "text-white/40" : "text-slate-muted",
             ].join(" ")}
           >
-            {magazine.title}
+            Digital edition
           </span>
         </div>
       )}

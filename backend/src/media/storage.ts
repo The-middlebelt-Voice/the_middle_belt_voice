@@ -11,11 +11,11 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -37,11 +37,26 @@ export interface PutObjectOptions {
   checksumSha256: string;
 }
 
+/** A readable object returned by {@link StorageAdapter.read}. */
+export interface ReadableObject {
+  /** Stream of the object bytes. */
+  stream: Readable;
+  /** Total size in bytes when the backend reports it. */
+  contentLength: number | null;
+  /** Stored content type when the backend reports it. */
+  contentType: string | null;
+}
+
 export interface StorageAdapter {
   /** Upload a file and return its final object key. */
   put(objectKey: string, options: PutObjectOptions): Promise<void>;
   /** Permanently delete an object. Resolves even if the object does not exist. */
   delete(objectKey: string): Promise<void>;
+  /**
+   * Open a read stream for an object.
+   * Throws when the object does not exist.
+   */
+  read(objectKey: string): Promise<ReadableObject>;
   /**
    * Build a short-lived signed URL for a private file.
    * Expires in `expiresInSeconds` (default 900 = 15 min).
@@ -151,6 +166,24 @@ class S3StorageAdapter implements StorageAdapter {
     }
   }
 
+  async read(objectKey: string): Promise<ReadableObject> {
+    const response = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucketName, Key: objectKey }),
+    );
+
+    const body = response.Body;
+
+    if (!(body instanceof Readable)) {
+      throw new Error("The stored object could not be read.");
+    }
+
+    return {
+      stream: body,
+      contentLength: response.ContentLength ?? null,
+      contentType: response.ContentType ?? null,
+    };
+  }
+
   async getSignedUrl(
     objectKey: string,
     expiresInSeconds = 900,
@@ -231,6 +264,20 @@ class LocalDiskStorageAdapter implements StorageAdapter {
     } catch (error) {
       logger.warn({ objectKey, err: error }, "Local delete failed; ignoring");
     }
+  }
+
+  async read(objectKey: string): Promise<ReadableObject> {
+    const filePath = this.filePath(objectKey);
+
+    if (!existsSync(filePath)) {
+      throw new Error("The stored object could not be read.");
+    }
+
+    return {
+      stream: createReadStream(filePath),
+      contentLength: statSync(filePath).size,
+      contentType: null,
+    };
   }
 
   async getSignedUrl(

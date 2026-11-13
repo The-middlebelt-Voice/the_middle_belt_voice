@@ -12,6 +12,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "api:dev": "pnpm --dir backend dev",
     "api:build": "pnpm --dir backend build",
     "api:start": "pnpm --dir backend start",
@@ -20,12 +22,13 @@
     "api:test:redis": "pnpm --dir backend test:redis",
     "api:typecheck": "pnpm --dir backend typecheck",
     "api:lint": "pnpm --dir backend lint",
-    "check": "pnpm typecheck && pnpm lint && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm api:typecheck && pnpm api:lint && pnpm api:test && pnpm build && pnpm api:build"
   },
   "dependencies": {
     "lucide-react": "^1.63.0",
     "motion": "^14.7.1",
     "next": "16.4.2",
+    "pdfjs-dist": "4.10.38",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "socket.io-client": "^4.8.4"
@@ -38,6 +41,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "4.1.12"
   }
 }
