@@ -209,7 +209,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               alt={article.title}
               width={article.featuredMedia.width ?? 1200}
               height={article.featuredMedia.height ?? 675}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-top md:object-center"
               loading="eager"
               decoding="async"
             />

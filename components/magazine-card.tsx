@@ -4,6 +4,7 @@ import {
   getMagazineCoverMedia,
   type PublicMagazine,
 } from "@/lib/api";
+import { toBrowserMediaUrl } from "@/lib/api-url";
 
 interface MagazineCardProps {
   magazine: PublicMagazine;
@@ -13,6 +14,7 @@ interface MagazineCardProps {
 
 export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
   const coverMedia = getMagazineCoverMedia(magazine);
+  const coverUrl = toBrowserMediaUrl(coverMedia?.publicUrl ?? null);
   const publishedDate = magazine.publishedAt
     ? formatPublishedDate(magazine.publishedAt)
     : null;
@@ -27,32 +29,48 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
           : "border-line bg-white shadow-card hover:border-midnight/15 hover:shadow-card-hover",
       ].join(" ")}
     >
-      {/* Cover image — scale(1.025) per §13 */}
-      <div className="aspect-[3/4] overflow-hidden bg-midnight-soft">
-        {coverMedia ? (
-          // eslint-disable-next-line @next/next/no-img-element
+      {/* Cover image — scale(1.025) per §13.
+          Editions without a cover photo fall back to a clean text-only card
+          with no image element and no placeholder box. */}
+      {coverUrl ? (
+        <div className="aspect-[3/4] overflow-hidden bg-midnight-soft">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={coverMedia.publicUrl ?? "/api/placeholder"}
+            src={coverUrl}
             alt={`Cover of ${magazine.title}`}
-            width={coverMedia.width ?? 600}
-            height={coverMedia.height ?? 800}
-            className="article-card-image h-full w-full object-cover motion-reduce:transform-none"
+            width={coverMedia?.width ?? 600}
+            height={coverMedia?.height ?? 800}
+            className="article-card-image h-full w-full object-cover object-top md:object-center motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />
-        ) : (
-          <div className="flex h-full items-center justify-center p-6 text-center">
-            <span
-              className={[
-                "font-editorial text-2xl font-semibold",
-                dark ? "text-white/40" : "text-white/60",
-              ].join(" ")}
-            >
-              {magazine.title}
-            </span>
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div
+          className={[
+            "flex aspect-[3/4] flex-col items-center justify-center gap-2 p-6 text-center",
+            dark ? "bg-white/5" : "bg-mist",
+          ].join(" ")}
+        >
+          <span
+            aria-hidden="true"
+            className={[
+              "font-editorial text-4xl font-semibold leading-none",
+              dark ? "text-white/25" : "text-midnight/25",
+            ].join(" ")}
+          >
+            {magazine.title.charAt(0).toUpperCase()}
+          </span>
+          <span
+            className={[
+              "font-editorial text-lg font-semibold leading-tight",
+              dark ? "text-white/70" : "text-midnight/70",
+            ].join(" ")}
+          >
+            {magazine.title}
+          </span>
+        </div>
+      )}
 
       {/* Content */}
       <div className="flex flex-1 flex-col p-4">
