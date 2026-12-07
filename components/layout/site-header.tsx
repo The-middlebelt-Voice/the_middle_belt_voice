@@ -20,6 +20,9 @@ export function SiteHeader() {
           href="/"
           className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 text-white focus-ring rounded"
         >
+          <span className="font-editorial text-white">
+            The Middle Belt Voice
+          </span>
           <img
             src="/images/logo.png"
             alt="The Middle Belt Voice"
