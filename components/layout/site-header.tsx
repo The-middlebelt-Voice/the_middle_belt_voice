@@ -14,21 +14,23 @@ export function SiteHeader() {
       {/* Gold accent bar */}
       <div className="h-0.5 bg-gold" aria-hidden="true" />
 
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
         {/* Logo / wordmark */}
         <Link
           href="/"
           className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 text-white focus-ring rounded"
         >
-          <span className="font-editorial text-white">
-            The Middle Belt Voice
-          </span>
           <img
             src="/images/logo.png"
             alt="The Middle Belt Voice"
             className="h-10 md-h-14 w-auto shrink-0 object-contain"
           />
         </Link>
+
+        {/* Title - centered between logo and menu (mobile only) */}
+        <span className="flex-1 flex items-center justify-center font-editorial text-white whitespace-nowrap truncate md:hidden">
+          The Middle Belt Voice
+        </span>
 
         {/* Desktop navigation */}
         <nav
