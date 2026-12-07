@@ -40,7 +40,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Featured image — scale contained inside overflow:hidden */}
+      {/* Featured image — display in full, no cropping */}
       {hasImage ? (
         <div
           className={[
@@ -56,10 +56,8 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={article.featuredMedia!.publicUrl ?? ""}
-            alt=""
-            width={article.featuredMedia!.width ?? 800}
-            height={article.featuredMedia!.height ?? 450}
-            className="article-card-image h-full w-full object-cover object-top md:object-center motion-reduce:transform-none"
+            alt={article.title}
+            className="article-card-image w-full h-auto object-contain object-top md:object-center motion-reduce:transform-none"
             loading="lazy"
             decoding="async"
           />
