@@ -14,7 +14,7 @@ export function SiteHeader() {
       {/* Gold accent bar */}
       <div className="h-0.5 bg-gold" aria-hidden="true" />
 
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="relative flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         {/* Logo / wordmark */}
         <Link
           href="/"
@@ -27,8 +27,8 @@ export function SiteHeader() {
           />
         </Link>
 
-        {/* Title - centered between logo and menu (mobile only) */}
-        <span className="flex-1 flex items-center justify-center font-editorial text-white whitespace-nowrap truncate md:hidden">
+        {/* Title - centered between logo and menu (mobile only), md:hidden on desktop */}
+        <span className="absolute inset-x-0 text-center pointer-events-none md:hidden font-editorial text-white">
           The Middle Belt Voice
         </span>
 
