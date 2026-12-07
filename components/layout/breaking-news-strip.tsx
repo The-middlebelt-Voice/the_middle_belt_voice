@@ -72,21 +72,31 @@ export function BreakingNewsStrip({ articles }: BreakingNewsStripProps) {
               .filter(Boolean)
               .join(" ")}
             aria-label="Trending article headlines"
-          >
+            style={{}}>
             {items.map((article, idx) => (
               <li
                 key={`${article.id}-${idx}`}
                 aria-hidden={idx >= articles.length ? true : undefined}
-                className="inline-flex shrink-0 items-center"
+                className="flex shrink-0 w-full items-center"
               >
                 <Link
                   href={`/news/${article.slug}`}
-                  className="nav-link-transition pr-8 text-[0.78rem] font-medium text-charcoal hover:text-midnight focus-ring"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    padding: 0,
+                    margin: 0,
+                  }}
+                  className="nav-link-transition overflow-hidden block text-[0.78rem] font-medium text-charcoal hover:text-midnight focus-ring"
                   tabIndex={idx < articles.length ? 0 : -1}
                 >
-                  {article.title}
+                  <span className="relative block text-[0.78rem] font-medium text-charcoal overflow-hidden"
+                    style={{whiteSpace: "nowrap"}}
+                  >
+                    {article.title}
+                  </span>
                 </Link>
-                <span className="pr-8 text-[0.65rem] text-line-dark" aria-hidden="true">
+                <span className="text-[0.65rem] text-line-dark" aria-hidden="true">
                   ·
                 </span>
               </li>
