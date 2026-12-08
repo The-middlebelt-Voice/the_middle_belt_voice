@@ -127,9 +127,8 @@ export default async function MagazineDetailPage({
               <div className="mt-5">
                 <ShareButton
                   title={magazine.title}
-                  url={siteUrl ? `${siteUrl}/magazines/${slug}` : undefined}
+                  url={`${siteUrl}/magazines/${slug}`}
                   contentType="magazine"
-                  magazineId={magazine.id}
                 />
               </div>
             </div>
@@ -141,7 +140,6 @@ export default async function MagazineDetailPage({
       <section className="mx-auto w-full max-w-[1800px] px-3 py-8 sm:px-4 sm:py-10 lg:px-6">
         <MagazineReader magazine={magazine} />
       </section>
-      <ViewTracker magazineId={magazine.id} />
     </>
   );
 }
