@@ -333,6 +333,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               <ShareButton
                 title={article.title}
                 url={articleUrl}
+                articleId={article.id}
               />
             </div>
       </div>
