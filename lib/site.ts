@@ -1,13 +1,11 @@
-// Last-resort value so the build never gets an empty URL.
-// Change this to your real domain once you have one.
-const defaultProductionUrl = "https://themiddlebeltvoice.com";
+// Production domain. themiddlebeltvoice.com redirects to www, so www is canonical.
+const defaultProductionUrl = "https://www.themiddlebeltvoice.com";
 const localUrl = "http://localhost:3000";
 
 function normalizeUrl(value: string | undefined): string | null {
   const raw = value?.trim();
   if (!raw) return null;
 
-  // Vercel's system variables have no protocol, so add one if it is missing.
   const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 
   try {
@@ -21,12 +19,10 @@ function normalizeUrl(value: string | undefined): string | null {
   }
 }
 
-// Production domain: always prefer explicitly-set NEXT_PUBLIC_SITE_URL,
-// then SITE_URL, then APP_URL. Fall back to Vercel URLs only if nothing
-// else is configured. This ensures the production site always uses the
-// custom domain (themiddlebeltvoice.com) rather than the Vercel subdomain.
+// Order: explicitly configured URL, then the hardcoded production domain.
+// Vercel system URLs (VERCEL_URL etc.) are deliberately NOT used, because they
+// point at *.vercel.app and break canonical and share links.
 function resolveSiteUrl(): string {
-  // 1. Explicitly configured site URL (set in .env or Vercel env vars)
   const configured =
     normalizeUrl(process.env.NEXT_PUBLIC_SITE_URL) ??
     normalizeUrl(process.env.SITE_URL) ??
@@ -34,15 +30,6 @@ function resolveSiteUrl(): string {
 
   if (configured) return configured;
 
-  // 2. Vercel production URL (only used as fallback when no custom URL is set)
-  const vercelProd = normalizeUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL);
-  if (vercelProd) return vercelProd;
-
-  // 3. Vercel preview URL (development/proxy mode)
-  const vercelUrl = normalizeUrl(process.env.VERCEL_URL);
-  if (vercelUrl) return vercelUrl;
-
-  // 4. Default production URL for local development
   return process.env.NODE_ENV === "production" ? defaultProductionUrl : localUrl;
 }
 

@@ -28,8 +28,35 @@ export async function generateMetadata({
   const { slug } = await params;
   const article = await fetchPublishedArticleBySlug(slug).catch(() => null);
 
+  // Helper: build absolute https URL for an image
+  const imgUrl = (img: string | null | undefined): string | undefined => {
+    if (!img) return undefined;
+    if (img.startsWith("http://") || img.startsWith("https://")) return img;
+    if (img.startsWith("/")) return `${siteUrl}${img}`;
+    return `${siteUrl}/${img}`;
+  };
+
   if (!article) {
-    return { title: "Article not found" };
+    return {
+      title: "Article not found",
+      description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
+      openGraph: {
+        type: "article",
+        locale: "en_NG",
+        siteName: siteConfig.name,
+        title: "Article not found",
+        description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
+        url: siteUrl ? `${siteUrl}/news` : "/news",
+        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png"),
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "Article not found",
+        description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
+        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png"),
+      },
+      alternates: { canonical: "/news" },
+    };
   }
 
   const title = article.seoTitle ?? article.title;
@@ -37,6 +64,8 @@ export async function generateMetadata({
     article.seoDescription ??
     article.excerpt ??
     `Read ${article.title} on ${siteConfig.name}.`;
+
+  // Build the absolute canonical URL
   let canonical = article.canonicalUrl ?? `/news/${slug}`;
   let absoluteCanonical = article.canonicalUrl ?? (siteUrl ? `${siteUrl}/news/${slug}` : `/news/${slug}`);
   if (article.canonicalUrl) {
@@ -62,6 +91,19 @@ export async function generateMetadata({
     canonical = `/news/${slug}`;
   }
 
+  // Determine the Open Graph image URL
+  let ogImage: string | undefined;
+  if (article.featuredMedia?.kind === "image" && article.featuredMedia.publicUrl) {
+    ogImage = imgUrl(article.featuredMedia.publicUrl);
+  }
+  // Fallback to a default site image if no featured image
+  if (!ogImage) {
+    ogImage = imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png");
+  }
+
+  // Determine the Twitter image URL (same as og:image)
+  const twitterImage = ogImage;
+
   return {
     title,
     description,
@@ -77,6 +119,13 @@ export async function generateMetadata({
       modifiedTime: article.updatedAt,
       section: article.category?.name,
       tags: article.tags.map((t) => t.name),
+      images: ogImage,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: twitterImage,
     },
   };
 }
@@ -202,14 +251,12 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       {article.featuredMedia?.kind === "image" &&
       article.featuredMedia.publicUrl ? (
         <figure className="w-full px-4 pt-8 sm:px-6 lg:px-8">
-          <div className="aspect-[16/9] overflow-hidden rounded-xl border border-line bg-mist">
+          <div className="rounded-xl border border-line bg-mist">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={article.featuredMedia.publicUrl}
               alt={article.title}
-              width={article.featuredMedia.width ?? 1200}
-              height={article.featuredMedia.height ?? 675}
-              className="h-full w-full object-cover object-top md:object-center"
+              className="w-full h-auto object-contain object-top md:object-center"
               loading="eager"
               decoding="async"
             />

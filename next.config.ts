@@ -21,6 +21,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "middle-belt-voice-media.s3.eu-north-1.amazonaws.com",
+      },
+    ],
+  },
   async rewrites() {
     return [
       {
