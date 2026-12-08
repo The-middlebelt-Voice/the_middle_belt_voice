@@ -47,13 +47,13 @@ export async function generateMetadata({
         title: "Article not found",
         description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
         url: siteUrl ? `${siteUrl}/news` : "/news",
-        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png"),
+        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.jpg` : "/images/og-fallback.jpg"),
       },
       twitter: {
         card: "summary_large_image",
         title: "Article not found",
         description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
-        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png"),
+        images: imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.jpg` : "/images/og-fallback.jpg"),
       },
       alternates: { canonical: "/news" },
     };
@@ -98,7 +98,7 @@ export async function generateMetadata({
   }
   // Fallback to a default site image if no featured image
   if (!ogImage) {
-    ogImage = imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png");
+    ogImage = imgUrl(siteUrl ? `${siteUrl}/images/og-fallback.jpg` : "/images/og-fallback.jpg");
   }
 
   // Determine the Twitter image URL (same as og:image)
