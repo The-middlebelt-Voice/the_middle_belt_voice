@@ -29,7 +29,20 @@ export async function generateMetadata({
   const article = await fetchPublishedArticleBySlug(slug).catch(() => null);
 
   if (!article) {
-    return { title: "Article not found" };
+    return {
+      title: "Article not found",
+      description: "The Middle Belt Voice",
+      openGraph: {
+        type: "article",
+        locale: "en_NG",
+        siteName: siteConfig.name,
+        title: "Article not found",
+        description: "The article may have been removed, its URL may have changed, or the link you followed may be incorrect.",
+        url: siteUrl ? `${siteUrl}/news` : "/news",
+        images: siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png",
+      },
+      alternates: { canonical: "/news" },
+    };
   }
 
   const title = article.seoTitle ?? article.title;
@@ -37,6 +50,8 @@ export async function generateMetadata({
     article.seoDescription ??
     article.excerpt ??
     `Read ${article.title} on ${siteConfig.name}.`;
+
+  // Build the absolute canonical URL
   let canonical = article.canonicalUrl ?? `/news/${slug}`;
   let absoluteCanonical = article.canonicalUrl ?? (siteUrl ? `${siteUrl}/news/${slug}` : `/news/${slug}`);
   if (article.canonicalUrl) {
@@ -62,6 +77,24 @@ export async function generateMetadata({
     canonical = `/news/${slug}`;
   }
 
+  // Determine the Open Graph image URL
+  let ogImage: string | undefined;
+  if (article.featuredMedia?.kind === "image" && article.featuredMedia.publicUrl) {
+    // Use the featured media URL, ensuring it's absolute https
+    const imageUrl = article.featuredMedia.publicUrl;
+    if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+      ogImage = imageUrl;
+    } else if (imageUrl.startsWith("/")) {
+      ogImage = `${siteUrl}${imageUrl}`;
+    } else {
+      ogImage = siteUrl ? `${siteUrl}/${imageUrl}` : `/${imageUrl}`;
+    }
+  }
+  // Fallback to a default site image if no featured image
+  if (!ogImage) {
+    ogImage = siteUrl ? `${siteUrl}/images/og-fallback.png` : "/images/og-fallback.png";
+  }
+
   return {
     title,
     description,
@@ -77,6 +110,13 @@ export async function generateMetadata({
       modifiedTime: article.updatedAt,
       section: article.category?.name,
       tags: article.tags.map((t) => t.name),
+      images: ogImage,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ogImage,
     },
   };
 }

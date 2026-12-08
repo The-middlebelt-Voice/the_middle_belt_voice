@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const DEFAULT_API_ORIGIN = "https://the-middle-belt-voice.onrender.com";
+const DEFAULT_API_ORIGIN = "https://the-middle-belt-voice.vercel.app";
 
 const API_ORIGIN =
   (process.env.API_PROXY_TARGET ?? DEFAULT_API_ORIGIN)
