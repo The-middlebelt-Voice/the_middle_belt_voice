@@ -21,28 +21,30 @@ export function HeroCarousel({ isHomepage = false }: { isHomepage?: boolean } = 
     return () => clearInterval(id);
   }, []);
 
-  // Homepage hero: full-bleed with object-cover, bottom gradient fallback
-  // PageIntroHero (other pages): main behavior (object-top, right gradient)
   const overlayGradient = isHomepage
     ? "bg-gradient-to-b from-midnight/80 via-midnight/70 to-midnight/40"
     : "bg-gradient-to-r from-midnight/90 via-midnight/70 to-midnight/40";
 
-  const imgClass = isHomepage ? "object-cover object-center" : "object-cover object-top md:object-center";
+  const imgClass = isHomepage
+    ? "object-cover object-center"
+    : "object-cover object-top md:object-center";
 
   return (
-    <div className="relative overflow-hidden min-h-[500px]">
+    <div className="absolute inset-0 overflow-hidden bg-midnight" aria-hidden="true">
       {IMAGES.map((src, i) => (
         <Image
           key={src}
           src={src}
-          alt="Nigerian community"
+          alt=""
           fill
           priority={i === 0}
-          className={imgClass}
           sizes="100vw"
+          className={`${imgClass} transition-opacity duration-1000 ${
+            i === index ? "opacity-100" : "opacity-0"
+          }`}
         />
       ))}
-      <div className={overlayGradient} />
+      <div className={`absolute inset-0 ${overlayGradient}`} />
     </div>
   );
 }
