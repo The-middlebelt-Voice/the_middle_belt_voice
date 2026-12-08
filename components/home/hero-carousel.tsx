@@ -11,7 +11,7 @@ const IMAGES = [
   "/images/pexels-topeasokere-5789323.jpg",
 ];
 
-export function HeroCarousel() {
+export function HeroCarousel({ isHomepage = false }: { isHomepage?: boolean } = {}) {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -21,8 +21,16 @@ export function HeroCarousel() {
     return () => clearInterval(id);
   }, []);
 
+  // Homepage hero: full-bleed with object-cover, bottom gradient fallback
+  // PageIntroHero (other pages): main behavior (object-top, right gradient)
+  const overlayGradient = isHomepage
+    ? "bg-gradient-to-b from-midnight/80 via-midnight/70 to-midnight/40"
+    : "bg-gradient-to-r from-midnight/90 via-midnight/70 to-midnight/40";
+
+  const imgClass = isHomepage ? "object-cover object-center" : "object-cover object-top md:object-center";
+
   return (
-    <div className="absolute inset-0">
+    <div className="relative overflow-hidden min-h-[500px]">
       {IMAGES.map((src, i) => (
         <Image
           key={src}
@@ -30,11 +38,11 @@ export function HeroCarousel() {
           alt="Nigerian community"
           fill
           priority={i === 0}
-          className={`object-cover object-top md:object-center transition-opacity duration-1000 ${i === index ? "opacity-100" : "opacity-0"}`}
+          className={imgClass}
           sizes="100vw"
         />
       ))}
-      <div className="absolute inset-0 bg-gradient-to-r from-midnight/90 via-midnight/70 to-midnight/40" />
+      <div className={overlayGradient} />
     </div>
   );
 }

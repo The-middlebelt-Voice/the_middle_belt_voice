@@ -6,8 +6,8 @@ import { FadeIn } from "../ui/fade-in";
 
 export function HomeHeroNew() {
   return (
-    <section className="relative overflow-hidden min-h-[500px] border-b-0">
-      <HeroCarousel />
+    <section className="relative overflow-hidden min-h-[500px] border-b-0 bg-midnight">
+      <HeroCarousel isHomepage={true} />
       <div className="relative mx-auto flex min-h-[70vh] w-full max-w-7xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6 lg:px-8 lg:py-16">
         <div className="max-w-4xl">
           <FadeIn delay={150}>
