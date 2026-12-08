@@ -90,8 +90,8 @@ export function HomeHero() {
             alt="Nigerian map"
             fill
             priority
-            className="object-contain object-center"
-            sizes="(max-width: 1024px) 100vw, 51vw"
+            className="object-cover object-center"
+            sizes="100vw"
           />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_right,transparent_60%,white_95%)] pointer-events-none" />
         </div>

@@ -33,14 +33,12 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
           Editions without a cover photo fall back to a clean text-only card
           with no image element and no placeholder box. */}
       {coverUrl ? (
-        <div className="aspect-[3/4] overflow-hidden bg-midnight-soft">
+        <div className="rounded-xl border border-line bg-mist">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={coverUrl}
             alt={`Cover of ${magazine.title}`}
-            width={coverMedia?.width ?? 600}
-            height={coverMedia?.height ?? 800}
-            className="article-card-image h-full w-full object-cover object-top md:object-center motion-reduce:transform-none"
+            className="article-card-image w-full h-auto object-contain"
             loading="lazy"
             decoding="async"
           />
@@ -48,7 +46,7 @@ export function MagazineCard({ magazine, dark = false }: MagazineCardProps) {
       ) : (
         <div
           className={[
-            "flex aspect-[3/4] flex-col items-center justify-center gap-2 p-6 text-center",
+            "flex  flex-col items-center justify-center gap-2 p-6 text-center",
             dark ? "bg-white/5" : "bg-mist",
           ].join(" ")}
         >
@@ -131,7 +129,7 @@ export function MagazineCardSkeleton({ dark = false }: { dark?: boolean }) {
     >
       <div
         className={[
-          "aspect-[3/4]",
+          "",
           dark ? "bg-white/10" : "bg-mist",
         ].join(" ")}
       />
