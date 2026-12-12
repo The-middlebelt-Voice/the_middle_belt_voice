@@ -59,7 +59,7 @@ Phase 15 adds secure media storage:
 - Message bodies are rendered as plain text and are not included in structured
   audit metadata or request logs.
 
-Phase 9 continues to provide anonymous reader interaction:
+Phase 9 continues to provide anonymous reader interaction;
 
 - Article likes and unlikes backed by a server-issued, HttpOnly reader cookie;
   guest tokens are stored only as SHA-256 hashes.
